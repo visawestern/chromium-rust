@@ -173,9 +173,10 @@ fn registry_command(
         println!("категория {category}: {count}");
     }
     let mut problems = Vec::new();
-    for repo_root in registry::find_repo_roots(root)? {
-        let tracked = registry::tracked_files(&repo_root)?;
-        let (missing, extra) = registry::cross_check(&repo_root, &tracked)?;
+    let repo_roots = registry::find_repo_roots(root)?;
+    for repo_root in &repo_roots {
+        let tracked = registry::tracked_files(repo_root)?;
+        let (missing, extra) = registry::cross_check(repo_root, &tracked, &repo_roots)?;
         let unregistered: Vec<&String> = missing
             .iter()
             .filter(|m| !known_missing.contains(m))

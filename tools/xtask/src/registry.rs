@@ -387,13 +387,16 @@ pub fn build_registry(root: &Path) -> Result<(Vec<Entry>, BTreeMap<String, usize
 
 /// Сверяет реестр хранилища с независимым обходом его рабочего дерева.
 ///
-/// Вход: `repo_root`; `tracked` — отслеживаемые пути из git.
+/// Вход: `repo_root`; `tracked` — отслеживаемые пути из git;
+/// `nested_roots` — корни всех хранилищ (пути внутри вложенных принадлежат им
+/// по правилу устранения дублирования и лишними не считаются).
 /// Выход: отсутствующие на диске и лишние на диске (кроме служебных `.DS_Store`).
 /// Ошибки: каталог не читается.
-/// Зависимости: [`walk_files`]. Побочные эффекты: читает дерево.
+/// Зависимости: [`walk_files`], [`diff_paths`]. Побочные эффекты: читает дерево.
 pub fn cross_check(
     repo_root: &Path,
     tracked: &[String],
+    nested_roots: &[PathBuf],
 ) -> Result<(Vec<String>, Vec<String>), String> {
     let mut on_disk = Vec::new();
     walk_files(repo_root, &mut on_disk)?;
@@ -402,13 +405,36 @@ pub fn cross_check(
         .filter_map(|p| p.strip_prefix(repo_root).ok().map(|r| r.to_string_lossy().to_string()))
         .collect();
     let tracked_set: std::collections::BTreeSet<String> = tracked.iter().cloned().collect();
-    let missing = tracked_set.difference(&disk).cloned().collect();
+    let nested: Vec<String> = nested_roots
+        .iter()
+        .filter(|n| n.as_path() != repo_root)
+        .filter_map(|n| n.strip_prefix(repo_root).ok())
+        .map(|r| format!("{}/", r.to_string_lossy()))
+        .filter(|r| r != "./")
+        .collect();
+    Ok(diff_paths(&tracked_set, &disk, &nested))
+}
+
+/// Чистое сравнение множеств путей.
+///
+/// Вход: `tracked` — отслеживаемые; `disk` — найденные на диске;
+/// `nested_prefixes` — префиксы путей вложенных хранилищ (с косой чертой в конце).
+/// Выход: отсутствующие (в tracked, нет на диске) и лишние (на диске, нет в tracked,
+/// не под вложенным хранилищем, не `.DS_Store`).
+/// Зависимости: нет. Побочные эффекты: нет.
+pub fn diff_paths(
+    tracked: &std::collections::BTreeSet<String>,
+    disk: &std::collections::BTreeSet<String>,
+    nested_prefixes: &[String],
+) -> (Vec<String>, Vec<String>) {
+    let missing = tracked.difference(disk).cloned().collect();
     let extra = disk
-        .difference(&tracked_set)
+        .difference(tracked)
         .filter(|p| !p.ends_with(".DS_Store"))
+        .filter(|p| !nested_prefixes.iter().any(|pre| p.starts_with(pre)))
         .cloned()
         .collect();
-    Ok((missing, extra))
+    (missing, extra)
 }
 
 /// Обходит рабочее дерево и собирает пути обычных файлов и ссылок.
@@ -490,6 +516,21 @@ mod tests {
         assert_eq!(module_for("components/policy/x.cc"), "components");
         assert_eq!(module_for("chrome/browser/x.cc"), "chrome");
         assert_eq!(module_for("some_new_dir/x.cc"), "some_new_dir");
+    }
+
+    #[test]
+    fn diff_paths_respects_nested_repos() {
+        use super::diff_paths;
+        use std::collections::BTreeSet;
+        let tracked: BTreeSet<String> =
+            ["a.cc", "sub/x.cc"].iter().map(|s| s.to_string()).collect();
+        let disk: BTreeSet<String> = ["a.cc", "sub/x.cc", "sub/deep/y.cc", "other.cc", "sub2/z"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let (missing, extra) = diff_paths(&tracked, &disk, &["sub/".to_string()]);
+        assert!(missing.is_empty());
+        assert_eq!(extra, vec!["other.cc".to_string(), "sub2/z".to_string()]);
     }
 
     #[test]
