@@ -20,49 +20,78 @@ pub enum Value {
     Unknown,
 }
 
-/// Окружение вычисления: значения переменных по именам.
+/// Окружение вычисления: слои значений переменных.
+///
+/// Чтение идёт от верхнего слоя к нижнему, запись всегда в верхний.
+/// Открытие слоя не копирует значения: это и есть причина, по которой
+/// большие списки исходников не копируются на каждом вызове шаблона.
 #[derive(Debug, Clone, Default)]
 pub struct Env {
-    vars: BTreeMap<String, Value>,
+    layers: Vec<BTreeMap<String, Value>>,
 }
 
 impl Env {
-    /// Пустое окружение.
+    /// Пустое окружение с одним слоем.
     pub fn new() -> Self {
-        Self::default()
+        Env { layers: vec![BTreeMap::new()] }
     }
 
     /// Окружение из готовых значений.
     pub fn from_pairs(pairs: impl IntoIterator<Item = (String, Value)>) -> Self {
         let mut env = Env::new();
         for (k, v) in pairs {
-            env.vars.insert(k, v);
+            env.set(&k, v);
         }
         env
     }
 
-    /// Значение переменной либо [`Value::Unknown`].
+    /// Значение переменной либо [`Value::Unknown`]: поиск от верхнего слоя.
     pub fn get(&self, name: &str) -> Value {
-        self.vars.get(name).cloned().unwrap_or(Value::Unknown)
+        for layer in self.layers.iter().rev() {
+            if let Some(value) = layer.get(name) {
+                return value.clone();
+            }
+        }
+        Value::Unknown
     }
 
-    /// Забирает значение переменной из окружения без копирования.
+    /// Забирает значение из ближайшего слоя, где оно есть, без копирования.
     ///
     /// Вход: `name`.
-    /// Выход: значение либо [`Value::Unknown`]; переменная после вызова удалена.
+    /// Выход: значение либо [`Value::Unknown`]; переменная после вызова удалена
+    /// из найденного слоя.
     /// Зависимости: нет. Побочные эффекты: изменяет окружение.
     pub fn take(&mut self, name: &str) -> Value {
-        self.vars.remove(name).unwrap_or(Value::Unknown)
+        for layer in self.layers.iter_mut().rev() {
+            if let Some(value) = layer.remove(name) {
+                return value;
+            }
+        }
+        Value::Unknown
     }
 
-    /// Записывает переменную.
+    /// Записывает переменную в верхний слой.
     pub fn set(&mut self, name: &str, value: Value) {
-        self.vars.insert(name.to_string(), value);
+        if let Some(layer) = self.layers.last_mut() {
+            layer.insert(name.to_string(), value);
+        }
     }
 
-    /// Все известные значения переменных.
+    /// Значения верхнего слоя: то, что записано в текущей области.
     pub fn vars(&self) -> &BTreeMap<String, Value> {
-        &self.vars
+        self.layers.last().expect("у окружения всегда есть слой")
+    }
+
+    /// Открывает новый слой без копирования значений.
+    pub fn push_scope(&mut self) {
+        self.layers.push(BTreeMap::new());
+    }
+
+    /// Закрывает верхний слой; последний слой не закрывается.
+    pub fn pop_scope(&mut self) {
+        if self.layers.len() > 1 {
+            self.layers.pop();
+        }
     }
 }
 

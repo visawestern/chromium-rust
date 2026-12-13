@@ -328,11 +328,12 @@ impl<'a> Evaluator<'a> {
             return Ok(());
         }
         if let Some(body) = self.templates.get(name).cloned() {
-            let mut inst = env.clone();
+            // Область вызова: записи блока, затем область тела шаблона.
+            env.push_scope();
             if let Some(block) = block {
-                self.exec_stmts(block, &mut inst, dir, guard, file)?;
+                self.exec_stmts(block, env, dir, guard, file)?;
             }
-            let mut tenv = env.clone();
+            let invoker_vars = env.vars().clone();
             let target = match args.first() {
                 Some(a) => match eval_expr(a, env) {
                     Value::Str(s) => s,
@@ -340,11 +341,15 @@ impl<'a> Evaluator<'a> {
                 },
                 None => name.to_string(),
             };
-            tenv.set("target_name", Value::Str(target));
-            for (key, value) in inst.vars() {
-                tenv.set(&format!("invoker.{key}"), value.clone());
+            env.push_scope();
+            env.set("target_name", Value::Str(target));
+            for (key, value) in invoker_vars {
+                env.set(&format!("invoker.{key}"), value);
             }
-            self.exec_stmts(&body, &mut tenv, dir, guard, file)?;
+            let exec = self.exec_stmts(&body, env, dir, guard, file);
+            env.pop_scope();
+            env.pop_scope();
+            exec?;
             return Ok(());
         }
         if TARGET_KINDS.contains(&name) {
@@ -363,16 +368,17 @@ impl<'a> Evaluator<'a> {
             };
             let label = format!("//{dir}:{target}");
             self.targets.insert(label.clone());
-            let mut tenv = env.clone();
-            tenv.set("deps", Value::List(vec![]));
-            tenv.set("public_deps", Value::List(vec![]));
+            env.push_scope();
+            env.set("deps", Value::List(vec![]));
+            env.set("public_deps", Value::List(vec![]));
             self.target_stack.push(label.clone());
             let exec = if let Some(block) = block {
-                self.exec_stmts(block, &mut tenv, dir, guard, file)
+                self.exec_stmts(block, env, dir, guard, file)
             } else {
                 Ok(())
             };
             self.target_stack.pop();
+            env.pop_scope();
             exec?;
             for (from, item, item_guard) in &self.dep_items {
                 if *from == label {
@@ -390,8 +396,10 @@ impl<'a> Evaluator<'a> {
             if mentions_deps(block) {
                 self.note(file, guard, format!("неизвестный вызов с зависимостями: {name}"));
             }
-            let mut local = env.clone();
-            self.exec_stmts(block, &mut local, dir, guard, file)?;
+            env.push_scope();
+            let exec = self.exec_stmts(block, env, dir, guard, file);
+            env.pop_scope();
+            exec?;
         }
         Ok(())
     }
