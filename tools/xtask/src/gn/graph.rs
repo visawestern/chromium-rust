@@ -333,6 +333,46 @@ mod tests {
     }
 
     #[test]
+    fn template_scope_does_not_change_outer_variables() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-scope-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            r#"
+outer = [ "//base" ]
+template("t") {
+  source_set("s") {
+    deps = outer
+    outer += [ "//net" ]
+  }
+}
+t("x")
+source_set("after") {
+  deps = outer
+}
+"#,
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new()).unwrap();
+        let after: Vec<&str> = graph
+            .edges
+            .iter()
+            .filter(|e| e.from == "//:after")
+            .map(|e| e.to.as_str())
+            .collect();
+        assert_eq!(after, vec!["//base:base"], "внешняя переменная не должна меняться из шаблона");
+        let inside: Vec<&str> = graph
+            .edges
+            .iter()
+            .filter(|e| e.from == "//:s")
+            .map(|e| e.to.as_str())
+            .collect();
+        assert_eq!(inside, vec!["//base:base"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn builds_graph_with_conditions_templates_foreach() {
         let root = std::env::temp_dir().join(format!("xtask-gn-graph-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);

@@ -55,19 +55,22 @@ impl Env {
         Value::Unknown
     }
 
-    /// Забирает значение из ближайшего слоя, где оно есть, без копирования.
+    /// Забирает значение из ВЕРХНЕГО слоя без копирования.
     ///
     /// Вход: `name`.
-    /// Выход: значение либо [`Value::Unknown`]; переменная после вызова удалена
-    /// из найденного слоя.
-    /// Зависимости: нет. Побочные эффекты: изменяет окружение.
-    pub fn take(&mut self, name: &str) -> Value {
-        for layer in self.layers.iter_mut().rev() {
-            if let Some(value) = layer.remove(name) {
-                return value;
-            }
-        }
-        Value::Unknown
+    /// Выход: значение либо [`Value::Unknown`], если в верхнем слое его нет;
+    /// нижележащие слои не изменяются.
+    /// Зависимости: нет. Побочные эффекты: изменяет верхний слой.
+    pub fn take_top(&mut self, name: &str) -> Value {
+        self.layers
+            .last_mut()
+            .and_then(|layer| layer.remove(name))
+            .unwrap_or(Value::Unknown)
+    }
+
+    /// Есть ли переменная в верхнем слое.
+    pub fn has_in_top(&self, name: &str) -> bool {
+        self.layers.last().map(|l| l.contains_key(name)).unwrap_or(false)
     }
 
     /// Записывает переменную в верхний слой.

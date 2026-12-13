@@ -174,7 +174,14 @@ impl<'a> Evaluator<'a> {
                     // Для обычных переменных значение забирается без копии:
                     // `+=` на больших списках иначе становится квадратичным.
                     let before = if tracks { env.get(name) } else { Value::Unknown };
-                    let current = env.take(name);
+                    // Без копии значение забирается только из верхнего слоя:
+                    // из нижнего слоя оно читается копией, иначе закрытие области
+                    // стерло бы переменную внешней области.
+                    let current = if env.has_in_top(name) {
+                        env.take_top(name)
+                    } else {
+                        env.get(name)
+                    };
                     let combined = match op.as_str() {
                         "=" => value,
                         "+=" => add(current, value),
