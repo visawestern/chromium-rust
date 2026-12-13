@@ -73,6 +73,11 @@ impl Env {
         self.layers.last().map(|l| l.contains_key(name)).unwrap_or(false)
     }
 
+    /// Есть ли переменная в любом слое.
+    pub fn contains(&self, name: &str) -> bool {
+        self.layers.iter().any(|l| l.contains_key(name))
+    }
+
     /// Записывает переменную в верхний слой.
     pub fn set(&mut self, name: &str, value: Value) {
         if let Some(layer) = self.layers.last_mut() {
@@ -125,6 +130,7 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
         }
         Expr::Scope(_) => Value::Unknown,
         Expr::Call(name, args) => match name.as_str() {
+            "defined" if args.len() == 1 => defined(&args[0], env),
             "filter_exclude" if args.len() == 2 => {
                 let all = eval_expr(&args[0], env);
                 let excluded = eval_expr(&args[1], env);
@@ -146,6 +152,25 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
                 .unwrap_or(Value::Unknown),
             _ => Value::Unknown,
         },
+    }
+}
+
+/// Вычисляет встроенную проверку `defined(имя)`.
+///
+/// Вход: `expr` — имя или поле вида `invoker.x`; `env`.
+/// Выход: логическое значение, определено ли имя; неизвестность для прочих выражений.
+/// Зависимости: [`Env::contains`]. Побочные эффекты: нет.
+fn defined(expr: &Expr, env: &Env) -> Value {
+    match expr {
+        Expr::Ident(name) => Value::Bool(env.contains(name)),
+        Expr::Binary(op, left, right) if op == "." => {
+            if let (Expr::Ident(obj), Expr::Ident(field)) = (left.as_ref(), right.as_ref()) {
+                Value::Bool(env.contains(&format!("{obj}.{field}")))
+            } else {
+                Value::Unknown
+            }
+        }
+        _ => Value::Unknown,
     }
 }
 
@@ -390,6 +415,33 @@ mod tests {
         assert_eq!(
             eval_expr(&plus, &e),
             Value::List(vec![Value::Str("a".into()), Value::Str("b".into())])
+        );
+    }
+
+    #[test]
+    fn defined_checks_presence() {
+        let e = env();
+        assert_eq!(
+            eval_expr(&Expr::Call("defined".into(), vec![Expr::Ident("is_mac".into())]), &e),
+            Value::Bool(true)
+        );
+        assert_eq!(
+            eval_expr(&Expr::Call("defined".into(), vec![Expr::Ident("missing".into())]), &e),
+            Value::Bool(false)
+        );
+        assert_eq!(
+            eval_expr(
+                &Expr::Call(
+                    "defined".into(),
+                    vec![Expr::Binary(
+                        ".".into(),
+                        Box::new(Expr::Ident("invoker".into())),
+                        Box::new(Expr::Ident("deps".into()))
+                    )]
+                ),
+                &e
+            ),
+            Value::Bool(false)
         );
     }
 

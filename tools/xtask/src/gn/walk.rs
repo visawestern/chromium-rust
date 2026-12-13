@@ -359,6 +359,24 @@ impl<'a> Evaluator<'a> {
             exec?;
             return Ok(());
         }
+        if name == "target" {
+            // Динамический вид цели: target(вид, имя) { ... }.
+            let kind = args.first().map(|a| eval_expr(a, env)).unwrap_or(Value::Unknown);
+            let target = args.get(1).map(|a| eval_expr(a, env)).unwrap_or(Value::Unknown);
+            return match (kind, target) {
+                (Value::Str(_kind), Value::Str(target)) => {
+                    self.exec_target(&target, block, env, site)
+                }
+                (kind, target) => {
+                    self.note(
+                        file,
+                        guard,
+                        format!("target(): вид {kind:?} или имя {target:?} неизвестны"),
+                    );
+                    Ok(())
+                }
+            };
+        }
         if TARGET_KINDS.contains(&name) {
             let target = match args.first() {
                 Some(a) => match eval_expr(a, env) {
@@ -373,28 +391,7 @@ impl<'a> Evaluator<'a> {
                     return Ok(());
                 }
             };
-            let label = format!("//{dir}:{target}");
-            self.targets.insert(label.clone());
-            env.push_scope();
-            env.set("deps", Value::List(vec![]));
-            env.set("public_deps", Value::List(vec![]));
-            self.target_stack.push(label.clone());
-            let exec = if let Some(block) = block {
-                self.exec_stmts(block, env, dir, guard, file)
-            } else {
-                Ok(())
-            };
-            self.target_stack.pop();
-            env.pop_scope();
-            exec?;
-            for (from, item, item_guard) in &self.dep_items {
-                if *from == label {
-                    let to = resolve_label(dir, item);
-                    self.edges
-                        .insert((label.clone(), item_guard.clone(), to));
-                }
-            }
-            return Ok(());
+            return self.exec_target(&target, block, env, site);
         }
         // Неизвестный вызов с блоком: исполняется в отдежном окружении, а
         // объявленные внутри зависимости записываются как неизвестное место,
@@ -407,6 +404,45 @@ impl<'a> Evaluator<'a> {
             let exec = self.exec_stmts(block, env, dir, guard, file);
             env.pop_scope();
             exec?;
+        }
+        Ok(())
+    }
+}
+
+impl Evaluator<'_> {
+    /// Объявляет цель и собирает её зависимости.
+    ///
+    /// Вход: `target` — имя цели; `block`; `env`; `site`.
+    /// Выход: успех после записи цели и её рёбер.
+    /// Ошибки: вложенный файл не читается или не разбирается.
+    /// Побочные эффекты: пополняет граф.
+    fn exec_target(
+        &mut self,
+        target: &str,
+        block: Option<&[Stmt]>,
+        env: &mut Env,
+        site: &Site<'_>,
+    ) -> Result<(), String> {
+        let (dir, file) = (site.dir, site.file);
+        let label = format!("//{dir}:{target}");
+        self.targets.insert(label.clone());
+        env.push_scope();
+        env.set("deps", Value::List(vec![]));
+        env.set("public_deps", Value::List(vec![]));
+        self.target_stack.push(label.clone());
+        let exec = if let Some(block) = block {
+            self.exec_stmts(block, env, dir, site.guard, file)
+        } else {
+            Ok(())
+        };
+        self.target_stack.pop();
+        env.pop_scope();
+        exec?;
+        for (from, item, item_guard) in &self.dep_items {
+            if *from == label {
+                let to = resolve_label(dir, item);
+                self.edges.insert((label.clone(), item_guard.clone(), to));
+            }
         }
         Ok(())
     }
