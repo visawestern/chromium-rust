@@ -130,6 +130,82 @@ pub fn metrics(expected: &Expected, actual: &[CheckResult]) -> Metrics {
     }
 }
 
+/// Одна запись закреплённой зависимости из `Cargo.lock`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LockPackage {
+    /// Имя.
+    pub name: String,
+    /// Версия.
+    pub version: String,
+    /// Источник; пустая строка для частей самого проекта.
+    pub source: String,
+}
+
+/// Разбирает записи пакетов из `Cargo.lock`.
+///
+/// Вход: `text` — содержимое `Cargo.lock`.
+/// Выход: записи пакетов в порядке файла.
+/// Ошибки: запись без имени или версии.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub fn parse_lock(text: &str) -> Result<Vec<LockPackage>, String> {
+    let mut out: Vec<LockPackage> = Vec::new();
+    let mut in_package = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if line == "[[package]]" {
+            in_package = true;
+            out.push(LockPackage { name: String::new(), version: String::new(), source: String::new() });
+            continue;
+        }
+        if line.starts_with('[') && line != "[[package]]" {
+            in_package = false;
+            continue;
+        }
+        if !in_package {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else { continue };
+        let value = value.trim().trim_matches('"').to_string();
+        let entry = out.last_mut().expect("запись создана при [[package]]");
+        match key.trim() {
+            "name" => entry.name = value,
+            "version" => entry.version = value,
+            "source" => entry.source = value,
+            _ => {}
+        }
+    }
+    for (n, p) in out.iter().enumerate() {
+        if p.name.is_empty() || p.version.is_empty() {
+            return Err(format!("запись пакета {} без имени или версии", n + 1));
+        }
+    }
+    Ok(out)
+}
+
+/// Проверяет происхождение зависимостей: всё из общего хранилища библиотек
+/// Раста, иначе источник должен быть в разрешённом списке.
+///
+/// Вход: `packages`; `allowed_sources` — разрешённые нерегистрируемые источники.
+/// Выход: перечень нарушений; пусто означает соответствие.
+/// Зависимости: [`LockPackage`]. Побочные эффекты: нет.
+pub fn check_provenance(packages: &[LockPackage], allowed_sources: &[String]) -> Vec<String> {
+    let mut problems = Vec::new();
+    for p in packages {
+        if p.source.is_empty() {
+            // Часть самого проекта.
+            continue;
+        }
+        let registry = p.source.starts_with("registry+https://github.com/rust-lang/crates.io-index");
+        if !registry && !allowed_sources.contains(&p.source) {
+            problems.push(format!(
+                "{} {}: источник {} не разрешён",
+                p.name, p.version, p.source
+            ));
+        }
+    }
+    problems
+}
+
 /// Свидетельство качества одного пункта по шести критериям правил §3.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QualityItem {
@@ -204,6 +280,18 @@ mod tests {
         assert_eq!(m.missing, vec!["c"]);
         assert!((m.fullness - 2.0 / 3.0).abs() < 1e-9);
         assert!((m.behavior - 1.0 / 3.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn lock_provenance() {
+        use super::{check_provenance, parse_lock};
+        let lock = "version = 4\n\n[[package]]\nname = \"xtask\"\nversion = \"0.1.0\"\n\n[[package]]\nname = \"serde\"\nversion = \"1.0.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n\n[[package]]\nname = \"evil\"\nversion = \"0.1.0\"\nsource = \"git+https://example.com/evil.git\"\n";
+        let packages = parse_lock(lock).unwrap();
+        assert_eq!(packages.len(), 3);
+        assert_eq!(packages[0].source, "");
+        assert!(check_provenance(&packages, &[]).len() == 1);
+        let allowed = vec!["git+https://example.com/evil.git".to_string()];
+        assert!(check_provenance(&packages, &allowed).is_empty());
     }
 
     #[test]

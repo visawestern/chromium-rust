@@ -246,6 +246,28 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
                 Ok(ExitCode::FAILURE)
             }
         }
+        Some("check-provenance") => {
+            let lock_path = flag_value(&args, "--lock")?;
+            let packages = gates::parse_lock(&read_text(&lock_path)?)?;
+            let allowed: Vec<String> = match flag_value_optional(&args, "--allowed") {
+                Some(path) => read_text(&path)?
+                    .lines()
+                    .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+                    .map(|l| l.trim().to_string())
+                    .collect(),
+                None => Vec::new(),
+            };
+            let problems = gates::check_provenance(&packages, &allowed);
+            for p in &problems {
+                println!("{p}");
+            }
+            println!("пакетов: {}, нарушений: {}", packages.len(), problems.len());
+            if problems.is_empty() {
+                Ok(ExitCode::SUCCESS)
+            } else {
+                Ok(ExitCode::FAILURE)
+            }
+        }
         Some("metrics") => {
             let expected_path = flag_value(&args, "--expected")?;
             let actual_path = flag_value(&args, "--actual")?;
