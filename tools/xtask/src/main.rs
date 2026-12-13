@@ -13,6 +13,8 @@
 //!   построить граф модулей GN для целевой сборки;
 //! - `gn-defaults --root <эталон> --args <настройки> --out <файл>` — дописать в настройки
 //!   значения по умолчанию всех `declare_args` эталона (заданные вручную важнее);
+//! - `gn-summary --graph <рёбра> --out <итоги>` — разделить рёбра на общие и
+//!   платформенные по условиям-стражам;
 //! - `libs import --html <файл> --out <файл>` — перенести таблицу решений владельца по
 //!   сторонним библиотекам в машинный реестр;
 //! - `libs check --html <файл> --registry <файл>` — сверить реестр с исходной таблицей.
@@ -156,6 +158,22 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
                 graph.unresolved.values().sum::<usize>(),
                 graph.files_parsed
             );
+            Ok(ExitCode::SUCCESS)
+        }
+        Some("gn-summary") => {
+            let graph_path = flag_value(&args, "--graph")?;
+            let out = flag_value(&args, "--out")?;
+            let edges = gn::graph::parse_edges(&read_text(&graph_path)?)?;
+            let summary = gn::graph::summarize_edges(&edges);
+            let mut text = String::new();
+            text.push_str(&format!("общие\t{}\n", summary.common));
+            for (marker, count) in &summary.platform {
+                text.push_str(&format!("платформа {marker}\t{count}\n"));
+            }
+            text.push_str(&format!("без объявленной цели\t{}\n", summary.undeclared));
+            text.push_str(&format!("всего рёбер\t{}\n", summary.total));
+            std::fs::write(&out, &text).map_err(|e| format!("не записывается {out}: {e}"))?;
+            print!("{text}");
             Ok(ExitCode::SUCCESS)
         }
         Some("gn-defaults") => {

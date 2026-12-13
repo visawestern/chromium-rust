@@ -26,8 +26,12 @@
 ## Файлы результата
 
 ```
-cargo run -p xtask -- gn-graph --root <R0> --args registry/gn-args-mac.tsv --out artifacts/gn-graph.tsv --unresolved artifacts/gn-unresolved.tsv
+cargo run -p xtask -- gn-defaults --root <R0> --args registry/gn-args-mac.tsv --out registry/gn-args-mac.tsv
+cargo run -p xtask -- gn-graph    --root <R0> --args registry/gn-args-mac.tsv --out artifacts/gn-graph.tsv --unresolved artifacts/gn-unresolved.tsv
+cargo run -p xtask -- gn-summary  --graph artifacts/gn-graph.tsv --out artifacts/gn-summary.tsv
 ```
+
+`gn-summary` делит рёбра на общие (без условия) и платформенные по упоминанию платформенного условия в страже; это первое приближение к пунктам 2.4.2–2.4.3, полярность условия (`is_android` против `!(is_android)`) пока не различается.
 
 - `artifacts/gn-graph.tsv` — рёбра: `<источник>\t<условие>\t<получатель>`.
 - `artifacts/gn-unresolved.tsv` — неизвестные места: `<повторов>\t<файл>\t<условие>\t<что>`; повторяющиеся одинаковые записи объединены счётчиком.

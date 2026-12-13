@@ -79,6 +79,84 @@ impl Graph {
     }
 }
 
+/// Итоги графа по условиям-стражам рёбер.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct EdgeSummary {
+    /// Всего рёбер.
+    pub total: usize,
+    /// Рёбер без условия: общие для всех платформ.
+    pub common: usize,
+    /// Рёбер под платформенными условиями по имени условия.
+    pub platform: BTreeMap<String, usize>,
+    /// Рёбер в цели, не объявленные в разобранном дереве.
+    pub undeclared: usize,
+}
+
+/// Имена платформенных условий GN.
+const PLATFORM_MARKERS: &[&str] = &[
+    "is_mac",
+    "is_apple",
+    "is_win",
+    "is_linux",
+    "is_android",
+    "is_ios",
+    "is_chromeos",
+    "is_fuchsia",
+    "is_posix",
+    "target_os",
+    "host_os",
+    "is_castos",
+];
+
+/// Разбирает запись рёбер обратно из текста [`Graph::edges_tsv`].
+///
+/// Вход: `text` — строки `<источник>\t<страж>\t<получатель>`.
+/// Выход: рёбра.
+/// Ошибки: строка с неверным числом полей.
+/// Побочные эффекты: нет.
+pub fn parse_edges(text: &str) -> Result<Vec<Edge>, String> {
+    let mut out = Vec::new();
+    for (n, line) in text.lines().enumerate() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let fields: Vec<&str> = line.split('\t').collect();
+        if fields.len() != 3 {
+            return Err(format!("строка {}: неверное число полей", n + 1));
+        }
+        out.push(Edge {
+            from: fields[0].to_string(),
+            guard: fields[1].to_string(),
+            to: fields[2].to_string(),
+            declared: true,
+        });
+    }
+    Ok(out)
+}
+
+/// Делит рёбра на общие и платформенные по условию-стражу.
+///
+/// Вход: `edges` — рёбра графа.
+/// Выход: итоги.
+/// Зависимости: [`PLATFORM_MARKERS`]. Побочные эффекты: нет.
+pub fn summarize_edges(edges: &[Edge]) -> EdgeSummary {
+    let mut summary = EdgeSummary { total: edges.len(), ..EdgeSummary::default() };
+    for e in edges {
+        if !e.declared {
+            summary.undeclared += 1;
+        }
+        if e.guard.is_empty() {
+            summary.common += 1;
+            continue;
+        }
+        match PLATFORM_MARKERS.iter().find(|m| e.guard.contains(**m)) {
+            Some(marker) => *summary.platform.entry((*marker).to_string()).or_insert(0) += 1,
+            None => summary.common += 1,
+        }
+    }
+    summary
+}
+
 /// Собирает граф зависимостей по дереву эталона.
 ///
 /// Вход: `root` — корень основного хранилища R0; `args` — значения настроек
@@ -197,6 +275,36 @@ pub fn render(expr: &Expr) -> String {
 mod tests {
     use super::{build_graph, find_build_files, resolve_label};
     use crate::gn::eval::{Env, Value};
+
+    #[test]
+    fn edges_roundtrip_and_summary() {
+        use super::{parse_edges, summarize_edges, Edge};
+        let edges = vec![
+            Edge { from: "//:a".into(), to: "//b:b".into(), guard: "".into(), declared: true },
+            Edge { from: "//:a".into(), to: "//c:c".into(), guard: "is_mac".into(), declared: true },
+            Edge {
+                from: "//:a".into(),
+                to: "//d:d".into(),
+                guard: "is_mac && is_debug".into(),
+                declared: false,
+            },
+            Edge { from: "//:a".into(), to: "//e:e".into(), guard: "enable_x".into(), declared: true },
+        ];
+        let text = {
+            let mut s = String::new();
+            for e in &edges {
+                s.push_str(&format!("{}\t{}\t{}\n", e.from, e.guard, e.to));
+            }
+            s
+        };
+        assert_eq!(parse_edges(&text).unwrap().len(), 4);
+        assert!(parse_edges("a\tb").is_err());
+        let summary = summarize_edges(&edges);
+        assert_eq!(summary.total, 4);
+        assert_eq!(summary.common, 2);
+        assert_eq!(summary.platform.get("is_mac"), Some(&2));
+        assert_eq!(summary.undeclared, 1);
+    }
 
     #[test]
     fn labels() {
