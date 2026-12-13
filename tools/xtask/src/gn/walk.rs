@@ -68,8 +68,8 @@ pub struct Evaluator<'a> {
     loaded_dirs: BTreeSet<String>,
     /// Стек объявляемых сейчас целей.
     target_stack: Vec<String>,
-    /// Добавленные зависимости с условием: (цель, запись, страж).
-    dep_items: Vec<(String, String, String)>,
+    /// Добавленные зависимости с условием, по цели: запись и страж.
+    dep_items: BTreeMap<String, Vec<(String, String)>>,
     /// Новые зависимости для очереди загрузки.
     new_deps: Vec<String>,
 }
@@ -88,7 +88,7 @@ impl<'a> Evaluator<'a> {
             files_parsed: 0,
             loaded_dirs: BTreeSet::new(),
             target_stack: Vec::new(),
-            dep_items: Vec::new(),
+            dep_items: BTreeMap::new(),
             new_deps: Vec::new(),
         }
     }
@@ -246,11 +246,11 @@ impl<'a> Evaluator<'a> {
                                         continue;
                                     }
                                     match item {
-                                        Value::Str(s) => self.dep_items.push((
-                                            target.clone(),
-                                            s.clone(),
-                                            guard.to_string(),
-                                        )),
+                                        Value::Str(s) => self
+                                            .dep_items
+                                            .entry(target.clone())
+                                            .or_default()
+                                            .push((s.clone(), guard.to_string())),
                                         other => self.note(
                                             file,
                                             guard,
@@ -480,11 +480,11 @@ impl Evaluator<'_> {
         self.target_stack.pop();
         env.pop_scope();
         exec?;
-        for (from, item, item_guard) in &self.dep_items {
-            if *from == label {
-                let to = resolve_label(dir, item);
+        if let Some(items) = self.dep_items.remove(&label) {
+            for (item, item_guard) in items {
+                let to = resolve_label(dir, &item);
                 self.new_deps.push(to.clone());
-                self.edges.insert((label.clone(), item_guard.clone(), to));
+                self.edges.insert((label.clone(), item_guard, to));
             }
         }
         Ok(())
