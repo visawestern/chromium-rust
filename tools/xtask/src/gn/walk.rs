@@ -169,17 +169,22 @@ impl<'a> Evaluator<'a> {
             match stmt {
                 Stmt::Assign(name, op, expr) => {
                     let value = eval_expr(expr, env);
-                    let before = env.get(name);
+                    let tracks = (name == "deps" || name == "public_deps")
+                        && !self.target_stack.is_empty();
+                    // Для обычных переменных значение забирается без копии:
+                    // `+=` на больших списках иначе становится квадратичным.
+                    let before = if tracks { env.get(name) } else { Value::Unknown };
+                    let current = env.take(name);
                     let combined = match op.as_str() {
                         "=" => value,
-                        "+=" => add(before.clone(), value),
-                        "-=" => sub(before.clone(), value),
+                        "+=" => add(current, value),
+                        "-=" => sub(current, value),
                         other => {
                             self.note(file, guard, format!("неизвестный знак присваивания {other}"));
                             Value::Unknown
                         }
                     };
-                    if (name == "deps" || name == "public_deps") && !self.target_stack.is_empty() {
+                    if tracks {
                         let target = self.target_stack.last().cloned().unwrap_or_default();
                         match &combined {
                             Value::List(items) => {

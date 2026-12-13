@@ -46,6 +46,15 @@ impl Env {
         self.vars.get(name).cloned().unwrap_or(Value::Unknown)
     }
 
+    /// Забирает значение переменной из окружения без копирования.
+    ///
+    /// Вход: `name`.
+    /// Выход: значение либо [`Value::Unknown`]; переменная после вызова удалена.
+    /// Зависимости: нет. Побочные эффекты: изменяет окружение.
+    pub fn take(&mut self, name: &str) -> Value {
+        self.vars.remove(name).unwrap_or(Value::Unknown)
+    }
+
     /// Записывает переменную.
     pub fn set(&mut self, name: &str, value: Value) {
         self.vars.insert(name.to_string(), value);
