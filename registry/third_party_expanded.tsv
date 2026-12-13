@@ -1,0 +1,575 @@
+1	blink/renderer/core	third_party/blink/renderer/core/accessibility	да
+1	blink/renderer/core	third_party/blink/renderer/core/ad_tracker	да
+1	blink/renderer/core	third_party/blink/renderer/core/animation	да
+1	blink/renderer/core	third_party/blink/renderer/core/animation_frame	да
+1	blink/renderer/core	third_party/blink/renderer/core/annotation	да
+1	blink/renderer/core	third_party/blink/renderer/core/canvas_interventions	да
+1	blink/renderer/core	third_party/blink/renderer/core/clipboard	да
+1	blink/renderer/core	third_party/blink/renderer/core/content_capture	да
+1	blink/renderer/core	third_party/blink/renderer/core/context_features	да
+1	blink/renderer/core	third_party/blink/renderer/core/css	да
+1	blink/renderer/core	third_party/blink/renderer/core/display_lock	да
+1	blink/renderer/core	third_party/blink/renderer/core/dom	да
+1	blink/renderer/core	third_party/blink/renderer/core/editing	да
+1	blink/renderer/core	third_party/blink/renderer/core/events	да
+1	blink/renderer/core	third_party/blink/renderer/core/execution_context	да
+1	blink/renderer/core	third_party/blink/renderer/core/exported	да
+1	blink/renderer/core	third_party/blink/renderer/core/fetch	да
+1	blink/renderer/core	third_party/blink/renderer/core/fileapi	да
+1	blink/renderer/core	third_party/blink/renderer/core/fragment_directive	да
+1	blink/renderer/core	third_party/blink/renderer/core/frame	да
+1	blink/renderer/core	third_party/blink/renderer/core/fullscreen	да
+1	blink/renderer/core	third_party/blink/renderer/core/geolocation	да
+1	blink/renderer/core	third_party/blink/renderer/core/geometry	да
+1	blink/renderer/core	third_party/blink/renderer/core/highlight	да
+1	blink/renderer/core	third_party/blink/renderer/core/html	да
+1	blink/renderer/core	third_party/blink/renderer/core/image_replacement	да
+1	blink/renderer/core	third_party/blink/renderer/core/imagebitmap	да
+1	blink/renderer/core	third_party/blink/renderer/core/input	да
+1	blink/renderer/core	third_party/blink/renderer/core/inspector	да
+1	blink/renderer/core	third_party/blink/renderer/core/intersection_observer	да
+1	blink/renderer/core	third_party/blink/renderer/core/layout	да
+1	blink/renderer/core	third_party/blink/renderer/core/lcp_critical_path_predictor	да
+1	blink/renderer/core	third_party/blink/renderer/core/loader	да
+1	blink/renderer/core	third_party/blink/renderer/core/mathml	да
+1	blink/renderer/core	third_party/blink/renderer/core/messaging	да
+1	blink/renderer/core	third_party/blink/renderer/core/mobile_metrics	да
+1	blink/renderer/core	third_party/blink/renderer/core/mojo	да
+1	blink/renderer/core	third_party/blink/renderer/core/navigation_api	да
+1	blink/renderer/core	third_party/blink/renderer/core/offscreencanvas	да
+1	blink/renderer/core	third_party/blink/renderer/core/origin_trials	да
+1	blink/renderer/core	third_party/blink/renderer/core/overscroll	да
+1	blink/renderer/core	third_party/blink/renderer/core/page	да
+1	blink/renderer/core	third_party/blink/renderer/core/paint	да
+1	blink/renderer/core	third_party/blink/renderer/core/permissions_policy	да
+1	blink/renderer/core	third_party/blink/renderer/core/preferences	да
+1	blink/renderer/core	third_party/blink/renderer/core/probe	да
+1	blink/renderer/core	third_party/blink/renderer/core/resize_observer	да
+1	blink/renderer/core	third_party/blink/renderer/core/route_matching	да
+1	blink/renderer/core	third_party/blink/renderer/core/sanitizer	да
+1	blink/renderer/core	third_party/blink/renderer/core/scheduler	да
+1	blink/renderer/core	third_party/blink/renderer/core/scheduler_integration_tests	да
+1	blink/renderer/core	third_party/blink/renderer/core/script	да
+1	blink/renderer/core	third_party/blink/renderer/core/script_tools	да
+1	blink/renderer/core	third_party/blink/renderer/core/scroll	да
+1	blink/renderer/core	third_party/blink/renderer/core/shadow_realm	да
+1	blink/renderer/core	third_party/blink/renderer/core/skeleton	да
+1	blink/renderer/core	third_party/blink/renderer/core/speculation_rules	да
+1	blink/renderer/core	third_party/blink/renderer/core/streams	да
+1	blink/renderer/core	third_party/blink/renderer/core/style	да
+1	blink/renderer/core	third_party/blink/renderer/core/svg	да
+1	blink/renderer/core	third_party/blink/renderer/core/testing	да
+1	blink/renderer/core	third_party/blink/renderer/core/timezone	да
+1	blink/renderer/core	third_party/blink/renderer/core/timing	да
+1	blink/renderer/core	third_party/blink/renderer/core/trustedtypes	да
+1	blink/renderer/core	third_party/blink/renderer/core/typed_arrays	да
+1	blink/renderer/core	third_party/blink/renderer/core/url	да
+1	blink/renderer/core	third_party/blink/renderer/core/url_pattern	да
+1	blink/renderer/core	third_party/blink/renderer/core/view_transition	да
+1	blink/renderer/core	third_party/blink/renderer/core/web_test	да
+1	blink/renderer/core	third_party/blink/renderer/core/win	да
+1	blink/renderer/core	third_party/blink/renderer/core/workers	да
+1	blink/renderer/core	third_party/blink/renderer/core/xml	да
+1	blink/renderer/core	third_party/blink/renderer/core/xmlhttprequest	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/accessibility	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/ad_auction	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/ai	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/animationworklet	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/app_banner	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/audio_output_devices	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/awc	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/background_fetch	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/background_sync	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/badging	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/battery	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/beacon	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/bluetooth	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/breakout_box	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/broadcastchannel	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/browsing_topics	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/buckets	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/cache_storage	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/canvas	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/clipboard	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/compression	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/compute_pressure	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/contacts_picker	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/content_extraction	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/content_index	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/cookie_store	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/credentialmanagement	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/crypto	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/csspaint	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/delegated_ink	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/device_orientation	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/device_posture	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/deviceboundsessions	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/direct_sockets	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/document_metadata	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/document_picture_in_picture	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/donottrack	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/encoding	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/encryptedmedia	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/eventsource	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/exported	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/eyedropper	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/file_system_access	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/filesystem	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/font_access	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/fuzzing	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/gamepad	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/global_privacy_control	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/handwriting	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/haptics	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/hid	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/idle	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/image_downloader	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/imagecapture	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/indexeddb	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/installation	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/installedapp	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/keyboard	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/launch	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/locked_mode	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/locks	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/managed_device	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/manifest	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/media	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/media_capabilities	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/media_controls	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/mediacapturefromelement	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/mediarecorder	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/mediasession	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/mediasource	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/mediastream	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/ml	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/mojo	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/navigatorcontentutils	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/netinfo	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/nfc	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/notifications	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/payments	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/peerconnection	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/permissions	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/picture_in_picture	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/plugins	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/presentation	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/printing	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/push_messaging	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/quota	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/remote_objects	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/remoteplayback	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/screen_details	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/screen_orientation	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/sensor	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/serial	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/service_worker	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/set_shape	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/shapedetection	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/shared_storage	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/smart_card	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/speech	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/spell_check_custom_dictionary	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/srcobject	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/storage	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/storage_access	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/subapps	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/vibration	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/video_rvfc	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/virtualkeyboard	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/wake_lock	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/web_install	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/webaudio	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/webcodecs	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/webgl	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/webgpu	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/webmidi	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/webrtc	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/webshare	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/websockets	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/webtransport	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/webusb	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/window_controls_overlay	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/worklet	да
+2	blink/renderer/modules	third_party/blink/renderer/modules/xr	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/animation	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/audio	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/bindings	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/blob	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/cpu	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/exported	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/fonts	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/geometry	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/graphics	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/heap	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/image-decoders	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/image-encoders	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/instrumentation	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/json	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/language_detection	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/loader	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/mac	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/media	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/media_capabilities	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/mediastream	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/mhtml	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/mojo	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/network	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/p2p	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/peerconnection	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/scheduler	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/storage	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/testing	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/text	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/text_codec_fuzzer_seed_corpus	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/theme	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/transforms	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/video_capture	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/weborigin	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/webrtc	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/widget	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/win	да
+3	blink/renderer/platform	third_party/blink/renderer/platform/wtf	да
+4	blink/renderer/bindings	third_party/blink/renderer/bindings/core	да
+4	blink/renderer/bindings	third_party/blink/renderer/bindings/extensions	да
+4	blink/renderer/bindings	third_party/blink/renderer/bindings/modules	да
+4	blink/renderer/bindings	third_party/blink/renderer/bindings/scripts	да
+5	blink/public + blink/common	third_party/blink/public/common	да
+5	blink/public + blink/common	third_party/blink/public/default_100_percent	да
+5	blink/public + blink/common	third_party/blink/public/default_200_percent	да
+5	blink/public + blink/common	third_party/blink/public/devtools_protocol	да
+5	blink/public + blink/common	third_party/blink/public/mojom	да
+5	blink/public + blink/common	third_party/blink/public/platform	да
+5	blink/public + blink/common	third_party/blink/public/strings	да
+5	blink/public + blink/common	third_party/blink/public/test	да
+5	blink/public + blink/common	third_party/blink/public/web	да
+5	blink/public + blink/common	third_party/blink/common/associated_interfaces	да
+5	blink/public + blink/common	third_party/blink/common/blob	да
+5	blink/public + blink/common	third_party/blink/common/bluetooth	да
+5	blink/public + blink/common	third_party/blink/common/cache_storage	да
+5	blink/public + blink/common	third_party/blink/common/client_hints	да
+5	blink/public + blink/common	third_party/blink/common/context_menu_data	да
+5	blink/public + blink/common	third_party/blink/common/custom_handlers	да
+5	blink/public + blink/common	third_party/blink/common/device_memory	да
+5	blink/public + blink/common	third_party/blink/common/dom	да
+5	blink/public + blink/common	third_party/blink/common/dom_storage	да
+5	blink/public + blink/common	third_party/blink/common/fenced_frame	да
+5	blink/public + blink/common	third_party/blink/common/fetch	да
+5	blink/public + blink/common	third_party/blink/common/fingerprinting_protection	да
+5	blink/public + blink/common	third_party/blink/common/font_unique_name_lookup	да
+5	blink/public + blink/common	third_party/blink/common/frame	да
+5	blink/public + blink/common	third_party/blink/common/global_privacy_control	да
+5	blink/public + blink/common	third_party/blink/common/indexeddb	да
+5	blink/public + blink/common	third_party/blink/common/input	да
+5	blink/public + blink/common	third_party/blink/common/link_to_text	да
+5	blink/public + blink/common	third_party/blink/common/loader	да
+5	blink/public + blink/common	third_party/blink/common/logging	да
+5	blink/public + blink/common	third_party/blink/common/manifest	да
+5	blink/public + blink/common	third_party/blink/common/mediastream	да
+5	blink/public + blink/common	third_party/blink/common/messaging	да
+5	blink/public + blink/common	third_party/blink/common/mime_util	да
+5	blink/public + blink/common	third_party/blink/common/navigation	да
+5	blink/public + blink/common	third_party/blink/common/notifications	да
+5	blink/public + blink/common	third_party/blink/common/origin_trials	да
+5	blink/public + blink/common	third_party/blink/common/page	да
+5	blink/public + blink/common	third_party/blink/common/page_state	да
+5	blink/public + blink/common	third_party/blink/common/peerconnection	да
+5	blink/public + blink/common	third_party/blink/common/permissions	да
+5	blink/public + blink/common	third_party/blink/common/permissions_policy	да
+5	blink/public + blink/common	third_party/blink/common/renderer_preferences	да
+5	blink/public + blink/common	third_party/blink/common/rust_crash	да
+5	blink/public + blink/common	third_party/blink/common/scheduler	да
+5	blink/public + blink/common	third_party/blink/common/script_tools	да
+5	blink/public + blink/common	third_party/blink/common/security	да
+5	blink/public + blink/common	third_party/blink/common/service_worker	да
+5	blink/public + blink/common	third_party/blink/common/shared_storage	да
+5	blink/public + blink/common	third_party/blink/common/storage_key	да
+5	blink/public + blink/common	third_party/blink/common/test	да
+5	blink/public + blink/common	third_party/blink/common/tokens	да
+5	blink/public + blink/common	third_party/blink/common/unique_name	да
+5	blink/public + blink/common	third_party/blink/common/use_counter	да
+5	blink/public + blink/common	third_party/blink/common/user_agent	да
+5	blink/public + blink/common	third_party/blink/common/view_source	да
+5	blink/public + blink/common	third_party/blink/common/web_package	да
+5	blink/public + blink/common	third_party/blink/common/web_preferences	да
+5	blink/public + blink/common	third_party/blink/common/webid	да
+5	blink/public + blink/common	third_party/blink/common/webrtc	да
+5	blink/public + blink/common	third_party/blink/common/widget	да
+6	blink/renderer (прочее: build, controller, extensions)	third_party/blink/renderer/build/linux	да
+6	blink/renderer (прочее: build, controller, extensions)	third_party/blink/renderer/build/mac	да
+6	blink/renderer (прочее: build, controller, extensions)	third_party/blink/renderer/build/scripts	да
+6	blink/renderer (прочее: build, controller, extensions)	third_party/blink/renderer/build/win	да
+6	blink/renderer (прочее: build, controller, extensions)	third_party/blink/renderer/controller/memory_coordinator	да
+6	blink/renderer (прочее: build, controller, extensions)	third_party/blink/renderer/controller/performance_manager	да
+6	blink/renderer (прочее: build, controller, extensions)	third_party/blink/renderer/controller/tests	да
+6	blink/renderer (прочее: build, controller, extensions)	third_party/blink/renderer/extensions/webview	да
+8	rust (готовые рабочие модули)	third_party/rust/addr2line	да
+8	rust (готовые рабочие модули)	third_party/rust/adler2	да
+8	rust (готовые рабочие модули)	third_party/rust/ahash	да
+8	rust (готовые рабочие модули)	third_party/rust/aho_corasick	да
+8	rust (готовые рабочие модули)	third_party/rust/android_system_properties	да
+8	rust (готовые рабочие модули)	third_party/rust/anstyle	да
+8	rust (готовые рабочие модули)	third_party/rust/antlr4rust	да
+8	rust (готовые рабочие модули)	third_party/rust/anyhow	да
+8	rust (готовые рабочие модули)	third_party/rust/arbitrary_int	да
+8	rust (готовые рабочие модули)	third_party/rust/array_init	да
+8	rust (готовые рабочие модули)	third_party/rust/autocfg	да
+8	rust (готовые рабочие модули)	third_party/rust/backtrace	да
+8	rust (готовые рабочие модули)	third_party/rust/base64	да
+8	rust (готовые рабочие модули)	third_party/rust/better_any	да
+8	rust (готовые рабочие модули)	third_party/rust/bincode	да
+8	rust (готовые рабочие модули)	third_party/rust/bincode_derive	да
+8	rust (готовые рабочие модули)	third_party/rust/bit_set	да
+8	rust (готовые рабочие модули)	third_party/rust/bit_vec	да
+8	rust (готовые рабочие модули)	third_party/rust/bitbybit	да
+8	rust (готовые рабочие модули)	third_party/rust/bitflags	да
+8	rust (готовые рабочие модули)	third_party/rust/bytemuck	да
+8	rust (готовые рабочие модули)	third_party/rust/bytemuck_derive	да
+8	rust (готовые рабочие модули)	third_party/rust/byteorder	да
+8	rust (готовые рабочие модули)	third_party/rust/byteorder_lite	да
+8	rust (готовые рабочие модули)	third_party/rust/bytes	да
+8	rust (готовые рабочие модули)	third_party/rust/calendrical_calculations	да
+8	rust (готовые рабочие модули)	third_party/rust/cfg_aliases	да
+8	rust (готовые рабочие модули)	third_party/rust/cfg_if	да
+8	rust (готовые рабочие модули)	third_party/rust/chromium_crates_io	да
+8	rust (готовые рабочие модули)	third_party/rust/chrono	да
+8	rust (готовые рабочие модули)	third_party/rust/clap	да
+8	rust (готовые рабочие модули)	third_party/rust/clap_builder	да
+8	rust (готовые рабочие модули)	third_party/rust/clap_lex	да
+8	rust (готовые рабочие модули)	third_party/rust/cobs	да
+8	rust (готовые рабочие модули)	third_party/rust/codespan_reporting	да
+8	rust (готовые рабочие модули)	third_party/rust/const_format	да
+8	rust (готовые рабочие модули)	third_party/rust/const_format_proc_macros	да
+8	rust (готовые рабочие модули)	third_party/rust/const_panic	да
+8	rust (готовые рабочие модули)	third_party/rust/core_foundation_sys	да
+8	rust (готовые рабочие модули)	third_party/rust/core_maths	да
+8	rust (готовые рабочие модули)	third_party/rust/crc32fast	да
+8	rust (готовые рабочие модули)	third_party/rust/ctor	да
+8	rust (готовые рабочие модули)	third_party/rust/ctor_proc_macro	да
+8	rust (готовые рабочие модули)	third_party/rust/derivre	да
+8	rust (готовые рабочие модули)	third_party/rust/diplomat	да
+8	rust (готовые рабочие модули)	third_party/rust/diplomat_core	да
+8	rust (готовые рабочие модули)	third_party/rust/diplomat_runtime	да
+8	rust (готовые рабочие модули)	third_party/rust/displaydoc	да
+8	rust (готовые рабочие модули)	third_party/rust/dtor	да
+8	rust (готовые рабочие модули)	third_party/rust/dtor_proc_macro	да
+8	rust (готовые рабочие модули)	third_party/rust/either	да
+8	rust (готовые рабочие модули)	third_party/rust/equivalent	да
+8	rust (готовые рабочие модули)	third_party/rust/erased_serde	да
+8	rust (готовые рабочие модули)	third_party/rust/extended	да
+8	rust (готовые рабочие модули)	third_party/rust/fastbloom	да
+8	rust (готовые рабочие модули)	third_party/rust/fdeflate	да
+8	rust (готовые рабочие модули)	third_party/rust/fend_core	да
+8	rust (готовые рабочие модули)	third_party/rust/fixed_decimal	да
+8	rust (готовые рабочие модули)	third_party/rust/flate2	да
+8	rust (готовые рабочие модули)	third_party/rust/foldhash	да
+8	rust (готовые рабочие модули)	third_party/rust/font_types	да
+8	rust (готовые рабочие модули)	third_party/rust/fs2	да
+8	rust (готовые рабочие модули)	third_party/rust/getrandom	да
+8	rust (готовые рабочие модули)	third_party/rust/gimli	да
+8	rust (готовые рабочие модули)	third_party/rust/harfrust	да
+8	rust (готовые рабочие модули)	third_party/rust/hashbrown	да
+8	rust (готовые рабочие модули)	third_party/rust/heck	да
+8	rust (готовые рабочие модули)	third_party/rust/hex	да
+8	rust (готовые рабочие модули)	third_party/rust/hmac_sha256	да
+8	rust (готовые рабочие модули)	third_party/rust/hostname	да
+8	rust (готовые рабочие модули)	third_party/rust/iana_time_zone	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_calendar	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_calendar_data	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_capi	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_casemap	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_casemap_data	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_collections	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_decimal	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_decimal_data	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_experimental	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_experimental_data	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_list	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_list_data	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_locale	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_locale_core	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_locale_data	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_normalizer	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_normalizer_data	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_pattern	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_plurals	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_plurals_data	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_properties	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_properties_data	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_provider	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_provider_adapters	да
+8	rust (готовые рабочие модули)	third_party/rust/icu_time	да
+8	rust (готовые рабочие модули)	third_party/rust/image	да
+8	rust (готовые рабочие модули)	third_party/rust/incremental_font_transfer	да
+8	rust (готовые рабочие модули)	third_party/rust/indexmap	да
+8	rust (готовые рабочие модули)	third_party/rust/itertools	да
+8	rust (готовые рабочие модули)	third_party/rust/itoa	да
+8	rust (готовые рабочие модули)	third_party/rust/ixdtf	да
+8	rust (готовые рабочие модули)	third_party/rust/jiff_tzdb	да
+8	rust (готовые рабочие модули)	third_party/rust/jpeg_encoder	да
+8	rust (готовые рабочие модули)	third_party/rust/jxl	да
+8	rust (готовые рабочие модули)	third_party/rust/jxl_macros	да
+8	rust (готовые рабочие модули)	third_party/rust/jxl_simd	да
+8	rust (готовые рабочие модули)	third_party/rust/jxl_transforms	да
+8	rust (готовые рабочие модули)	third_party/rust/konst	да
+8	rust (готовые рабочие модули)	third_party/rust/konst_macro_rules	да
+8	rust (готовые рабочие модули)	third_party/rust/lazy_static	да
+8	rust (готовые рабочие модули)	third_party/rust/libafl	да
+8	rust (готовые рабочие модули)	third_party/rust/libafl_bolts	да
+8	rust (готовые рабочие модули)	third_party/rust/libafl_derive	да
+8	rust (готовые рабочие модули)	third_party/rust/libc	да
+8	rust (готовые рабочие модули)	third_party/rust/libm	да
+8	rust (готовые рабочие модули)	third_party/rust/litemap	да
+8	rust (готовые рабочие модули)	third_party/rust/llguidance	да
+8	rust (готовые рабочие модули)	third_party/rust/lock_api	да
+8	rust (готовые рабочие модули)	third_party/rust/log	да
+8	rust (готовые рабочие модули)	third_party/rust/mach2	да
+8	rust (готовые рабочие модули)	third_party/rust/memchr	да
+8	rust (готовые рабочие модули)	third_party/rust/meminterval	да
+8	rust (готовые рабочие модули)	third_party/rust/memo_map	да
+8	rust (готовые рабочие модули)	third_party/rust/memoffset	да
+8	rust (готовые рабочие модули)	third_party/rust/minijinja	да
+8	rust (готовые рабочие модули)	third_party/rust/miniz_oxide	да
+8	rust (готовые рабочие модули)	third_party/rust/moxcms	да
+8	rust (готовые рабочие модули)	third_party/rust/murmur3	да
+8	rust (готовые рабочие модули)	third_party/rust/nix	да
+8	rust (готовые рабочие модули)	third_party/rust/num_bigint	да
+8	rust (готовые рабочие модули)	third_party/rust/num_complex	да
+8	rust (готовые рабочие модули)	third_party/rust/num_derive	да
+8	rust (готовые рабочие модули)	third_party/rust/num_enum	да
+8	rust (готовые рабочие модули)	third_party/rust/num_enum_derive	да
+8	rust (готовые рабочие модули)	third_party/rust/num_integer	да
+8	rust (готовые рабочие модули)	third_party/rust/num_rational	да
+8	rust (готовые рабочие модули)	third_party/rust/num_traits	да
+8	rust (готовые рабочие модули)	third_party/rust/object	да
+8	rust (готовые рабочие модули)	third_party/rust/once_cell	да
+8	rust (готовые рабочие модули)	third_party/rust/ordered_float	да
+8	rust (готовые рабочие модули)	third_party/rust/parking_lot	да
+8	rust (готовые рабочие модули)	third_party/rust/parking_lot_core	да
+8	rust (готовые рабочие модули)	third_party/rust/png	да
+8	rust (готовые рабочие модули)	third_party/rust/postcard	да
+8	rust (готовые рабочие модули)	third_party/rust/potential_utf	да
+8	rust (готовые рабочие модули)	third_party/rust/primal_check	да
+8	rust (готовые рабочие модули)	third_party/rust/proc_macro2	да
+8	rust (готовые рабочие модули)	third_party/rust/prost	да
+8	rust (готовые рабочие модули)	third_party/rust/prost_derive	да
+8	rust (готовые рабочие модули)	third_party/rust/pxfm	да
+8	rust (готовые рабочие модули)	third_party/rust/qr_code	да
+8	rust (готовые рабочие модули)	third_party/rust/quote	да
+8	rust (готовые рабочие модули)	third_party/rust/rand_core	да
+8	rust (готовые рабочие модули)	third_party/rust/read_fonts	да
+8	rust (готовые рабочие модули)	third_party/rust/ref_cast	да
+8	rust (готовые рабочие модули)	third_party/rust/ref_cast_impl	да
+8	rust (готовые рабочие модули)	third_party/rust/regex	да
+8	rust (готовые рабочие модули)	third_party/rust/regex_automata	да
+8	rust (готовые рабочие модули)	third_party/rust/regex_lite	да
+8	rust (готовые рабочие модули)	third_party/rust/regex_syntax	да
+8	rust (готовые рабочие модули)	third_party/rust/resb	да
+8	rust (готовые рабочие модули)	third_party/rust/rustc_demangle	да
+8	rust (готовые рабочие модули)	third_party/rust/rustc_demangle_capi	да
+8	rust (готовые рабочие модули)	third_party/rust/rustfft	да
+8	rust (готовые рабочие модули)	third_party/rust/rustversion	да
+8	rust (готовые рабочие модули)	third_party/rust/ryu	да
+8	rust (готовые рабочие модули)	third_party/rust/safe_arch	да
+8	rust (готовые рабочие модули)	third_party/rust/scc	да
+8	rust (готовые рабочие модули)	third_party/rust/scopeguard	да
+8	rust (готовые рабочие модули)	third_party/rust/sdd	да
+8	rust (готовые рабочие модули)	third_party/rust/serde	да
+8	rust (готовые рабочие модули)	third_party/rust/serde_core	да
+8	rust (готовые рабочие модули)	third_party/rust/serde_derive	да
+8	rust (готовые рабочие модули)	third_party/rust/serde_json	да
+8	rust (готовые рабочие модули)	third_party/rust/serde_json_lenient	да
+8	rust (готовые рабочие модули)	third_party/rust/serial_test	да
+8	rust (готовые рабочие модули)	third_party/rust/serial_test_derive	да
+8	rust (готовые рабочие модули)	third_party/rust/sfv	да
+8	rust (готовые рабочие модули)	third_party/rust/shared_brotli_patch_decoder	да
+8	rust (готовые рабочие модули)	third_party/rust/simd_adler32	да
+8	rust (готовые рабочие модули)	third_party/rust/siphasher	да
+8	rust (готовые рабочие модули)	third_party/rust/skera	да
+8	rust (готовые рабочие модули)	third_party/rust/skrifa	да
+8	rust (готовые рабочие модули)	third_party/rust/small_ctor	да
+8	rust (готовые рабочие модули)	third_party/rust/smallvec	да
+8	rust (готовые рабочие модули)	third_party/rust/stable_deref_trait	да
+8	rust (готовые рабочие модули)	third_party/rust/static_assertions	да
+8	rust (готовые рабочие модули)	third_party/rust/strck	да
+8	rust (готовые рабочие модули)	third_party/rust/strength_reduce	да
+8	rust (готовые рабочие модули)	third_party/rust/strsim	да
+8	rust (готовые рабочие модули)	third_party/rust/strum	да
+8	rust (готовые рабочие модули)	third_party/rust/strum_macros	да
+8	rust (готовые рабочие модули)	third_party/rust/subtle	да
+8	rust (готовые рабочие модули)	third_party/rust/symphonia	да
+8	rust (готовые рабочие модули)	third_party/rust/symphonia_bundle_flac	да
+8	rust (готовые рабочие модули)	third_party/rust/symphonia_bundle_mp3	да
+8	rust (готовые рабочие модули)	third_party/rust/symphonia_codec_pcm	да
+8	rust (готовые рабочие модули)	third_party/rust/symphonia_codec_vorbis	да
+8	rust (готовые рабочие модули)	third_party/rust/symphonia_common	да
+8	rust (готовые рабочие модули)	third_party/rust/symphonia_core	да
+8	rust (готовые рабочие модули)	third_party/rust/symphonia_format_isomp4	да
+8	rust (готовые рабочие модули)	third_party/rust/symphonia_format_mkv	да
+8	rust (готовые рабочие модули)	third_party/rust/symphonia_format_ogg	да
+8	rust (готовые рабочие модули)	third_party/rust/symphonia_format_riff	да
+8	rust (готовые рабочие модули)	third_party/rust/symphonia_metadata	да
+8	rust (готовые рабочие модули)	third_party/rust/symphonia_utils_xiph	да
+8	rust (готовые рабочие модули)	third_party/rust/syn	да
+8	rust (готовые рабочие модули)	third_party/rust/synstructure	да
+8	rust (готовые рабочие модули)	third_party/rust/temporal_capi	да
+8	rust (готовые рабочие модули)	third_party/rust/temporal_rs	да
+8	rust (готовые рабочие модули)	third_party/rust/termcolor	да
+8	rust (готовые рабочие модули)	third_party/rust/thiserror	да
+8	rust (готовые рабочие модули)	third_party/rust/thiserror_impl	да
+8	rust (готовые рабочие модули)	third_party/rust/timezone_provider	да
+8	rust (готовые рабочие модули)	third_party/rust/tinystr	да
+8	rust (готовые рабочие модули)	third_party/rust/toktrie	да
+8	rust (готовые рабочие модули)	third_party/rust/transpose	да
+8	rust (готовые рабочие модули)	third_party/rust/tuple_list	да
+8	rust (готовые рабочие модули)	third_party/rust/typed_arena	да
+8	rust (готовые рабочие модули)	third_party/rust/typed_builder	да
+8	rust (готовые рабочие модули)	third_party/rust/typed_builder_macro	да
+8	rust (готовые рабочие модули)	third_party/rust/typed_path	да
+8	rust (готовые рабочие модули)	third_party/rust/typeid	да
+8	rust (готовые рабочие модули)	third_party/rust/typewit	да
+8	rust (готовые рабочие модули)	third_party/rust/tzif	да
+8	rust (готовые рабочие модули)	third_party/rust/uds	да
+8	rust (готовые рабочие модули)	third_party/rust/unicode_ident	да
+8	rust (готовые рабочие модули)	third_party/rust/unicode_width	да
+8	rust (готовые рабочие модули)	third_party/rust/unicode_xid	да
+8	rust (готовые рабочие модули)	third_party/rust/unty	да
+8	rust (готовые рабочие модули)	third_party/rust/utf16_iter	да
+8	rust (готовые рабочие модули)	third_party/rust/utf8_iter	да
+8	rust (готовые рабочие модули)	third_party/rust/uuid	да
+8	rust (готовые рабочие модули)	third_party/rust/version_check	да
+8	rust (готовые рабочие модули)	third_party/rust/virtue	да
+8	rust (готовые рабочие модули)	third_party/rust/wait_timeout	да
+8	rust (готовые рабочие модули)	third_party/rust/wide	да
+8	rust (готовые рабочие модули)	third_party/rust/winapi_util	да
+8	rust (готовые рабочие модули)	third_party/rust/windows_aarch64_msvc	да
+8	rust (готовые рабочие модули)	third_party/rust/windows_i686_msvc	да
+8	rust (готовые рабочие модули)	third_party/rust/windows_link	да
+8	rust (готовые рабочие модули)	third_party/rust/windows_sys	да
+8	rust (готовые рабочие модули)	third_party/rust/windows_targets	да
+8	rust (готовые рабочие модули)	third_party/rust/windows_x86_64_msvc	да
+8	rust (готовые рабочие модули)	third_party/rust/write16	да
+8	rust (готовые рабочие модули)	third_party/rust/write_fonts	да
+8	rust (готовые рабочие модули)	third_party/rust/writeable	да
+8	rust (готовые рабочие модули)	third_party/rust/xml	да
+8	rust (готовые рабочие модули)	third_party/rust/xxhash_rust	да
+8	rust (готовые рабочие модули)	third_party/rust/yoke	да
+8	rust (готовые рабочие модули)	third_party/rust/yoke_derive	да
+8	rust (готовые рабочие модули)	third_party/rust/zerocopy	да
+8	rust (готовые рабочие модули)	third_party/rust/zerofrom	да
+8	rust (готовые рабочие модули)	third_party/rust/zerofrom_derive	да
+8	rust (готовые рабочие модули)	third_party/rust/zeroize	да
+8	rust (готовые рабочие модули)	third_party/rust/zeroize_derive	да
+8	rust (готовые рабочие модули)	third_party/rust/zerotrie	да
+8	rust (готовые рабочие модули)	third_party/rust/zerovec	да
+8	rust (готовые рабочие модули)	third_party/rust/zerovec_derive	да
+8	rust (готовые рабочие модули)	third_party/rust/zip	да
+8	rust (готовые рабочие модули)	third_party/rust/zmij	да
+8	rust (готовые рабочие модули)	third_party/rust/zoneinfo64	да
+8	rust (готовые рабочие модули)	third_party/rust/zune_core	да
+8	rust (готовые рабочие модули)	third_party/rust/zune_jpeg	да
+9	rust (служебные мосты и сборка: cc, cxx)	third_party/rust/cc	нет
+9	rust (служебные мосты и сборка: cc, cxx)	third_party/rust/cxx	нет
+9	rust (служебные мосты и сборка: cc, cxx)	third_party/rust/cxxbridge_cmd	нет
+9	rust (служебные мосты и сборка: cc, cxx)	third_party/rust/cxxbridge_flags	нет
+9	rust (служебные мосты и сборка: cc, cxx)	third_party/rust/cxxbridge_macro	нет

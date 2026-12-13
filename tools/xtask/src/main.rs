@@ -17,6 +17,7 @@
 
 mod build;
 mod compare;
+mod expand;
 mod hash;
 mod libs;
 mod registry;
@@ -89,6 +90,24 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
                     "строк: {}, да: {}, нет: {}, не отмечено: {}",
                     c.total, c.yes, c.no, c.unmarked
                 );
+                Ok(ExitCode::SUCCESS)
+            }
+            Some("expand") => {
+                let registry_path = flag_value(&args, "--registry")?;
+                let reference = flag_value(&args, "--reference")?;
+                let out = flag_value(&args, "--out")?;
+                let rows = libs::parse_tsv(&read_text(&registry_path)?)?;
+                let expanded = expand::expand(&rows, Path::new(&reference))?;
+                let summary = expand::verify(&rows, &expanded)?;
+                let text = expand::to_tsv(&expanded);
+                std::fs::write(&out, &text).map_err(|e| format!("не записывается {out}: {e}"))?;
+                if expand::parse_tsv(&text)? != expanded {
+                    return Err("записанный список не читается обратно без изменений".to_string());
+                }
+                println!("развёрнуто записей: {}", summary.total);
+                for (number, count) in &summary.per_parent {
+                    println!("строка {number}: {count}");
+                }
                 Ok(ExitCode::SUCCESS)
             }
             Some("check") => {
