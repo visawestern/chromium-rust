@@ -9,6 +9,10 @@
 //! - `compare --expected <файл> --actual <файл>` — сравнить результаты с независимыми ожиданиями;
 //! - `registry --root <эталон> --out <файл> [--known-missing <файл>]` — построить инвентарный
 //!   реестр эталона и сверить его с независимым обходом деревьев;
+//! - `gn-graph --root <эталон> --args <настройки> --out <рёбра> --unresolved <отчёт>` —
+//!   построить граф модулей GN для целевой сборки;
+//! - `gn-defaults --root <эталон> --args <настройки> --out <файл>` — дописать в настройки
+//!   значения по умолчанию всех `declare_args` эталона (заданные вручную важнее);
 //! - `libs import --html <файл> --out <файл>` — перенести таблицу решений владельца по
 //!   сторонним библиотекам в машинный реестр;
 //! - `libs check --html <файл> --registry <файл>` — сверить реестр с исходной таблицей.
@@ -18,6 +22,7 @@
 mod build;
 mod compare;
 mod expand;
+mod gn;
 mod hash;
 mod libs;
 mod registry;
@@ -133,6 +138,53 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
             }
             _ => Err("libs: нужна подкоманда import или check".to_string()),
         },
+        Some("gn-graph") => {
+            let root = flag_value(&args, "--root")?;
+            let args_path = flag_value(&args, "--args")?;
+            let out = flag_value(&args, "--out")?;
+            let unresolved_out = flag_value(&args, "--unresolved")?;
+            let env = load_gn_args(&args_path)?;
+            let graph = gn::graph::build_graph(Path::new(&root), &env)?;
+            std::fs::write(&out, graph.edges_tsv())
+                .map_err(|e| format!("не записывается {out}: {e}"))?;
+            std::fs::write(&unresolved_out, graph.unresolved_tsv())
+                .map_err(|e| format!("не записывается {unresolved_out}: {e}"))?;
+            println!(
+                "целей: {}, рёбер: {}, неизвестных мест: {}, файлов разобрано: {}",
+                graph.targets.len(),
+                graph.edges.len(),
+                graph.unresolved.values().sum::<usize>(),
+                graph.files_parsed
+            );
+            Ok(ExitCode::SUCCESS)
+        }
+        Some("gn-defaults") => {
+            let root = flag_value(&args, "--root")?;
+            let args_path = flag_value(&args, "--args")?;
+            let out = flag_value(&args, "--out")?;
+            let env = load_gn_args(&args_path)?;
+            let defaults = gn::defaults::collect_declare_args(Path::new(&root), &env)?;
+            let mut text = read_text(&args_path)?;
+            if !text.ends_with('\n') {
+                text.push('\n');
+            }
+            let mut added = 0;
+            for (name, value) in &defaults {
+                if env.vars().contains_key(name) {
+                    continue;
+                }
+                let value_text = match value {
+                    gn::eval::Value::Bool(b) => b.to_string(),
+                    gn::eval::Value::Str(s) => s.clone(),
+                    _ => continue,
+                };
+                text.push_str(&format!("{name}\t{value_text}\n"));
+                added += 1;
+            }
+            std::fs::write(&out, text).map_err(|e| format!("не записывается {out}: {e}"))?;
+            println!("найдено умолчаний: {}, добавлено: {}", defaults.len(), added);
+            Ok(ExitCode::SUCCESS)
+        }
         Some("registry") => {
             let root = flag_value(&args, "--root")?;
             let out = flag_value(&args, "--out")?;
@@ -258,6 +310,32 @@ fn registry_command(
     } else {
         Err(format!("отсутствуют незарегистрированные файлы: {problems:?}"))
     }
+}
+
+/// Читает настройки целевой сборки GN.
+///
+/// Вход: `path` — файл строк `<имя>\t<значение>`; `true` и `false` становятся
+/// логическими значениями, остальное — строками; строки с `#` пропускаются.
+/// Выход: окружение вычисления.
+/// Ошибки: файл не читается, строка без разделителя.
+fn load_gn_args(path: &str) -> Result<gn::eval::Env, String> {
+    let text = read_text(path)?;
+    let mut pairs = Vec::new();
+    for (n, line) in text.lines().enumerate() {
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (key, value) = line
+            .split_once('\t')
+            .ok_or_else(|| format!("{path}:{}: нет разделителя", n + 1))?;
+        let value = match value.trim() {
+            "true" => gn::eval::Value::Bool(true),
+            "false" => gn::eval::Value::Bool(false),
+            other => gn::eval::Value::Str(other.to_string()),
+        };
+        pairs.push((key.trim().to_string(), value));
+    }
+    Ok(gn::eval::Env::from_pairs(pairs))
 }
 
 /// Читает текстовый файл.

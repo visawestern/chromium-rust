@@ -1,0 +1,277 @@
+//! Построение графа модулей из дерева GN эталона.
+//!
+//! Обход начинается с файлов `BUILD.gn` основного хранилища R0; каталоги
+//! вложенных хранилищ пропускаются (у них собственный мир GN). Каждая
+//! объявленная цель получает постоянную метку `//путь:имя`; рёбра берутся из
+//! списков `deps` и `public_deps` после вычисления условий с настройками
+//! целевой сборки. Для каждого ребра сохраняется условие-страж, при котором
+//! оно возникло, поэтому общие и платформенные зависимости различаются по
+//! записи, а не на глаз.
+//!
+//! Что разворачивается: `template` с последующим вызовом, `foreach`,
+//! `import` файлов GNI, `if`/`else` при известных значениях настроек.
+//!
+//! Что не разворачивается и записывается в отчёт неизвестных мест: вызов
+//! шаблона до его объявления, функции вычисления значений, неизвестные
+//! переменные в условиях, вызовы `action`-подобных целей без явного списка
+//! зависимостей.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use crate::gn::eval::Env;
+use crate::gn::parser::Expr;
+
+/// Ребро графа зависимостей.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Edge {
+    /// Метка цели-источника.
+    pub from: String,
+    /// Метка цели-получателя.
+    pub to: String,
+    /// Условие-страж, при котором возникло ребро; пусто для безусловного.
+    pub guard: String,
+    /// Цель-получатель объявлена в разобранном дереве.
+    pub declared: bool,
+}
+
+/// Неизвестное место, требующее ручного решения.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Unresolved {
+    /// Файл эталона, где встретилось.
+    pub file: String,
+    /// Условие-страж в этот момент.
+    pub guard: String,
+    /// Что именно не развёрнуто.
+    pub what: String,
+}
+
+/// Итог построения графа.
+#[derive(Debug, Default)]
+pub struct Graph {
+    /// Все объявленные цели.
+    pub targets: BTreeSet<String>,
+    /// Все рёбра.
+    pub edges: Vec<Edge>,
+    /// Не развёрнутые места и число повторов каждого.
+    pub unresolved: BTreeMap<Unresolved, usize>,
+    /// Разобранных файлов GN и GNI.
+    pub files_parsed: usize,
+}
+
+impl Graph {
+    /// Записывает рёбра в текстовый вид: `<источник>\t<страж>\t<получатель>`.
+    pub fn edges_tsv(&self) -> String {
+        let mut out = String::new();
+        for e in &self.edges {
+            out.push_str(&format!("{}\t{}\t{}\n", e.from, e.guard, e.to));
+        }
+        out
+    }
+
+    /// Записывает неизвестные места: `<повторов>\t<файл>\t<страж>\t<что>`.
+    pub fn unresolved_tsv(&self) -> String {
+        let mut out = String::new();
+        for (u, count) in &self.unresolved {
+            out.push_str(&format!("{count}\t{}\t{}\t{}\n", u.file, u.guard, u.what));
+        }
+        out
+    }
+}
+
+/// Собирает граф зависимостей по дереву эталона.
+///
+/// Вход: `root` — корень основного хранилища R0; `args` — значения настроек
+/// целевой сборки (например, `is_mac = true`).
+/// Выход: граф.
+/// Ошибки: дерево не читается, файл GN не разбирается.
+/// Зависимости: [`parse_file`], [`eval_expr`].
+/// Побочные эффекты: читает дерево эталона.
+pub fn build_graph(root: &Path, args: &Env) -> Result<Graph, String> {
+    let files = find_build_files(root)?;
+    let mut evaluator = crate::gn::walk::Evaluator::new(root);
+    for file in files {
+        evaluator.eval_build_file(&file, args)?;
+    }
+    Ok(evaluator.finish())
+}
+
+/// Находит файлы `BUILD.gn` основного хранилища.
+///
+/// Вход: `root` — корень хранилища.
+/// Выход: пути файлов; каталоги `.git` и вложенные хранилища пропускаются.
+/// Ошибки: каталог не читается.
+/// Побочные эффекты: читает дерево.
+pub fn find_build_files(root: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut out = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let entries =
+            std::fs::read_dir(&dir).map_err(|e| format!("не читается {}: {e}", dir.display()))?;
+        let mut is_repo = false;
+        let mut subdirs = Vec::new();
+        let mut files = Vec::new();
+        for entry in entries {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let name = entry.file_name();
+            let path = entry.path();
+            let kind = entry.file_type().map_err(|e| e.to_string())?;
+            if name == ".git" {
+                is_repo = true;
+            } else if kind.is_dir() {
+                subdirs.push(path);
+            } else if name == "BUILD.gn" {
+                files.push(path);
+            }
+        }
+        // У вложенного хранилища собственный мир GN: его файлы и каталоги
+        // не входят в обход основного дерева.
+        if is_repo && dir != root {
+            continue;
+        }
+        out.extend(files);
+        stack.extend(subdirs);
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// Приводит метку зависимости к полному виду.
+///
+/// Вход: `current_dir` — каталог файла относительно корня; `label` — запись из
+/// `deps` (`//a/b`, `//a/b:c`, `:c`).
+/// Выход: полная метка `//путь:имя`.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub fn resolve_label(current_dir: &str, label: &str) -> String {
+    let (path, name) = if let Some(rest) = label.strip_prefix("//") {
+        match rest.split_once(':') {
+            Some((p, n)) => (p.to_string(), Some(n.to_string())),
+            None => (rest.to_string(), None),
+        }
+    } else if let Some(n) = label.strip_prefix(':') {
+        (current_dir.to_string(), Some(n.to_string()))
+    } else {
+        // Относительная запись: путь от текущего каталога.
+        let joined = if current_dir.is_empty() {
+            label.to_string()
+        } else {
+            format!("{current_dir}/{label}")
+        };
+        match joined.split_once(':') {
+            Some((p, n)) => (p.to_string(), Some(n.to_string())),
+            None => (joined, None),
+        }
+    };
+    let name = name.unwrap_or_else(|| {
+        path.rsplit('/').next().unwrap_or(&path).to_string()
+    });
+    format!("//{path}:{name}")
+}
+
+/// Печатает выражение обратно в вид условия-стража.
+///
+/// Вход: `expr`.
+/// Выход: короткая запись, например `is_mac && !is_win`.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub fn render(expr: &Expr) -> String {
+    match expr {
+        Expr::Bool(b) => b.to_string(),
+        Expr::Str(s) => format!("\"{s}\""),
+        Expr::Ident(i) => i.clone(),
+        Expr::Num(n) => n.clone(),
+        Expr::List(items) => {
+            let inner: Vec<String> = items.iter().map(render).collect();
+            format!("[{}]", inner.join(", "))
+        }
+        Expr::Scope(_) => "{ ... }".to_string(),
+        Expr::Call(name, args) => {
+            let inner: Vec<String> = args.iter().map(render).collect();
+            format!("{name}({})", inner.join(", "))
+        }
+        Expr::Binary(op, l, r) => format!("{} {op} {}", render(l), render(r)),
+        Expr::Unary(op, e) => format!("{op}{}", render(e)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{build_graph, find_build_files, resolve_label};
+    use crate::gn::eval::{Env, Value};
+
+    #[test]
+    fn labels() {
+        assert_eq!(resolve_label("chrome", "//base"), "//base:base");
+        assert_eq!(resolve_label("chrome", "//base:memory"), "//base:memory");
+        assert_eq!(resolve_label("chrome/browser", ":x"), "//chrome/browser:x");
+        assert_eq!(resolve_label("chrome", "foo/bar"), "//chrome/foo/bar:bar");
+    }
+
+    #[test]
+    fn finds_build_files_and_skips_nested_repos() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-walk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("base")).unwrap();
+        std::fs::create_dir_all(root.join("dep/.git")).unwrap();
+        std::fs::write(root.join("BUILD.gn"), "a = 1\n").unwrap();
+        std::fs::write(root.join("base/BUILD.gn"), "b = 1\n").unwrap();
+        std::fs::write(root.join("dep/BUILD.gn"), "c = 1\n").unwrap();
+        let files = find_build_files(&root).unwrap();
+        let names: Vec<String> = files
+            .iter()
+            .map(|p| p.strip_prefix(&root).unwrap().display().to_string())
+            .collect();
+        assert_eq!(names, vec!["BUILD.gn", "base/BUILD.gn"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn builds_graph_with_conditions_templates_foreach() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-graph-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("base")).unwrap();
+        std::fs::create_dir_all(root.join("platform")).unwrap();
+        std::fs::create_dir_all(root.join("build")).unwrap();
+        std::fs::write(root.join("BUILD.gn"), r#"
+import("//build/args.gni")
+source_set("core") {
+  deps = [ "//base" ]
+  if (is_mac) {
+    deps += [ "//platform:mac" ]
+  } else {
+    deps += [ "//platform:other" ]
+  }
+}
+template("my_lib") {
+  source_set(target_name) {
+    foreach (d, invoker.deps) {
+      deps += [ d ]
+    }
+  }
+}
+my_lib("extra") {
+  deps = [ "//ext:one", "//ext:two" ]
+}
+"#).unwrap();
+        std::fs::write(root.join("base/BUILD.gn"), "group(\"base\") {}\n").unwrap();
+        std::fs::write(root.join("platform/BUILD.gn"), "group(\"mac\") {}\ngroup(\"other\") {}\n").unwrap();
+        std::fs::write(root.join("build/args.gni"), "is_mac = true\n").unwrap();
+        let args = Env::from_pairs([("is_mac".to_string(), Value::Bool(true))]);
+        let graph = build_graph(&root, &args).unwrap();
+        let targets: Vec<&str> = graph.targets.iter().map(String::as_str).collect();
+        assert!(targets.contains(&"//:core"));
+        assert!(targets.contains(&"//:extra"));
+        assert!(targets.contains(&"//base:base"));
+        assert!(!targets.iter().any(|t| t.contains("my_lib")));
+        let edges: Vec<(&str, &str, &str)> = graph
+            .edges
+            .iter()
+            .map(|e| (e.from.as_str(), e.guard.as_str(), e.to.as_str()))
+            .collect();
+        assert!(edges.contains(&("//:core", "", "//base:base")));
+        assert!(edges.contains(&("//:core", "is_mac", "//platform:mac")));
+        assert!(!edges.iter().any(|(_, _, to)| *to == "//platform:other"));
+        assert!(edges.contains(&("//:extra", "", "//ext:one")));
+        assert!(edges.contains(&("//:extra", "", "//ext:two")));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

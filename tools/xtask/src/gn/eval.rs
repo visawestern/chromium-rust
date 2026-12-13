@@ -1,0 +1,361 @@
+//! Вычисление значений GN и условий.
+//!
+//! Значение выражения GN: логическое, строка, число как строка, список или
+//! [`Value::Unknown`]. Неизвестное значение возникает, когда переменная не
+//! определена, условие зависит от непереданной настройки или встретилась
+//! неподдерживаемая конструкция. Неизвестность распространяется по
+//! выражению и никогда не превращается молча в «ложь» или «истину»:
+//! вызывающий код обязан записать её в отчёт.
+
+use std::collections::BTreeMap;
+
+use crate::gn::parser::Expr;
+
+/// Значение выражения GN.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Value {
+    Bool(bool),
+    Str(String),
+    List(Vec<Value>),
+    Unknown,
+}
+
+/// Окружение вычисления: значения переменных по именам.
+#[derive(Debug, Clone, Default)]
+pub struct Env {
+    vars: BTreeMap<String, Value>,
+}
+
+impl Env {
+    /// Пустое окружение.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Окружение из готовых значений.
+    pub fn from_pairs(pairs: impl IntoIterator<Item = (String, Value)>) -> Self {
+        let mut env = Env::new();
+        for (k, v) in pairs {
+            env.vars.insert(k, v);
+        }
+        env
+    }
+
+    /// Значение переменной либо [`Value::Unknown`].
+    pub fn get(&self, name: &str) -> Value {
+        self.vars.get(name).cloned().unwrap_or(Value::Unknown)
+    }
+
+    /// Записывает переменную.
+    pub fn set(&mut self, name: &str, value: Value) {
+        self.vars.insert(name.to_string(), value);
+    }
+
+    /// Все известные значения переменных.
+    pub fn vars(&self) -> &BTreeMap<String, Value> {
+        &self.vars
+    }
+}
+
+/// Вычисляет выражение.
+///
+/// Вход: `expr`; `env` — известные значения переменных.
+/// Выход: значение, возможно [`Value::Unknown`].
+/// Ошибки: не возвращает; ошибки выражаются неизвестностью.
+/// Зависимости: [`Env`]. Побочные эффекты: нет.
+pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
+    match expr {
+        Expr::Bool(b) => Value::Bool(*b),
+        Expr::Str(s) => match expand_string(s, env) {
+            Some(text) => Value::Str(text),
+            None => Value::Unknown,
+        },
+        Expr::Num(n) => Value::Str(n.clone()),
+        Expr::Ident(name) => env.get(name),
+        Expr::List(items) => {
+            let mut out = Vec::new();
+            for item in items {
+                match eval_expr(item, env) {
+                    Value::Unknown => return Value::Unknown,
+                    value => out.push(value),
+                }
+            }
+            Value::List(out)
+        }
+        Expr::Scope(_) => Value::Unknown,
+        Expr::Call(name, args) => match name.as_str() {
+            "filter_exclude" if args.len() == 2 => {
+                let all = eval_expr(&args[0], env);
+                let excluded = eval_expr(&args[1], env);
+                match (all, excluded) {
+                    (Value::List(all), Value::List(excluded)) => Value::List(
+                        all.into_iter().filter(|x| !excluded.contains(x)).collect(),
+                    ),
+                    _ => Value::Unknown,
+                }
+            }
+            _ => Value::Unknown,
+        },
+        Expr::Binary(op, left, right) => eval_binary(op, left, right, env),
+        Expr::Unary(op, inner) => match (op.as_str(), eval_expr(inner, env)) {
+            ("!", Value::Bool(b)) => Value::Bool(!b),
+            ("-", Value::Str(s)) => s
+                .parse::<i64>()
+                .map(|n| Value::Str((-n).to_string()))
+                .unwrap_or(Value::Unknown),
+            _ => Value::Unknown,
+        },
+    }
+}
+
+/// Вычисляет двоичную операцию.
+///
+/// Вход: `op`; `left`, `right`; `env`.
+/// Выход: значение либо неизвестность.
+/// Зависимости: [`eval_expr`], [`truthiness`]. Побочные эффекты: нет.
+fn eval_binary(op: &str, left: &Expr, right: &Expr, env: &Env) -> Value {
+    // Обращение к полю вида `invoker.deps`: имя переменной с точкой.
+    if op == "." {
+        if let (Expr::Ident(obj), Expr::Ident(member)) = (left, right) {
+            return env.get(&format!("{obj}.{member}"));
+        }
+        return Value::Unknown;
+    }
+    let l = eval_expr(left, env);
+    let r = eval_expr(right, env);
+    match op {
+        "[ ]" => match (&l, &r) {
+            (Value::List(items), Value::Str(index)) => index
+                .parse::<usize>()
+                .ok()
+                .and_then(|i| items.get(i).cloned())
+                .unwrap_or(Value::Unknown),
+            _ => Value::Unknown,
+        },
+        "&&" => match (truthiness(&l), truthiness(&r)) {
+            (Some(false), _) | (_, Some(false)) => Value::Bool(false),
+            (Some(true), Some(true)) => Value::Bool(true),
+            _ => Value::Unknown,
+        },
+        "||" => match (truthiness(&l), truthiness(&r)) {
+            (Some(true), _) | (_, Some(true)) => Value::Bool(true),
+            (Some(false), Some(false)) => Value::Bool(false),
+            _ => Value::Unknown,
+        },
+        "==" => equality(&l, &r),
+        "!=" => match equality(&l, &r) {
+            Value::Bool(b) => Value::Bool(!b),
+            _ => Value::Unknown,
+        },
+        "<" | ">" | "<=" | ">=" => match (&l, &r) {
+            (Value::Str(a), Value::Str(b)) => Value::Bool(match op {
+                "<" => a < b,
+                ">" => a > b,
+                "<=" => a <= b,
+                _ => a >= b,
+            }),
+            _ => Value::Unknown,
+        },
+        "+" => match (l, r) {
+            (Value::List(mut a), Value::List(b)) => {
+                a.extend(b);
+                Value::List(a)
+            }
+            (Value::Str(a), Value::Str(b)) => Value::Str(format!("{a}{b}")),
+            (Value::List(mut a), Value::Str(b)) => {
+                a.push(Value::Str(b));
+                Value::List(a)
+            }
+            _ => Value::Unknown,
+        },
+        "-" => match (l, r) {
+            (Value::List(a), Value::List(b)) => Value::List(
+                a.into_iter().filter(|x| !b.contains(x)).collect(),
+            ),
+            _ => Value::Unknown,
+        },
+        _ => Value::Unknown,
+    }
+}
+
+/// Сравнивает два значения на равенство.
+///
+/// Вход: `a`, `b`.
+/// Выход: логическое значение либо неизвестность.
+/// Зависимости: [`Value`]. Побочные эффекты: нет.
+fn equality(a: &Value, b: &Value) -> Value {
+    match (a, b) {
+        (Value::Bool(x), Value::Bool(y)) => Value::Bool(x == y),
+        (Value::Str(x), Value::Str(y)) => Value::Bool(x == y),
+        (Value::List(x), Value::List(y)) => Value::Bool(x == y),
+        (Value::Unknown, _) | (_, Value::Unknown) => Value::Unknown,
+        _ => Value::Bool(false),
+    }
+}
+
+/// Раскрывает подстановки `$имя` и `${имя}` в строке.
+///
+/// Вход: `s`; `env` — значения переменных.
+/// Выход: строка с подставленными значениями либо `None`, если хотя бы одно
+/// значение неизвестно или не является строкой.
+/// Зависимости: [`Env`]. Побочные эффекты: нет.
+fn expand_string(s: &str, env: &Env) -> Option<String> {
+    let mut out = String::new();
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '$' {
+            out.push(c);
+            continue;
+        }
+        match chars.peek().copied() {
+            Some('$') => {
+                chars.next();
+                out.push('$');
+            }
+            Some('{') => {
+                chars.next();
+                let mut name = String::new();
+                loop {
+                    match chars.next() {
+                        Some('}') => break,
+                        Some(ch) => name.push(ch),
+                        None => return None,
+                    }
+                }
+                match env.get(&name) {
+                    Value::Str(v) => out.push_str(&v),
+                    _ => return None,
+                }
+            }
+            Some(ch) if ch.is_alphanumeric() || ch == '_' => {
+                let mut name = String::new();
+                while let Some(ch) = chars.peek().copied() {
+                    if ch.is_alphanumeric() || ch == '_' {
+                        name.push(ch);
+                        chars.next();
+                    } else {
+                        break;
+                    }
+                }
+                match env.get(&name) {
+                    Value::Str(v) => out.push_str(&v),
+                    _ => return None,
+                }
+            }
+            _ => out.push('$'),
+        }
+    }
+    Some(out)
+}
+
+/// Логическая истинность значения для условий.
+///
+/// Вход: `value`.
+/// Выход: `Some(истина)` для известного значения; `None` для неизвестного
+/// или значения, которое в GN не является условием.
+/// Зависимости: [`Value`]. Побочные эффекты: нет.
+pub fn truthiness(value: &Value) -> Option<bool> {
+    match value {
+        Value::Bool(b) => Some(*b),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{eval_expr, truthiness, Env, Value};
+    use crate::gn::parser::Expr;
+
+    fn env() -> Env {
+        Env::from_pairs([
+            ("is_mac".to_string(), Value::Bool(true)),
+            ("is_win".to_string(), Value::Bool(false)),
+            ("target_os".to_string(), Value::Str("mac".into())),
+            ("empty".to_string(), Value::List(vec![])),
+            ("items".to_string(), Value::List(vec![Value::Str("a".into()), Value::Str("b".into())])),
+        ])
+    }
+
+    #[test]
+    fn simple_values() {
+        let e = env();
+        assert_eq!(eval_expr(&Expr::Ident("is_mac".into()), &e), Value::Bool(true));
+        assert_eq!(eval_expr(&Expr::Bool(false), &e), Value::Bool(false));
+        assert_eq!(eval_expr(&Expr::Str("x".into()), &e), Value::Str("x".into()));
+        assert_eq!(eval_expr(&Expr::Ident("missing".into()), &e), Value::Unknown);
+    }
+
+    #[test]
+    fn comparisons() {
+        let e = env();
+        let eq = Expr::Binary(
+            "==".into(),
+            Box::new(Expr::Ident("target_os".into())),
+            Box::new(Expr::Str("mac".into())),
+        );
+        assert_eq!(eval_expr(&eq, &e), Value::Bool(true));
+        let ne = Expr::Binary(
+            "!=".into(),
+            Box::new(Expr::Ident("is_win".into())),
+            Box::new(Expr::Ident("is_mac".into())),
+        );
+        assert_eq!(eval_expr(&ne, &e), Value::Bool(true));
+    }
+
+    #[test]
+    fn logic_operators() {
+        let e = env();
+        let and = Expr::Binary(
+            "&&".into(),
+            Box::new(Expr::Ident("is_mac".into())),
+            Box::new(Expr::Ident("is_win".into())),
+        );
+        assert_eq!(eval_expr(&and, &e), Value::Bool(false));
+        let or = Expr::Binary(
+            "||".into(),
+            Box::new(Expr::Ident("is_mac".into())),
+            Box::new(Expr::Ident("is_win".into())),
+        );
+        assert_eq!(eval_expr(&or, &e), Value::Bool(true));
+        let not = Expr::Unary("!".into(), Box::new(Expr::Ident("is_win".into())));
+        assert_eq!(eval_expr(&not, &e), Value::Bool(true));
+    }
+
+    #[test]
+    fn unknown_propagates() {
+        let e = env();
+        let and = Expr::Binary(
+            "&&".into(),
+            Box::new(Expr::Ident("missing".into())),
+            Box::new(Expr::Ident("is_mac".into())),
+        );
+        assert_eq!(eval_expr(&and, &e), Value::Unknown);
+        let or = Expr::Binary(
+            "||".into(),
+            Box::new(Expr::Ident("is_mac".into())),
+            Box::new(Expr::Ident("missing".into())),
+        );
+        assert_eq!(eval_expr(&or, &e), Value::Bool(true));
+    }
+
+    #[test]
+    fn lists_concatenate() {
+        let e = env();
+        let plus = Expr::Binary(
+            "+".into(),
+            Box::new(Expr::Ident("empty".into())),
+            Box::new(Expr::Ident("items".into())),
+        );
+        assert_eq!(
+            eval_expr(&plus, &e),
+            Value::List(vec![Value::Str("a".into()), Value::Str("b".into())])
+        );
+    }
+
+    #[test]
+    fn truthiness_only_for_bool() {
+        assert_eq!(truthiness(&Value::Bool(true)), Some(true));
+        assert_eq!(truthiness(&Value::Str("x".into())), None);
+        assert_eq!(truthiness(&Value::Unknown), None);
+    }
+}

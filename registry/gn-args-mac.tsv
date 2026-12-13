@@ -1,0 +1,948 @@
+# Настройки целевой сборки GN для первого варианта: macOS x64, отладочная сборка по умолчанию выключена.
+# Значения соответствуют обычной настольной сборке Chromium под macOS на процессоре x64
+# (Intel MacBook Pro владельца). Неизвестная настройка в этом файле не выдумывается:
+# условие с ней попадёт в отчёт неизвестных мест графа.
+is_mac	true
+is_win	false
+is_linux	false
+is_android	false
+is_ios	false
+is_chromeos	false
+is_fuchsia	false
+is_posix	true
+is_nacl	false
+target_os	mac
+host_os	mac
+target_cpu	x64
+host_cpu	x64
+target_arch	x64
+is_debug	false
+dcheck_always_on	false
+is_official_build	false
+is_component_build	false
+symbol_level	0
+enable_nacl	false
+use_aura	true
+use_ozone	false
+use_x11	false
+use_wayland	false
+use_cups	true
+is_clang	true
+enable_rust	true
+chrome_pgo_phase	0
+# Ниже значения, найденные в объявлениях declare_args самого эталона 156.
+is_watchos	false
+is_apple	true
+is_cronet_build	false
+is_chrome_for_testing	false
+is_desktop_android	false
+use_remoteexec	false
+use_siso	false
+use_reclient	false
+# use_system_xcode не объявлен в эталоне: его передаёт сборщик. Для местной сборки с установленным Xcode значение true.
+use_system_xcode	true
+GoogleUpdate3WebServiceClassGUID	B52C8B56-9541-4B78-9B2F-665366B78A9C
+GoogleUpdate3WebSystemClassGUID	283209B7-C761-41CA-BE8D-B5321CD78FD6
+GoogleUpdate3WebUserClassGUID	75828ED1-7BE8-45D0-8950-AA85CBF74510
+IAppBundleWebGUID	D734C877-21F4-496E-B857-3E5B2E72E4CC
+IAppBundleWebSystemGUID	D45CFCE3-5297-4D0B-925E-1924A32A7452
+IAppBundleWebUserGUID	EA08425E-054B-4564-B0A0-8BAAB76F38E9
+IAppCommandWebGUID	87DBF75E-F590-4802-93FD-F8D07800E2E9
+IAppCommandWebSystemGUID	DF735BF0-0265-4D65-BABA-E244D428EFC5
+IAppCommandWebUserGUID	F8D4B43D-7D22-47FE-B6AD-BAC5ED8A1659
+IAppVersionWebGUID	3057E1F8-2498-4C19-99B5-F7F207DA4DC7
+IAppVersionWebSystemGUID	4AF986BF-DD14-45C2-8228-2541622699CD
+IAppVersionWebUserGUID	F4874A57-8C88-4B1D-AAB8-4B06CF98FB29
+IAppWebGUID	2C6218B9-088D-4D25-A4F8-570558124142
+IAppWebSystemGUID	8CA0CD21-6864-4BD8-BF0F-2D69AF3A0FE8
+IAppWebUserGUID	2C320333-21CF-4FC8-BF8F-4287DB3795B7
+ICurrentStateGUID	BE5D3E90-A66C-4A0A-9B7B-1A6B9BF3971E
+ICurrentStateSystemGUID	E0425C1F-4263-4BA5-9328-423470344FC0
+ICurrentStateUserGUID	AE097E2A-7F4B-4248-8698-D6E515E9C638
+IGoogleUpdate3WebGUID	027234BD-61BB-4F5C-9386-7FE804171C8C
+IGoogleUpdate3WebSystemGUID	B7DA4837-09FF-4355-BFE1-30598E40F41A
+IGoogleUpdate3WebUserGUID	E2C00808-83C7-4CE4-8075-7E185A90AE04
+IPolicyStatus2GUID	9D31EA63-2E06-4D41-98C7-CB1F307DB597
+IPolicyStatus2SystemGUID	78A85A33-F541-4A52-A1F2-0BCBA1F1A4F0
+IPolicyStatus2UserGUID	1163C9E6-6391-46E2-96AB-2BCB8907D669
+IPolicyStatus3GUID	5C674FC1-80E3-48D2-987B-79D9D286065B
+IPolicyStatus3SystemGUID	6F7996CA-5531-4299-BD7F-3C7090520090
+IPolicyStatus3UserGUID	847BB70C-47D0-46C2-8C97-9000A1F9AD99
+IPolicyStatus4GUID	4F08E832-C4AF-4D77-840F-8884083E8324
+IPolicyStatus4SystemGUID	DD9F76CA-FCFB-4F8E-B65E-F7C0703AAFBD
+IPolicyStatus4UserGUID	3C0435E1-B19F-4B7A-8481-D7EBAEBFAF47
+IPolicyStatusGUID	7D908375-C9D0-44C5-BB98-206F3C24A74C
+IPolicyStatusSystemGUID	F8197F77-DE9C-4BB0-9F63-459A001154C6
+IPolicyStatusUserGUID	19309C09-C93C-45DA-8C02-9A8B8198A5E0
+IPolicyStatusValueGUID	47C8886A-A4B5-4F6C-865A-41A207074DFA
+IPolicyStatusValueSystemGUID	CFF9AE0F-C5C5-4D53-8394-7602758A52BA
+IPolicyStatusValueUserGUID	13D172EB-2BFB-4D72-AF10-7D33337B7FC6
+IProcessLauncher2GUID	BAEE6326-C925-4FA4-AFE9-5FA69902B021
+IProcessLauncher2SystemGUID	E1C53EEF-2BAB-4420-BDD7-256B91C49D0C
+IProcessLauncherGUID	EED70106-3604-4385-866E-6D540E99CA1A
+IProcessLauncherSystemGUID	437174A3-B9A5-4835-B896-7DE8C1FE2638
+PolicyStatusSystemClassGUID	83FE19AC-72A6-4A72-B136-724444121586
+PolicyStatusUserClassGUID	4DAC24AB-B340-4B7E-AD01-1504A7F59EEA
+ProcessLauncherClassGUID	811A664F-703E-407C-A323-E6E31D1EFFA0
+UpdaterLegacyLibGUID	4C61BB05-94D1-4BAB-B69C-C34195AF92CA
+_binary_name	tsc
+_browser_binary	Chromium.app/Contents/MacOS/Chromium
+_chromedriver_binary	chromedriver
+_common_web_test_script	//testing/scripts/run_isolated_script_test.py
+_cpuinfo_target_type	source_set
+_default_toolchain	//build/toolchain/mac:clang_x64
+_dll_target_type	source_set
+_enterprise_companion_app_name	ChromiumEnterpriseCompanion.app
+_exe	
+_host_executable_suffix	
+_include_google_converter	true
+_main_trichrome_chrome_bundle_target	trichrome_chrome_32_64_bundle
+_main_trichrome_library_apk_target	trichrome_library_32_64_apk
+_platform_dir	mac-amd64
+_protoc_gen_ts_path	//tools/protoc_wrapper/protoc-gen-ts_proto.py
+_remoting_branding_abspath	//remoting/branding_Chromium
+_target_platform	darwin
+_target_type	source_set
+_test_target_type	test
+_xr_jni_abi	x86_64
+action_pool_depth	-1
+allow_avx512	true
+allow_critical_memory_pressure_handling_in_foreground	false
+allow_openxr_content_providers	false
+alternate_cdm_storage_id_key	
+android_64bit_target_cpu	true
+android_channel	default
+android_full_debug	false
+android_unstripped_runtime_outputs	true
+app_logo_url	https://dl.google.com/update2/installers/icons/
+apple_mobile_app_bundle_id_suffix	.dev
+archive_seed_corpus	true
+audio_input_sample_rate	16000
+auto_profile_path	
+autofill_use_internal_android_resources	false
+backup_ref_ptr_poison_oob_ptr	false
+blink_animation_use_time_delta	false
+blink_enable_generated_code_formatting	false
+blink_gc_plugin	true
+blink_gc_plugin_option_do_dump_graph	false
+blink_heap_inside_shared_library	false
+blink_symbol_level	-1
+block_universal_links_in_off_the_record_mode	true
+branding_path	//remoting/branding_Chromium
+browser_appid	{5d8d08af-2df9-4da2-86c1-eac353a0ca32}
+browser_name	Chromium
+browser_product_name	Chromium
+build_allocation_stack_trace_recorder	false
+build_allocation_trace_recorder_full_reporting	false
+build_cast_tests_by_default	true
+build_contextual_search	false
+build_dawn_tests	true
+build_hwasan_splits	false
+build_mac_webkit	false
+build_manifest	build_manifest.json
+build_mojo_proxy	true
+build_tflite_with_ruy	true
+build_with_internal_optimization_guide	false
+build_with_internal_shape_detection	false
+build_with_mediapipe_lib	false
+build_with_model_execution	true
+bundle_pool_depth	-1
+bundle_widevine_cdm	false
+can_test_gcpw_signin_startup	true
+cast_build_incremental	999999
+cast_is_debug	true
+cast_product_type	0
+cast_static_media_lib_target	
+cast_streaming_enable_remoting	false
+cast_test_extra_flags	
+cc_wrapper	
+channel_name_header_name	
+choice_screen_in_chrome	true
+chrome_enable_logging_by_default	true
+chrome_pgo_phase_default_toolchain	0
+chrome_public_manifest_package	org.chromium.chrome
+chrome_root_store_cert_management_ui	true
+chrome_root_store_only	true
+chrome_root_store_optional	false
+chrome_root_store_supported	true
+chrome_wide_echo_cancellation_supported	true
+chromedriver_disclaim_responsibility	true
+chromeos_afdo_platform	atom
+chromium_short_name	Chromium
+clang_arg_prefix	
+clang_embed_bitcode	false
+clang_emit_debug_info_for_profiling	false
+clang_raw_ptr_plugin_config_file	
+clang_sample_profile_path	
+clang_unsafe_buffers_paths	
+clang_use_default_sample_profile	false
+clang_use_unsafe_buffers_plugin	false
+clang_version	24
+clang_warning_suppression_file	
+com_init_check_hook_disabled	false
+compile_credentials	false
+compile_suid_client	false
+compile_syscall_broker	false
+compiler_timing	false
+component_os	mac
+compute_build_timestamp	compute_build_timestamp.py
+compute_inputs_for_analyze	false
+concurrent_links	-1
+content_shell_framework_name	Content Shell Framework
+content_shell_helper_name	Content Shell Helper
+content_shell_major_version	999
+content_shell_product_name	Content Shell
+content_shell_version	999.77.34.5
+copy_command	ln -f {{source}} {{output}} 2>/dev/null || (rm -rf {{output}}.tmp && cp -af {{source}} {{output}}.tmp && mv -f {{output}}.tmp {{output}})
+copyright_header_name	
+core_generated_target_type	static_library
+coverage_instrumentation_input_file	
+crash_product_name	ChromiumUpdater
+crash_upload_url	https://clients2.google.com/cr/staging_report
+crashpad_dependencies	standalone
+crashpad_use_libfuzzer	false
+cros_board	
+cros_host_extra_cflags	
+cros_host_extra_cppflags	
+cros_host_extra_cxxflags	
+cros_host_extra_ldflags	
+cros_host_sysroot	
+cros_sdk_version	
+cros_target_extra_cflags	
+cros_target_extra_cppflags	
+cros_target_extra_cxxflags	
+cros_target_extra_ldflags	
+cros_v8_snapshot_extra_cflags	
+cros_v8_snapshot_extra_cppflags	
+cros_v8_snapshot_extra_cxxflags	
+cros_v8_snapshot_extra_ldflags	
+cros_v8_snapshot_sysroot	
+crx_pkhash	
+custom_toolchain	
+dcheck_is_configurable	false
+default_fuchsia_device_node_name	
+default_fuchsia_out_dir	
+default_modulemap_mode	none
+device_user_agent_suffix	
+devtools_instrumentation_dumping	false
+dfmify_dev_ui	true
+diagnostics_print_source_range_info	false
+disable_brotli_filter	false
+disable_fieldtrial_testing_config	false
+disable_file_support	false
+disable_libfuzzer	false
+disable_zstd_filter	false
+emscripten_path	//third_party/emsdk/upstream/emscripten/
+enable_accessibility_service	false
+enable_accessibility_service_internal	false
+enable_android_lens_overlay	false
+enable_android_nocompile_tests	false
+enable_android_secondary_abi	false
+enable_auto_partitioning	false
+enable_av1_decoder	true
+enable_background_contents	true
+enable_background_mode	true
+enable_backup_ref_ptr_instance_tracer	false
+enable_basic_print_dialog	true
+enable_blink_bindings_tracing	false
+enable_bound_session_credentials	true
+enable_bracketed_proxy_uris	true
+enable_browser_speech_service	true
+enable_call_graph_profile_sort	false
+enable_captive_portal_detection	true
+enable_caspian	false
+enable_cast_receiver	false
+enable_cast_renderer	false
+enable_cdm_host_verification	false
+enable_cdm_provision_fetcher	false
+enable_cdm_storage_id	false
+enable_cet_shadow_stack	true
+enable_check_elision_warning	false
+enable_chrome_notifications	true
+enable_chromium_runtime_cast_renderer	false
+enable_chromoting_crashpad	false
+enable_compose	true
+enable_compute_pressure	true
+enable_concurrent_basic_print_dialogs	false
+enable_constraints	true
+enable_cros_ambient_mode_backend	false
+enable_cros_boca_app	false
+enable_cros_boca_receiver_app	false
+enable_cros_eche_app	false
+enable_cros_help_app	false
+enable_cros_media_app	false
+enable_cros_projector_app	false
+enable_dav1d_decoder	true
+enable_desktop_android_extensions	false
+enable_device_bound_sessions	true
+enable_disk_cache_sql_backend	true
+enable_distro_version_check	true
+enable_downgrade_processing	true
+enable_downstream_media_tests	false
+enable_expensive_dchecks	true
+enable_extensions	true
+enable_extensions_core	true
+enable_external_mojo_services	false
+enable_extractors	true
+enable_ffmpeg_video_decoders	true
+enable_flatpak	false
+enable_frame_pointers	true
+enable_freetype	true
+enable_full_stack_frames_for_profiling	false
+enable_fuzztest_fuzz	false
+enable_glic_internal_resources	true
+enable_gpu_channel_media_capture	true
+enable_gpu_client_logging	false
+enable_gpu_service_logging	false
+enable_guest_contents	true
+enable_guest_view	true
+enable_heap_vector_modification_checks	false
+enable_hevc_parser_and_hw_decoder	false
+enable_hidpi	true
+enable_hls_demuxer	false
+enable_hosted_apps	true
+enable_ipc_logging	false
+enable_iterator_debugging	false
+enable_jni_multiplexing	false
+enable_js_protobuf	true
+enable_jxl_decoder	true
+enable_kythe_annotations	false
+enable_lens_desktop	true
+enable_lens_desktop_google_branded_features	false
+enable_lens_overlay_backend	true
+enable_libaom	true
+enable_library_cdms	true
+enable_linux_installer	false
+enable_mdns	true
+enable_media_control_logging_override	false
+enable_media_drm_storage	false
+enable_media_remoting_redirection	false
+enable_memory_coordinator_internals	true
+enable_merge_request	false
+enable_message_center	true
+enable_ml_internal	false
+enable_mojo_tracing	false
+enable_mojom_fuzzer	false
+enable_mojom_message_id_scrambling	false
+enable_mojom_typemapping	true
+enable_mse_mpeg2ts_stream_parser	false
+enable_mutex_priority_inheritance	false
+enable_new_texture_compressor	true
+enable_nocompile_tests	true
+enable_offline_pages	false
+enable_offline_pages_harness	false
+enable_on_device_translation	true
+enable_oop_basic_print_dialog	false
+enable_oop_printing	true
+enable_oop_printing_no_oop_basic_print_dialog	true
+enable_opengl_apitrace	false
+enable_openscreen_protocol	false
+enable_paint_preview	true
+enable_partition_lock_priority_inheritance	false
+enable_partition_lock_reentrancy_check	false
+enable_passthrough_audio_codecs	false
+enable_pdf	true
+enable_pdf_ink2	true
+enable_pdf_save_to_drive	true
+enable_pdf_translation	true
+enable_platform_ac3_eac3_audio	false
+enable_platform_ac4_audio	false
+enable_platform_apps	true
+enable_platform_dolby_vision	false
+enable_platform_dts_audio	false
+enable_platform_encrypted_dolby_vision	false
+enable_platform_experience	false
+enable_platform_hevc	false
+enable_platform_iamf_audio	false
+enable_platform_mpeg_h_audio	false
+enable_playready	false
+enable_plugins	true
+enable_pointer_arithmetic_trait_check	true
+enable_pointer_compression_support	false
+enable_pointer_subtraction_check	false
+enable_print_media_l10n	true
+enable_print_preview	true
+enable_printing	true
+enable_printing_tests	false
+enable_profiling	false
+enable_pseudolocales	true
+enable_qr_print	false
+enable_quic_proxy_support	true
+enable_random_mojo_delays	false
+enable_remoting	true
+enable_reporting	true
+enable_request_header_integrity	false
+enable_resource_allowlist_generation	false
+enable_rlz	false
+enable_rust_clippy	false
+enable_rust_clippy_eager	true
+enable_rust_cxx	true
+enable_rust_translit	false
+enable_screen_ai_browsertests	true
+enable_screen_ai_service	true
+enable_segment_heap	false
+enable_separate_pgo	false
+enable_separate_renderer_binary	false
+enable_server_based_recognition	false
+enable_service_discovery	true
+enable_session_service	true
+enable_shadow_call_stack	false
+enable_silent_java_assert_reporting	false
+enable_single_byte_coverage	false
+enable_soda_integration_tests	false
+enable_speech_service	true
+enable_sqlite_tracing	false
+enable_stack_trace_line_numbers	false
+enable_starboard_graphics	false
+enable_starboard_media	false
+enable_strict_deps	false
+enable_stripping	false
+enable_supervised_users	true
+enable_swift_cxx_interop	false
+enable_swiftshader	true
+enable_swiftshader_vulkan	true
+enable_system_app_lint_checks	false
+enable_uncompressed_archive	false
+enable_update_notifications	false
+enable_updater	false
+enable_usage_stats	true
+enable_validating_command_decoder	false
+enable_vector_modification_checks	false
+enable_vectorized_html_scanning	false
+enable_vulkan	false
+enable_websockets	true
+enable_webui_certificate_viewer	true
+enable_webui_contextual_tasks_composebox	true
+enable_webui_generate_code_cache	false
+enable_webui_history	true
+enable_webui_inline_sourcemaps	false
+enable_webui_ntp	true
+enable_widevine	false
+enterprise_cache_encryption	true
+enterprise_client_certificates	true
+enterprise_cloud_content_analysis	true
+enterprise_companion_appid	{d6acc642-8982-441d-949b-312d5ccb559f}
+enterprise_companion_company_short_name	Chromium
+enterprise_companion_company_short_name_lowercase	chromium
+enterprise_companion_company_short_name_uppercase	CHROMIUM
+enterprise_companion_crash_product_name	Chromium_Enterprise_Companion
+enterprise_companion_crash_upload_url	https://clients2.google.com/cr/staging_report
+enterprise_companion_keystone_app_name	ChromiumSoftwareUpdate
+enterprise_companion_product_full_name	ChromiumEnterpriseCompanion
+enterprise_companion_product_full_name_dashed_lowercase	chromium-enterprise-companion
+enterprise_content_analysis	true
+enterprise_data_controls	true
+enterprise_local_content_analysis	true
+enterprise_proxy	true
+enterprise_screenshot_protection	true
+enterprise_telomere_reporting	true
+enterprise_watermark	true
+exclude_unwind_tables	false
+exec_target_suffix	
+extended_tracing_enabled	false
+extra_args_is_chrome_branded	IS_CHROME_BRANDED=False
+fast_archive_compression	true
+fatal_linker_warnings	true
+force_disable_backup_ref_ptr_feature	false
+force_enable_fieldtrial_testing_config	false
+force_enable_raw_ptr_exclusion	false
+force_rustc_color_output	false
+forward_through_malloc	false
+frameworks_dir	/System/Library/Frameworks
+fuchsia_browser_type	web_engine_shell
+fuchsia_cipd_package_base_path	
+fuchsia_code_coverage	false
+fuchsia_sdk	//third_party/fuchsia-sdk/sdk
+fuchsia_sdk_id	
+gaia_credential_provider_clsid	89adae71-aee5-4ee2-bffb-e8424e06f519
+gcc_target_rpath	
+generate_about_credits	false
+generate_linker_map	false
+generate_mojom_closure_libraries	false
+google_api_key	
+google_default_client_id	
+google_default_client_secret	
+grdfile_name	chromium_strings
+grit_predetermined_resource_ids_file	//tools/gritsettings/startup_resources_mac.txt
+grpc_use_static_linking	true
+gtest_enable_absl_printers	true
+gtk_version	3
+has_native_accessibility	true
+has_platform_accessibility_support	false
+has_swift_6_3_support	false
+headless_enable_commands	true
+headless_use_embedded_resources	false
+headless_use_prefs	true
+help_center_url	http://support.google.com/installer/
+host_byteorder	little
+host_pkg_config	
+host_shlib_extension	.dylib
+host_toolchain	
+host_toolchain_is_msan	false
+host_toolchain_msan_track_origins	2
+ignore_missing_widevine_signing_cert	true
+include_ash_ambient_animation_resources	false
+include_both_v8_snapshots	false
+include_branded_entitlements	true
+include_js2gtest_tests	true
+include_js_tests	true
+include_transport_security_state_preload_list	true
+incremental_install	false
+incremental_javac_test_toggle_gn	false
+init_stack_vars	true
+init_stack_vars_zero	false
+ios_account_verification_provider_target	//ios/chrome/credential_provider_extension:account_verification_provider_implementation
+ios_allow_asan_for_official_to_debug_371135823	false
+ios_app_bundle_id_prefix	org.chromium.ost
+ios_app_extension_privacy_manifest	
+ios_application_icons_target	//ios/chrome/app/resources:chromium_icons
+ios_application_icons_target_legacy	//ios/chrome/app/resources:chromium_icons_legacy
+ios_bin_path	
+ios_branded_icons	:branded
+ios_build_chrome	true
+ios_chrome_enable_profile_altering_tests	false
+ios_chrome_generate_order_file	false
+ios_chrome_links_with_lottie_framework	true
+ios_chrome_orderfile	
+ios_chrome_privacy_manifest	
+ios_chromium_bundle_id	org.chromium.ost.chrome.ios.dev
+ios_code_signing_identity	
+ios_code_signing_identity_description	Apple Development
+ios_credential_provider_extension_api_key	
+ios_deployment_target	26.0
+ios_enable_background_continued_processing	false
+ios_enable_background_mode	true
+ios_enable_code_signing	true
+ios_enable_credential_provider_extension	true
+ios_enable_dangling_raw_ptr_checks	true
+ios_enable_extended_share_extension	true
+ios_enable_intents_extension	true
+ios_enable_javascript_flags	false
+ios_enable_liquid_glass	true
+ios_enable_lockscreen_widget	true
+ios_enable_memory_debugging	true
+ios_enable_open_extension	true
+ios_enable_push_notification_service_extension	true
+ios_enable_sandbox_dump	false
+ios_enable_share_extension	true
+ios_enable_widget_kit_extension	true
+ios_encryption_export_compliance_code	
+ios_font_provider_target	//ios/chrome/credential_provider_extension:font_provider_implementation
+ios_force_build_chrome_framework	false
+ios_is_app_extension	false
+ios_is_perf_test	false
+ios_launchscreen_assets_target	//ios/chrome/app/resources:launchscreen_assets
+ios_passkey_keychain_provider_chrome_target	//ios/chrome/common/credential_provider:passkey_keychain_provider_implementation
+ios_passkey_keychain_provider_extension_target	//ios/chrome/common/credential_provider:passkey_keychain_provider_implementation
+ios_provider_target	//ios/chrome/browser/providers:chromium_providers
+ios_push_notification_service_extension_target	//ios/chrome/push_notification_service_extension:push_notification_service_extension_implementation
+ios_sdk_developer_dir	
+ios_sdk_name	
+ios_sdk_path	
+ios_sdk_platform	
+ios_sdk_platform_path	
+ios_sdk_version	
+ios_stack_profiler_enabled	true
+ios_toolchains_path	
+ios_web_provider_target	//ios/web/providers
+ios_web_view_output_name	ChromeWebView
+ios_web_view_shell_auth_service	//ios/web_view/shell:shell_auth_service_fake_impl
+ios_web_view_shell_bundle_identifier	org.chromium.ost.ios-web-view-shell
+ios_web_view_shell_entitlements_path	//build/config/ios/entitlements.plist
+ios_web_view_shell_risk_data_loader	//ios/web_view/shell:shell_risk_data_loader_fake_impl
+ios_web_view_shell_trusted_vault_provider	//ios/web_view/shell:shell_trusted_vault_provider_fake_impl
+iot_service_rpath	
+is_asan	false
+is_basic_api_shim	false
+is_cast_android	false
+is_cast_desktop_build	false
+is_castos	false
+is_cbx	false
+is_cfi	false
+is_cfm	false
+is_chrome_branded	false
+is_chrome_for_testing_branded	false
+is_chromeos_device	false
+is_chromeos_with_hw_details	false
+is_cronet_for_aosp_build	false
+is_ct_supported	true
+is_cuttlefish	false
+is_high_end_android	true
+is_high_end_android_secondary_toolchain	false
+is_hwasan	false
+is_java_debug	true
+is_linux_without_udev	false
+is_lsan	false
+is_msan	false
+is_official_release	false
+is_p2p_enabled	true
+is_reven	false
+is_robolectric	false
+is_skylab	false
+is_squid	false
+is_tsan	false
+is_ubsan	false
+is_ubsan_no_recover	false
+is_ubsan_security	false
+is_ubsan_vptr	false
+is_unsafe_developer_build	true
+is_valid_x86_target	false
+is_wasm	false
+is_web_engine	true
+is_webkit_only_build	false
+json_converter_plugin_script	protoc_plugins/json_values_converter.py
+keystone_app_name	ChromiumSoftwareUpdate
+keystone_bundle_identifier	org.chromium.Keystone
+kythe_corpus	chromium.googlesource.com/codesearch/chromium/src//main
+lastchange_file	//build/util/LASTCHANGE.dummy
+lastchange_year_header_name	
+ldso_path	
+legacy_google_update_appid	org.chromium.Keystone
+legacy_service_name_prefix	cupdate
+libcxx_is_shared	false
+libcxx_natvis_include	true
+libcxx_revision	97b436da4c33663581d394f4ee0a5977fc38c2f4
+libcxx_target_type	static_library
+limit_android_deps	false
+link_pulseaudio	false
+link_target_type	static_library
+linux_debian_pkg_xz_nthreads	0
+lld_emit_indexes_and_imports	false
+llvm_force_head_revision	false
+load_webui_from_disk	false
+mac_allow_system_xcode_for_official_builds_for_testing	false
+mac_browser_bundle_identifier	org.chromium.Chromium
+mac_deployment_target	13.0
+mac_enterprise_companion_bundle_identifier	org.chromium.ChromiumEnterpriseCompanion
+mac_min_system_version	13.0
+mac_sdk_min	15
+mac_sdk_name	macosx
+mac_sdk_official_build_version	25F70
+mac_sdk_official_universal_build_version	25F70
+mac_sdk_official_universal_version	26.5
+mac_sdk_official_version	26.5
+mac_sdk_path	
+mac_team_identifier	PLACEHOLDER
+mac_updater_bundle_identifier	org.chromium.ChromiumUpdater
+machine_os_build	
+mbi_mode	true
+media_clock_monotonic_raw	true
+media_use_ffmpeg	true
+media_use_iamf_tools	true
+media_use_libvpx	true
+media_use_openh264	false
+media_use_opensles	true
+media_use_symphonia	true
+media_use_symphonia_decoder	true
+media_use_symphonia_demuxer	false
+minify_scripts	true
+mips_use_mmi	false
+mixer_in_cast_shell	true
+mojo_use_apple_channel	true
+msan_check_use_after_dtor	false
+msan_eager_checks	true
+msan_track_origins	2
+nss_slots_software_fallback	false
+official_name	default
+optimize_for_fuzzing	false
+optimize_for_size	false
+optimize_webui	true
+optional_trace_events_enabled	true
+os_category	linux
+os_include	mac
+os_level_geolocation_permission_supported	true
+overlay_include_cbx	false
+ozone_auto_platforms	false
+ozone_extra_path	//build/config/ozone_extra.gni
+ozone_platform	
+ozone_platform_cast	false
+ozone_platform_drm	false
+ozone_platform_flatland	false
+ozone_platform_gbm	-1
+ozone_platform_headless	false
+ozone_platform_wayland	false
+ozone_platform_x11	false
+package_base_path	chromium/fuchsia
+page_info_use_internal_android_resources	false
+partition_alloc_optimized_debug	true
+partition_alloc_realloc_growth_factor_mitigation	false
+pgo_data_path	
+pgo_gs_bucket	
+pgo_gs_bucket_path	
+pgo_override_filename	
+pkg_config	
+platform_experience_helper_appid	{b84ca560-bb0c-4ec9-a288-df67e15354c7}
+platform_has_optional_hevc_decode_support	false
+platform_has_optional_hevc_encode_support	false
+prefs_access_mutex	{A6B9ECD5-772A-4D3F-BFEB-CF9340534A3E}
+print_unsymbolized_stack_traces	false
+privileged_helper_bundle_name	ChromiumUpdaterPrivilegedHelper
+privileged_helper_name	org.chromium.Chromium.UpdaterPrivilegedHelper
+produce_v8_compile_hints	true
+proprietary_codecs	false
+qualification_appid	{43f3a046-04b3-4443-a770-d67dae90e440}
+rbe_bin_dir	
+rbe_cfg_dir	
+rbe_cros_cc_wrapper	
+reclient_cfg_dir	//buildtools/reclient_cfgs
+reclient_cros_cc_wrapper	
+regenerate_x11_protos	false
+register_fuzztests_in_test_suites	true
+remoting_webrtc_verbose_logging	false
+remoting_wix_path	
+remove_starboard_headers	true
+report_activity	false
+root_include_dir	
+running_modularize	false
+runtime_call_stats_count_everything	false
+rust_bindgen_root	//third_party/rust-toolchain
+rust_clippy_conf_file	
+rust_force_head_revision	false
+rust_macro_toolchain	//build/toolchain/mac:clang_x64_for_rust_host_build_tools
+rust_sysroot_absolute	
+rustc_version	
+safe_browsing_mode	1
+safe_browsing_use_unrar	true
+sample_profile_is_accurate	false
+sanitizer_coverage_allowlist	
+sanitizer_coverage_flags	
+sanitizer_coverage_ignorelist	
+sanitizer_coverage_skip_stdlib_and_absl	false
+save_reproducers_on_lld_crash	false
+script_name	//build/config/apple/sdk_info.py
+sdk_path	
+setup_mutex_prefix	{25569F82-3B67-4185-8127-88E4CF803680}
+shim_supports_alloc_token	false
+shlib_extension	.dylib
+shlib_prefix	lib
+shlib_subdir	
+show_includes	false
+simple_template_names	false
+single_module_mode_handle_verifier	false
+skia_use_dawn	true
+skia_use_graphite_vulkan	false
+skip_android_unmigrated_actor_files	false
+smaller_partition_cookie	false
+stamp_command	touch {{output}}
+starboard_graphics_is_shared	false
+strip_debug_info	false
+structured_metrics_debug_enabled	true
+structured_metrics_enabled	true
+subpixel_font_rendering_disabled	false
+support_cdm_server_certificate	true
+support_external_google_api_key	false
+swift_keep_intermediate_files	false
+swift_toolchain_path	-1
+swift_whole_module_optimization	false
+sync_user_agent_product	Chrome
+sysroot	
+sysroot_include_dir	/usr/include
+system_libdir	lib
+system_loopback_as_aec_reference_supported	true
+system_owns_volume	false
+system_webview_package_name	com.android.webview
+system_webview_shell_package_name	org.chromium.webview_shell
+target_environment	
+target_platform	iphoneos
+target_rpath	
+target_sysroot	
+target_sysroot_dir	//build/linux
+target_winuwp_family	app
+target_winuwp_version	10
+target_xcode_platform	iphoneos
+targetarch	amd64
+temporal_pgo_profile	false
+test_host_cpu	x64
+test_isolate_uses_emulator	true
+thin_lto_enable_cache	true
+thin_lto_enable_optimizations	false
+toolchain_allows_use_partition_alloc_as_malloc	true
+toolchain_for_rust_host_build_tools	false
+toolchain_supports_rust_thin_lto	true
+toolkit_views	true
+translate_genders	true
+treat_warnings_as_errors	true
+trichrome_library_package	org.chromium.trichromelibrary
+update_check_url	https://omaha-qa.sandbox.google.com/service/update2/json
+updater_app_icon_path	//chrome/app/theme/chromium/mac/app.icns
+updater_appid	{6e8ffa8f-e7e2-4000-9884-589283c27015}
+updater_company_full_name	Chromium Authors
+updater_company_short_name	Chromium
+updater_company_short_name_lowercase	chromium
+updater_company_short_name_uppercase	CHROMIUM
+updater_copyright	Copyright 2020 The Chromium Authors. All rights reserved.
+updater_event_logging_url	https://play.googleapis.com/staging/log/
+updater_metainstaller_name	Chromium Installer
+updater_product_full_display_name	Chromium Updater
+updater_product_full_name	ChromiumUpdater
+updater_product_full_name_dashed_lowercase	chromium-updater
+url_channel_scheme	chromium-dev
+url_secure_scheme	chromiums
+url_ssoauth_scheme	org.chromium.ost.sso.chromium
+url_unsecure_scheme	chromium
+url_x_callback_scheme	chromium-x-callback
+use_alsa	false
+use_amdgpu_minigbm	false
+use_android_user_agent	false
+use_arc_protected_media	false
+use_asan_backup_ref_ptr	false
+use_asan_backup_ref_ptr_v2	false
+use_autogenerated_modules	false
+use_av1_hw_decoder	true
+use_base_test_suite	false
+use_be_deferred_context_menu	true
+use_blink	true
+use_blink_extensions_webview	false
+use_bluez	false
+use_bundled_fontconfig	false
+use_bundled_weston	false
+use_centipede	false
+use_cfi_cast	false
+use_cfi_diag	false
+use_cfi_icall	false
+use_cfi_recover	false
+use_chromecast_cdms	true
+use_chromeos_model_service	false
+use_chromeos_protected_av1	false
+use_chromeos_protected_media	false
+use_chromium_fuzzilli	false
+use_clang_coverage	false
+use_clang_diagnostics_format	false
+use_clang_profiling	false
+use_clang_profiling_inside_sandbox	false
+use_command_buffer	false
+use_cras	false
+use_crash_key_stubs	false
+use_cups_ipp	true
+use_custom_libcxx	true
+use_custom_libcxx_for_host	true
+use_custom_libunwind	false
+use_cxx23	true
+use_dawn	true
+use_dbus	false
+use_debug_fission	false
+use_dummy_lastchange	true
+use_dwarf5	false
+use_evdev_gestures	false
+use_external_fuzzing_engine	false
+use_external_popup_menu	true
+use_exynos_minigbm	false
+use_fake_screen_ai	false
+use_full_mte	false
+use_full_pdb_paths	false
+use_fuzztest_wrapper	true
+use_gcm_from_platform	false
+use_ghash	true
+use_gio	false
+use_glib	false
+use_gtk	false
+use_hashed_jni_names	false
+use_icf	false
+use_intel_minigbm	false
+use_internal_isolated_origins	false
+use_jacoco_coverage	false
+use_javascript_coverage	false
+use_kerberos	true
+use_layout_plugin	true
+use_legacy_active_definition	true
+use_libfuzzer	false
+use_libgav1_parser	true
+use_libinput	false
+use_libjpeg_turbo	true
+use_litert_tflite	false
+use_llvm_libatomic	false
+use_locally_built_instrumented_libraries	false
+use_marvell_minigbm	false
+use_mediatek_minigbm	false
+use_meson_minigbm	false
+use_message_port_core	false
+use_ml_inliner	false
+use_mlkit_for_aicore	true
+use_mpris	false
+use_msm_minigbm	false
+use_nss_certs	false
+use_nss_client_certs	false
+use_nss_server_certs	false
+use_official_enterprise_connectors_api_keys	false
+use_official_google_api_keys	
+use_on_device_model_service	true
+use_order_profiling	false
+use_pangocairo	false
+use_perfetto_trace_processor	true
+use_platform_icu_alternatives	false
+use_prebuilt_instrumented_libraries	false
+use_profi	false
+use_pulseaudio	false
+use_qt5	false
+use_qt6	false
+use_radeon_minigbm	false
+use_raw_ptr_asan_unowned_impl	false
+use_real_chromeos_services	false
+use_real_dbus_clients	false
+use_relative_vtables_abi	false
+use_rockchip_minigbm	false
+use_rts	false
+use_rtti	false
+use_safe_libstdcxx	false
+use_sanitizer_configs_without_instrumentation	false
+use_sized_deallocation	true
+use_static_angle	true
+use_synaptics_minigbm	false
+use_system_freetype	true
+use_system_harfbuzz	false
+use_system_libdrm	false
+use_system_libjpeg	false
+use_system_libsync	false
+use_system_libwayland	false
+use_system_minigbm	false
+use_tegra_minigbm	false
+use_text_section_splitting	false
+use_thin_lto	false
+use_typescript_go	true
+use_udev	false
+use_unified_system_module	true
+use_unix_sockets	false
+use_unofficial_version_number	true
+use_v4l2_codec	false
+use_v4lplugin	false
+use_v8_context_snapshot	true
+use_vaapi	false
+use_vaapi_image_codecs	false
+use_vc4_minigbm	false
+use_vendor_shlibs	true
+use_viz_debugger	true
+use_wayland_gbm	true
+use_webgpu_on_vulkan_via_gl_interop	false
+use_wuffs_gif_parser	true
+use_xcode_symlinks	
+use_xkbcommon	false
+user_space_zero_segment_size_mb	4097
+v8_current_cpu	
+v8_target_cpu	
+validate_header_name	
+views_examples_app_name	Views Examples
+views_examples_framework_name	Views Examples Framework
+views_examples_version	1.0.0.0
+views_perftests_target_name	views_perftests
+visual_studio_path	
+visual_studio_version	
+wdk_path	
+webnn_enable_graph_dump	true
+webnn_enable_tflite_profiler	false
+webnn_install_runtime_in_chrome_installer	true
+webnn_use_chrome_ml_api	false
+webnn_use_litert	true
+webnn_use_tflite	true
+webview_devui_show_icon	true
+webview_orderfile_path	
+widevine_root	.
+win_console_app	false
+win_enable_cfg_guards	false
+win_linker_timing	false
+windows_sdk_path	C:\Program Files (x86)\Windows Kits\10
+windows_sdk_version	
+xcode_build	
+xcode_version	
+xcode_version_int	0
+xcode_version_verbatim	
+zlib_symbols_visible	false

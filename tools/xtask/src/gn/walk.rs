@@ -1,0 +1,435 @@
+//! Исполнение записей GN и сбор рёбер графа зависимостей.
+//!
+//! Исполнитель обходит дерево записей файла GN: ведёт значения переменных,
+//! разворачивает `import` файлов GNI, шаблоны `template` и их вызовы,
+//! `foreach` и `if`/`else`. При объявлении цели вида `source_set("x")`
+//! создаётся метка `//путь:x`, а из итоговых списков `deps` и `public_deps`
+//! добавляются рёбра с условием-стражем.
+//!
+//! Всё, что не удалось вычислить или развернуть, записывается в отчёт
+//! неизвестных мест графа (см. [`Evaluator::unresolved`]) и никогда не
+//! превращается молча в отсутствие зависимости.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use crate::gn::eval::{eval_expr, truthiness, Env, Value};
+use crate::gn::graph::{render, resolve_label, Edge, Graph, Unresolved};
+use crate::gn::parser::{parse_file, Stmt};
+
+/// Место исполнения: каталог, условие-страж и файл для отчёта.
+struct Site<'a> {
+    dir: &'a str,
+    guard: &'a str,
+    file: &'a str,
+}
+
+/// Виды вызовов, объявляющих цели GN.
+const TARGET_KINDS: &[&str] = &[
+    "executable",
+    "static_library",
+    "shared_library",
+    "source_set",
+    "component",
+    "group",
+    "loadable_module",
+    "rust_library",
+    "rust_static_library",
+    "rust_shared_library",
+    "rust_executable",
+    "distributed_library",
+    "proto_library",
+    "generate_jni",
+    "action",
+    "action_foreach",
+    "bundle_data",
+    "copy",
+    "generated_file",
+];
+
+/// Исполнитель дерева GN, собирающий граф.
+pub struct Evaluator<'a> {
+    root: &'a Path,
+    /// Объявленные цели.
+    targets: BTreeSet<String>,
+    /// Рёбра без повторов: (источник, страж, получатель).
+    edges: BTreeSet<(String, String, String)>,
+    /// Неизвестные места и число повторов.
+    unresolved: BTreeMap<Unresolved, usize>,
+    /// Уже отмеченные отсутствующие файлы импорта.
+    missing_imports: BTreeSet<String>,
+    /// Разобранные шаблоны по имени.
+    templates: BTreeMap<String, Vec<Stmt>>,
+    /// Разобранные GNI по пути `//...`.
+    imports: BTreeMap<String, Vec<Stmt>>,
+    /// Число разобранных файлов.
+    files_parsed: usize,
+    /// Стек объявляемых сейчас целей.
+    target_stack: Vec<String>,
+    /// Добавленные зависимости с условием: (цель, запись, страж).
+    dep_items: Vec<(String, String, String)>,
+}
+
+impl<'a> Evaluator<'a> {
+    /// Создаёт исполнитель для корня эталона.
+    pub fn new(root: &'a Path) -> Self {
+        Evaluator {
+            root,
+            targets: BTreeSet::new(),
+            edges: BTreeSet::new(),
+            unresolved: BTreeMap::new(),
+            missing_imports: BTreeSet::new(),
+            templates: BTreeMap::new(),
+            imports: BTreeMap::new(),
+            files_parsed: 0,
+            target_stack: Vec::new(),
+            dep_items: Vec::new(),
+        }
+    }
+
+    /// Загружает и исполняет один файл `BUILD.gn`.
+    ///
+    /// Вход: `path`; `args` — настройки целевой сборки.
+    /// Ошибки: файл не читается или не разбирается.
+    /// Побочные эффекты: пополняет граф.
+    pub fn eval_build_file(&mut self, path: &Path, args: &Env) -> Result<(), String> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| format!("не читается {}: {e}", path.display()))?;
+        let stmts = parse_file(&text)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let rel_dir = path
+            .parent()
+            .and_then(|p| p.strip_prefix(self.root).ok())
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let file = path
+            .strip_prefix(self.root)
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|_| path.display().to_string());
+        self.files_parsed += 1;
+        let mut env = args.clone();
+        self.exec_stmts(&stmts, &mut env, &rel_dir, "", &file)
+    }
+
+    /// Отдаёт собранный граф.
+    ///
+    /// Выход: граф с целями, рёбрами и неизвестными местами.
+    /// Побочные эффекты: нет.
+    pub fn finish(self) -> Graph {
+        let mut edges: Vec<Edge> = self
+            .edges
+            .into_iter()
+            .map(|(from, guard, to)| Edge { from, to, guard, declared: false })
+            .collect();
+        edges.sort_by(|a, b| (&a.from, &a.guard, &a.to).cmp(&(&b.from, &b.guard, &b.to)));
+        let mut graph = Graph {
+            targets: self.targets,
+            edges,
+            unresolved: self.unresolved,
+            files_parsed: self.files_parsed,
+        };
+        for e in &mut graph.edges {
+            e.declared = graph.targets.contains(&e.to);
+        }
+        graph
+    }
+
+    /// Записывает неизвестное место, считая повторы.
+    fn note(&mut self, file: &str, guard: &str, what: String) {
+        *self
+            .unresolved
+            .entry(Unresolved { file: file.to_string(), guard: guard.to_string(), what })
+            .or_insert(0) += 1;
+    }
+
+    /// Соединяет условия-стражи.
+    fn join_guard(guard: &str, extra: &str) -> String {
+        match (guard.is_empty(), extra.is_empty()) {
+            (true, _) => extra.to_string(),
+            (_, true) => guard.to_string(),
+            _ => format!("{guard} && {extra}"),
+        }
+    }
+
+    /// Исполняет список записей в заданном окружении.
+    ///
+    /// Вход: `stmts`; `env`; `dir` — каталог файла относительно корня;
+    /// `guard` — текущее условие; `file` — имя файла для отчёта.
+    /// Ошибки: вложенный файл не читается или не разбирается.
+    /// Побочные эффекты: изменяет `env`, пополняет граф.
+    fn exec_stmts(
+        &mut self,
+        stmts: &[Stmt],
+        env: &mut Env,
+        dir: &str,
+        guard: &str,
+        file: &str,
+    ) -> Result<(), String> {
+        for stmt in stmts {
+            match stmt {
+                Stmt::Assign(name, op, expr) => {
+                    let value = eval_expr(expr, env);
+                    let before = env.get(name);
+                    let combined = match op.as_str() {
+                        "=" => value,
+                        "+=" => add(before.clone(), value),
+                        "-=" => sub(before.clone(), value),
+                        other => {
+                            self.note(file, guard, format!("неизвестный знак присваивания {other}"));
+                            Value::Unknown
+                        }
+                    };
+                    if (name == "deps" || name == "public_deps") && !self.target_stack.is_empty() {
+                        let target = self.target_stack.last().cloned().unwrap_or_default();
+                        match &combined {
+                            Value::List(items) => {
+                                let old: Vec<Value> = match before {
+                                    Value::List(old) => old,
+                                    _ => Vec::new(),
+                                };
+                                for item in items {
+                                    if old.contains(item) {
+                                        continue;
+                                    }
+                                    match item {
+                                        Value::Str(s) => self.dep_items.push((
+                                            target.clone(),
+                                            s.clone(),
+                                            guard.to_string(),
+                                        )),
+                                        other => self.note(
+                                            file,
+                                            guard,
+                                            format!("{name} в {target}: запись не строка ({other:?})"),
+                                        ),
+                                    }
+                                }
+                            }
+                            Value::Unknown => self.note(
+                                file,
+                                guard,
+                                format!("{name} в {target}: значение неизвестно"),
+                            ),
+                            _ => {}
+                        }
+                    }
+                    env.set(name, combined);
+                }
+                Stmt::Import(expr) => {
+                    let path = match eval_expr(expr, env) {
+                        Value::Str(s) => s,
+                        _ => {
+                            self.note(
+                                file,
+                                guard,
+                                format!("import: неизвестный путь {}", render(expr)),
+                            );
+                            continue;
+                        }
+                    };
+                    let key = path.clone();
+                    let stmts = if let Some(cached) = self.imports.get(&key) {
+                        cached.clone()
+                    } else {
+                        let rel = path.strip_prefix("//").unwrap_or(&path);
+                        let full = self.root.join(rel);
+                        let text = match std::fs::read_to_string(&full) {
+                            Ok(text) => text,
+                            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                                // Отмечаем каждый отсутствующий файл один раз:
+                                // он импортируется из тысяч мест.
+                                let what = format!("нет файла импорта: {}", full.display());
+                                if self.missing_imports.insert(full.display().to_string()) {
+                                    self.note(file, guard, what);
+                                }
+                                continue;
+                            }
+                            Err(e) => {
+                                return Err(format!("не читается {}: {e}", full.display()))
+                            }
+                        };
+                        let parsed = parse_file(&text)
+                            .map_err(|e| format!("{}: {e}", full.display()))?;
+                        self.imports.insert(key.clone(), parsed.clone());
+                        self.files_parsed += 1;
+                        parsed
+                    };
+                    let import_dir = key
+                        .strip_prefix("//")
+                        .and_then(|p| p.rsplit_once('/'))
+                        .map(|(d, _)| d.to_string())
+                        .unwrap_or_default();
+                    let import_file = key.strip_prefix("//").unwrap_or(&key).to_string();
+                    self.exec_stmts(&stmts, env, &import_dir, guard, &import_file)?;
+                }
+                Stmt::Foreach { var, list, body } => match eval_expr(list, env) {
+                    Value::List(items) => {
+                        let saved = env.get(var);
+                        for item in items {
+                            env.set(var, item);
+                            self.exec_stmts(body, env, dir, guard, file)?;
+                        }
+                        env.set(var, saved);
+                    }
+                    _ => self.note(file, guard, format!("foreach: неизвестный список {}", render(list))),
+                },
+                Stmt::If { cond, then_branch, else_branch } => {
+                    let text = render(cond);
+                    match truthiness(&eval_expr(cond, env)) {
+                        Some(true) => {
+                            self.exec_stmts(then_branch, env, dir, &Self::join_guard(guard, &text), file)?
+                        }
+                        Some(false) => {
+                            if let Some(branch) = else_branch {
+                                let negated = format!("!({text})");
+                                self.exec_stmts(branch, env, dir, &Self::join_guard(guard, &negated), file)?;
+                            }
+                        }
+                        None => self.note(file, guard, format!("if: неизвестное условие {text}")),
+                    }
+                }
+                Stmt::Call { name, args, block } => {
+                    self.exec_call(
+                        name,
+                        args,
+                        block.as_deref(),
+                        env,
+                        &Site { dir, guard, file },
+                    )?
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Исполняет вызов с необязательным блоком.
+    fn exec_call(
+        &mut self,
+        name: &str,
+        args: &[crate::gn::parser::Expr],
+        block: Option<&[Stmt]>,
+        env: &mut Env,
+        site: &Site<'_>,
+    ) -> Result<(), String> {
+        let (dir, guard, file) = (site.dir, site.guard, site.file);
+        if name == "template" {
+            if let Some(crate::gn::parser::Expr::Str(template_name)) = args.first() {
+                if let Some(body) = block {
+                    self.templates.insert(template_name.clone(), body.to_vec());
+                }
+            } else {
+                self.note(file, guard, "template без имени".to_string());
+            }
+            return Ok(());
+        }
+        if let Some(body) = self.templates.get(name).cloned() {
+            let mut inst = env.clone();
+            if let Some(block) = block {
+                self.exec_stmts(block, &mut inst, dir, guard, file)?;
+            }
+            let mut tenv = env.clone();
+            let target = match args.first() {
+                Some(a) => match eval_expr(a, env) {
+                    Value::Str(s) => s,
+                    _ => name.to_string(),
+                },
+                None => name.to_string(),
+            };
+            tenv.set("target_name", Value::Str(target));
+            for (key, value) in inst.vars() {
+                tenv.set(&format!("invoker.{key}"), value.clone());
+            }
+            self.exec_stmts(&body, &mut tenv, dir, guard, file)?;
+            return Ok(());
+        }
+        if TARGET_KINDS.contains(&name) {
+            let target = match args.first() {
+                Some(a) => match eval_expr(a, env) {
+                    Value::Str(s) => s,
+                    other => {
+                        self.note(file, guard, format!("цель {name}: имя не строка ({other:?})"));
+                        return Ok(());
+                    }
+                },
+                None => {
+                    self.note(file, guard, format!("цель {name} без имени"));
+                    return Ok(());
+                }
+            };
+            let label = format!("//{dir}:{target}");
+            self.targets.insert(label.clone());
+            let mut tenv = env.clone();
+            tenv.set("deps", Value::List(vec![]));
+            tenv.set("public_deps", Value::List(vec![]));
+            self.target_stack.push(label.clone());
+            let exec = if let Some(block) = block {
+                self.exec_stmts(block, &mut tenv, dir, guard, file)
+            } else {
+                Ok(())
+            };
+            self.target_stack.pop();
+            exec?;
+            for (from, item, item_guard) in &self.dep_items {
+                if *from == label {
+                    let to = resolve_label(dir, item);
+                    self.edges
+                        .insert((label.clone(), item_guard.clone(), to));
+                }
+            }
+            return Ok(());
+        }
+        // Неизвестный вызов с блоком: исполняется в отдежном окружении, а
+        // объявленные внутри зависимости записываются как неизвестное место,
+        // чтобы они не потерялись молча.
+        if let Some(block) = block {
+            if mentions_deps(block) {
+                self.note(file, guard, format!("неизвестный вызов с зависимостями: {name}"));
+            }
+            let mut local = env.clone();
+            self.exec_stmts(block, &mut local, dir, guard, file)?;
+        }
+        Ok(())
+    }
+}
+
+/// Сложение значений для `+=`.
+fn add(left: Value, right: Value) -> Value {
+    match (left, right) {
+        (Value::List(mut a), Value::List(b)) => {
+            a.extend(b);
+            Value::List(a)
+        }
+        (Value::Str(a), Value::Str(b)) => Value::Str(format!("{a}{b}")),
+        (Value::List(mut a), Value::Str(b)) => {
+            a.push(Value::Str(b));
+            Value::List(a)
+        }
+        (Value::Unknown, _) | (_, Value::Unknown) => Value::Unknown,
+        _ => Value::Unknown,
+    }
+}
+
+/// Вычитание значений для `-=`.
+fn sub(left: Value, right: Value) -> Value {
+    match (left, right) {
+        (Value::List(a), Value::List(b)) => {
+            Value::List(a.into_iter().filter(|x| !b.contains(x)).collect())
+        }
+        (Value::Unknown, _) | (_, Value::Unknown) => Value::Unknown,
+        _ => Value::Unknown,
+    }
+}
+
+/// Есть ли в блоке записи, меняющие списки зависимостей.
+fn mentions_deps(stmts: &[Stmt]) -> bool {
+    stmts.iter().any(|s| match s {
+        Stmt::Assign(name, _, _) => name == "deps" || name == "public_deps",
+        Stmt::Call { block, .. } => block.as_deref().map(mentions_deps).unwrap_or(false),
+        Stmt::If { then_branch, else_branch, .. } => {
+            mentions_deps(then_branch)
+                || else_branch.as_deref().map(mentions_deps).unwrap_or(false)
+        }
+        Stmt::Foreach { body, .. } => mentions_deps(body),
+        _ => false,
+    })
+}
