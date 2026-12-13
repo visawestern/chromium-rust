@@ -21,8 +21,6 @@ pub enum Category {
     Data,
     /// Проверочный образец.
     Sample,
-    /// Производный артефакт собственного генератора.
-    Generated,
 }
 
 impl Category {
@@ -32,7 +30,6 @@ impl Category {
             Category::Source => "source",
             Category::Data => "data",
             Category::Sample => "sample",
-            Category::Generated => "generated",
         }
     }
 }
@@ -79,16 +76,17 @@ pub fn file_id(repo: &str, revision: &str, path: &str) -> String {
 ///
 /// Порядок правил важен: проверочный образец, затем данные, затем схема,
 /// иначе собственная реализация. Расширение само по себе не делает файл
-/// данными, кроме известных видов ресурсов из списка.
+/// данными, кроме известных видов ресурсов из списка. Схемы описаний
+/// (mojom, proto, idl) считаются данными: по ТЗ §2.4 они допускаются как
+/// входные схемы генераторов. Категория `Generated` в исходном дереве не
+/// назначается: это только выход собственных генераторов, и он учитывается
+/// отдельным учётом производных артефактов.
 pub fn categorize(path: &str) -> Category {
     if is_sample(path) {
         return Category::Sample;
     }
-    if is_data(path) {
+    if is_data(path) || is_schema(path) {
         return Category::Data;
-    }
-    if is_schema(path) {
-        return Category::Generated;
     }
     Category::Source
 }
@@ -471,8 +469,9 @@ mod tests {
 
     #[test]
     fn schema_rules() {
-        assert_eq!(categorize("content/common/page_state.mojom"), Category::Generated);
-        assert_eq!(categorize("net/base/x.proto"), Category::Generated);
+        assert_eq!(categorize("content/common/page_state.mojom"), Category::Data);
+        assert_eq!(categorize("net/base/x.proto"), Category::Data);
+        assert_eq!(categorize("third_party/blink/public/web/x.idl"), Category::Data);
     }
 
     #[test]
