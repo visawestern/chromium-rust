@@ -6,17 +6,21 @@
 //! - `test <часть>` — проверить одну часть;
 //! - `test-deps <часть>...` — проверить части и все их зависимости;
 //! - `test-all` — полный применимый набор;
-//! - `compare --expected <файл> --actual <файл>` — сравнить результаты с независимыми ожиданиями.
+//! - `compare --expected <файл> --actual <файл>` — сравнить результаты с независимыми ожиданиями;
+//! - `registry --root <эталон> --out <файл> [--known-missing <файл>]` — построить инвентарный
+//!   реестр эталона и сверить его с независимым обходом деревьев.
 //!
 //! Запускается из корня проекта.
 
 mod build;
 mod compare;
 mod hash;
+mod registry;
 mod results;
 mod runner;
 
 use std::env;
+use std::path::Path;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -68,6 +72,20 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
         Some("test-all") => {
             let r = runner::Runner::new(&root);
             report(&r.run_all()?)
+        }
+        Some("registry") => {
+            let root = flag_value(&args, "--root")?;
+            let out = flag_value(&args, "--out")?;
+            let known_missing: Vec<String> = match flag_value_optional(&args, "--known-missing") {
+                Some(path) => std::fs::read_to_string(&path)
+                    .map_err(|e| format!("не читается {path}: {e}"))?
+                    .lines()
+                    .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+                    .map(|l| l.trim().to_string())
+                    .collect(),
+                None => Vec::new(),
+            };
+            registry_command(Path::new(&root), &out, &known_missing)
         }
         Some("compare") => {
             let expected_path = flag_value(&args, "--expected")?;
@@ -122,6 +140,72 @@ fn report(outcome: &runner::RunOutcome) -> Result<ExitCode, String> {
     } else {
         Ok(ExitCode::FAILURE)
     }
+}
+
+/// Строит реестр эталона, сверяет с обходом деревьев и записывает файл.
+///
+/// Вход: `root` — пространство эталона; `out` — файл реестра;
+/// `known_missing` — заранее зарегистрированные отсутствующие пути.
+/// Выход: код завершения; неуспех при незарегистрированных отсутствующих файлах.
+/// Ошибки: хранилище не читается либо отсутствуют незарегистрированные файлы.
+fn registry_command(
+    root: &Path,
+    out: &str,
+    known_missing: &[String],
+) -> Result<ExitCode, String> {
+    let (entries, per_repo) = registry::build_registry(root)?;
+    let mut text = String::new();
+    for e in &entries {
+        text.push_str(&e.to_line());
+        text.push('\n');
+    }
+    std::fs::write(out, &text).map_err(|e| format!("не записывается {out}: {e}"))?;
+    for (repo, count) in &per_repo {
+        println!("хранилище {repo}: {count} файлов");
+    }
+    println!("всего строк реестра: {}", entries.len());
+    println!("sha256 реестра: {}", hash::sha256_hex(text.as_bytes()));
+    let mut by_category = std::collections::BTreeMap::new();
+    for e in &entries {
+        *by_category.entry(e.category.as_str()).or_insert(0usize) += 1;
+    }
+    for (category, count) in &by_category {
+        println!("категория {category}: {count}");
+    }
+    let mut problems = Vec::new();
+    for repo_root in registry::find_repo_roots(root)? {
+        let tracked = registry::tracked_files(&repo_root)?;
+        let (missing, extra) = registry::cross_check(&repo_root, &tracked)?;
+        let unregistered: Vec<&String> = missing
+            .iter()
+            .filter(|m| !known_missing.contains(m))
+            .collect();
+        println!(
+            "сверка {}: отсутствуют {} (незарегистрированных {}), лишние {}",
+            repo_root.display(),
+            missing.len(),
+            unregistered.len(),
+            extra.len()
+        );
+        for path in &extra {
+            println!("  лишний на диске: {path}");
+        }
+        problems.extend(unregistered.into_iter().cloned());
+    }
+    if problems.is_empty() {
+        Ok(ExitCode::SUCCESS)
+    } else {
+        Err(format!("отсутствуют незарегистрированные файлы: {problems:?}"))
+    }
+}
+
+/// Необязательное значение именованного флага вида `--имя значение`.
+///
+/// Вход: `args`; `name`.
+/// Выход: значение либо `None`, если флага нет.
+/// Ошибки: нет (пустое значение считается отсутствием).
+fn flag_value_optional(args: &[String], name: &str) -> Option<String> {
+    flag_value(args, name).ok()
 }
 
 /// Читает файл фактических результатов.
