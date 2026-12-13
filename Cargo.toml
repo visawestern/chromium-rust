@@ -1,0 +1,9 @@
+# Корневой проект Chromium-Rust: рабочее пространство Rust.
+# Части браузера (crates/<часть>) добавляются по реестру соответствий этапа v2.2.
+[workspace]
+resolver = "2"
+members = ["tools/xtask"]
+
+[workspace.package]
+edition = "2021"
+license = "BSD-3-Clause"

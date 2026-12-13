@@ -3,3 +3,5 @@ target/
 .DS_Store
 *.log
 .codegraph/
+artifacts/
+docs/*.bak-*
