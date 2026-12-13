@@ -8,13 +8,17 @@
 //! - `test-all` — полный применимый набор;
 //! - `compare --expected <файл> --actual <файл>` — сравнить результаты с независимыми ожиданиями;
 //! - `registry --root <эталон> --out <файл> [--known-missing <файл>]` — построить инвентарный
-//!   реестр эталона и сверить его с независимым обходом деревьев.
+//!   реестр эталона и сверить его с независимым обходом деревьев;
+//! - `libs import --html <файл> --out <файл>` — перенести таблицу решений владельца по
+//!   сторонним библиотекам в машинный реестр;
+//! - `libs check --html <файл> --registry <файл>` — сверить реестр с исходной таблицей.
 //!
 //! Запускается из корня проекта.
 
 mod build;
 mod compare;
 mod hash;
+mod libs;
 mod registry;
 mod results;
 mod runner;
@@ -73,6 +77,43 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
             let r = runner::Runner::new(&root);
             report(&r.run_all()?)
         }
+        Some("libs") => match args.get(1).map(String::as_str) {
+            Some("import") => {
+                let html_path = flag_value(&args, "--html")?;
+                let out = flag_value(&args, "--out")?;
+                let rows = libs::parse_table(&read_text(&html_path)?)?;
+                let c = libs::counts(&rows)?;
+                std::fs::write(&out, libs::to_tsv(&rows))
+                    .map_err(|e| format!("не записывается {out}: {e}"))?;
+                println!(
+                    "строк: {}, да: {}, нет: {}, не отмечено: {}",
+                    c.total, c.yes, c.no, c.unmarked
+                );
+                Ok(ExitCode::SUCCESS)
+            }
+            Some("check") => {
+                let html_path = flag_value(&args, "--html")?;
+                let registry_path = flag_value(&args, "--registry")?;
+                let rows = libs::parse_table(&read_text(&html_path)?)?;
+                let saved = libs::parse_tsv(&read_text(&registry_path)?)?;
+                if rows != saved {
+                    let first = rows
+                        .iter()
+                        .zip(saved.iter())
+                        .find(|(a, b)| a != b)
+                        .map(|(a, b)| format!("первая разница: таблица {a:?}, реестр {b:?}"))
+                        .unwrap_or_else(|| "различается число строк".to_string());
+                    return Err(format!("реестр не совпадает с таблицей: {first}"));
+                }
+                let c = libs::counts(&rows)?;
+                println!(
+                    "реестр совпадает с таблицей: строк {}, да {}, нет {}",
+                    c.total, c.yes, c.no
+                );
+                Ok(ExitCode::SUCCESS)
+            }
+            _ => Err("libs: нужна подкоманда import или check".to_string()),
+        },
         Some("registry") => {
             let root = flag_value(&args, "--root")?;
             let out = flag_value(&args, "--out")?;
@@ -198,6 +239,15 @@ fn registry_command(
     } else {
         Err(format!("отсутствуют незарегистрированные файлы: {problems:?}"))
     }
+}
+
+/// Читает текстовый файл.
+///
+/// Вход: `path` — путь.
+/// Выход: содержимое файла.
+/// Ошибки: файл не читается.
+fn read_text(path: &str) -> Result<String, String> {
+    std::fs::read_to_string(path).map_err(|e| format!("не читается {path}: {e}"))
 }
 
 /// Необязательное значение именованного флага вида `--имя значение`.
