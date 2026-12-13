@@ -17,7 +17,7 @@
 //! зависимостей.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::gn::eval::Env;
 use crate::gn::parser::Expr;
@@ -159,59 +159,30 @@ pub fn summarize_edges(edges: &[Edge]) -> EdgeSummary {
 
 /// Собирает граф зависимостей по дереву эталона.
 ///
+/// Как и настоящий GN, загружаются только файлы, достижимые от корневой
+/// цели: `//chrome:chrome` для первой целевой сборки. Прочие файлы дерева
+/// (например, оболочки чужих систем) не исполняются и в граф не попадают.
+///
 /// Вход: `root` — корень основного хранилища R0; `args` — значения настроек
-/// целевой сборки (например, `is_mac = true`).
+/// целевой сборки (например, `is_mac = true`); `anchor` — метка корневой цели.
 /// Выход: граф.
-/// Ошибки: дерево не читается, файл GN не разбирается.
+/// Ошибки: дерево не читается, файл GN не разбирается, у корневой цели нет файла.
 /// Зависимости: [`parse_file`], [`eval_expr`].
 /// Побочные эффекты: читает дерево эталона.
-pub fn build_graph(root: &Path, args: &Env) -> Result<Graph, String> {
-    let files = find_build_files(root)?;
+pub fn build_graph(root: &Path, args: &Env, anchor: &str) -> Result<Graph, String> {
     let mut evaluator = crate::gn::walk::Evaluator::new(root);
-    for file in files {
-        evaluator.eval_build_file(&file, args)?;
-    }
+    evaluator.load_from_anchor(anchor, args)?;
     Ok(evaluator.finish())
 }
 
-/// Находит файлы `BUILD.gn` основного хранилища.
+/// Каталог метки: часть пути до двоеточия.
 ///
-/// Вход: `root` — корень хранилища.
-/// Выход: пути файлов; каталоги `.git` и вложенные хранилища пропускаются.
-/// Ошибки: каталог не читается.
-/// Побочные эффекты: читает дерево.
-pub fn find_build_files(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let mut out = Vec::new();
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let entries =
-            std::fs::read_dir(&dir).map_err(|e| format!("не читается {}: {e}", dir.display()))?;
-        let mut is_repo = false;
-        let mut subdirs = Vec::new();
-        let mut files = Vec::new();
-        for entry in entries {
-            let entry = entry.map_err(|e| e.to_string())?;
-            let name = entry.file_name();
-            let path = entry.path();
-            let kind = entry.file_type().map_err(|e| e.to_string())?;
-            if name == ".git" {
-                is_repo = true;
-            } else if kind.is_dir() {
-                subdirs.push(path);
-            } else if name == "BUILD.gn" {
-                files.push(path);
-            }
-        }
-        // У вложенного хранилища собственный мир GN: его файлы и каталоги
-        // не входят в обход основного дерева.
-        if is_repo && dir != root {
-            continue;
-        }
-        out.extend(files);
-        stack.extend(subdirs);
-    }
-    out.sort();
-    Ok(out)
+/// Вход: `label` вида `//a/b:c`.
+/// Выход: `a/b`; пустая строка для `//:c`.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub fn label_dir(label: &str) -> &str {
+    let rest = label.strip_prefix("//").unwrap_or(label);
+    rest.rsplit_once(':').map(|(d, _)| d).unwrap_or(rest)
 }
 
 /// Приводит метку зависимости к полному виду.
@@ -273,7 +244,7 @@ pub fn render(expr: &Expr) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{build_graph, find_build_files, resolve_label};
+    use super::{build_graph, resolve_label};
     use crate::gn::eval::{Env, Value};
 
     #[test]
@@ -314,23 +285,6 @@ mod tests {
         assert_eq!(resolve_label("chrome", "foo/bar"), "//chrome/foo/bar:bar");
     }
 
-    #[test]
-    fn finds_build_files_and_skips_nested_repos() {
-        let root = std::env::temp_dir().join(format!("xtask-gn-walk-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("base")).unwrap();
-        std::fs::create_dir_all(root.join("dep/.git")).unwrap();
-        std::fs::write(root.join("BUILD.gn"), "a = 1\n").unwrap();
-        std::fs::write(root.join("base/BUILD.gn"), "b = 1\n").unwrap();
-        std::fs::write(root.join("dep/BUILD.gn"), "c = 1\n").unwrap();
-        let files = find_build_files(&root).unwrap();
-        let names: Vec<String> = files
-            .iter()
-            .map(|p| p.strip_prefix(&root).unwrap().display().to_string())
-            .collect();
-        assert_eq!(names, vec!["BUILD.gn", "base/BUILD.gn"]);
-        let _ = std::fs::remove_dir_all(&root);
-    }
 
     #[test]
     fn template_scope_does_not_change_outer_variables() {
@@ -354,7 +308,7 @@ source_set("after") {
 "#,
         )
         .unwrap();
-        let graph = build_graph(&root, &Env::new()).unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:after").unwrap();
         let after: Vec<&str> = graph
             .edges
             .iter()
@@ -404,7 +358,7 @@ my_lib("extra") {
         std::fs::write(root.join("platform/BUILD.gn"), "group(\"mac\") {}\ngroup(\"other\") {}\n").unwrap();
         std::fs::write(root.join("build/args.gni"), "is_mac = true\n").unwrap();
         let args = Env::from_pairs([("is_mac".to_string(), Value::Bool(true))]);
-        let graph = build_graph(&root, &args).unwrap();
+        let graph = build_graph(&root, &args, "//:core").unwrap();
         let targets: Vec<&str> = graph.targets.iter().map(String::as_str).collect();
         assert!(targets.contains(&"//:core"));
         assert!(targets.contains(&"//:extra"));

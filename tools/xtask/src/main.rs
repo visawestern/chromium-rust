@@ -9,8 +9,8 @@
 //! - `compare --expected <файл> --actual <файл>` — сравнить результаты с независимыми ожиданиями;
 //! - `registry --root <эталон> --out <файл> [--known-missing <файл>]` — построить инвентарный
 //!   реестр эталона и сверить его с независимым обходом деревьев;
-//! - `gn-graph --root <эталон> --args <настройки> --out <рёбра> --unresolved <отчёт>` —
-//!   построить граф модулей GN для целевой сборки;
+//! - `gn-graph --root <эталон> --args <настройки> --out <рёбра> --unresolved <отчёт> [--anchor <метка>]` —
+//!   построить граф модулей GN для целевой сборки от корневой цели (по умолчанию `//chrome:chrome`);
 //! - `gn-defaults --root <эталон> --args <настройки> --out <файл>` — дописать в настройки
 //!   значения по умолчанию всех `declare_args` эталона (заданные вручную важнее);
 //! - `gn-summary --graph <рёбра> --out <итоги>` — разделить рёбра на общие и
@@ -153,7 +153,9 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
             let out = flag_value(&args, "--out")?;
             let unresolved_out = flag_value(&args, "--unresolved")?;
             let env = load_gn_args(&args_path)?;
-            let graph = gn::graph::build_graph(Path::new(&root), &env)?;
+            let anchor =
+                flag_value_optional(&args, "--anchor").unwrap_or_else(|| "//chrome:chrome".to_string());
+            let graph = gn::graph::build_graph(Path::new(&root), &env, &anchor)?;
             std::fs::write(&out, graph.edges_tsv())
                 .map_err(|e| format!("не записывается {out}: {e}"))?;
             std::fs::write(&unresolved_out, graph.unresolved_tsv())

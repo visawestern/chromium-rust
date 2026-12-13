@@ -64,10 +64,14 @@ pub struct Evaluator<'a> {
     imports: BTreeMap<String, Vec<Stmt>>,
     /// Число разобранных файлов.
     files_parsed: usize,
+    /// Уже загруженные каталоги файлов `BUILD.gn`.
+    loaded_dirs: BTreeSet<String>,
     /// Стек объявляемых сейчас целей.
     target_stack: Vec<String>,
     /// Добавленные зависимости с условием: (цель, запись, страж).
     dep_items: Vec<(String, String, String)>,
+    /// Новые зависимости для очереди загрузки.
+    new_deps: Vec<String>,
 }
 
 impl<'a> Evaluator<'a> {
@@ -82,9 +86,46 @@ impl<'a> Evaluator<'a> {
             templates: BTreeMap::new(),
             imports: BTreeMap::new(),
             files_parsed: 0,
+            loaded_dirs: BTreeSet::new(),
             target_stack: Vec::new(),
             dep_items: Vec::new(),
+            new_deps: Vec::new(),
         }
+    }
+
+    /// Загружает граф от корневой цели: файл цели, затем по требованию все
+    /// файлы, на которые ссылаются зависимости.
+    ///
+    /// Вход: `anchor` — метка корневой цели; `args` — настройки сборки.
+    /// Ошибки: у цели нет файла или файл не разбирается.
+    /// Побочные эффекты: пополняет граф.
+    pub fn load_from_anchor(&mut self, anchor: &str, args: &Env) -> Result<(), String> {
+        let mut queue = vec![anchor.to_string()];
+        while let Some(label) = queue.pop() {
+            let dir = crate::gn::graph::label_dir(&label).to_string();
+            if self.loaded_dirs.contains(&dir) {
+                continue;
+            }
+            let file = if dir.is_empty() {
+                self.root.join("BUILD.gn")
+            } else {
+                self.root.join(&dir).join("BUILD.gn")
+            };
+            if !file.exists() {
+                self.note(
+                    &format!("{dir}/BUILD.gn"),
+                    "",
+                    format!("нет файла BUILD.gn для метки {label}"),
+                );
+                self.loaded_dirs.insert(dir);
+                continue;
+            }
+            self.eval_build_file(&file, args)?;
+            for dep in self.new_deps.drain(..) {
+                queue.push(dep);
+            }
+        }
+        Ok(())
     }
 
     /// Загружает и исполняет один файл `BUILD.gn`.
@@ -107,6 +148,7 @@ impl<'a> Evaluator<'a> {
             .map(|p| p.display().to_string())
             .unwrap_or_else(|_| path.display().to_string());
         self.files_parsed += 1;
+        self.loaded_dirs.insert(rel_dir.clone());
         let mut env = args.clone();
         self.exec_stmts(&stmts, &mut env, &rel_dir, "", &file)
     }
@@ -441,6 +483,7 @@ impl Evaluator<'_> {
         for (from, item, item_guard) in &self.dep_items {
             if *from == label {
                 let to = resolve_label(dir, item);
+                self.new_deps.push(to.clone());
                 self.edges.insert((label.clone(), item_guard.clone(), to));
             }
         }
