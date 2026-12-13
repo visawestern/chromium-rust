@@ -131,6 +131,14 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
         Expr::Scope(_) => Value::Unknown,
         Expr::Call(name, args) => match name.as_str() {
             "defined" if args.len() == 1 => defined(&args[0], env),
+            "get_label_info" if args.len() == 2 => {
+                let label = eval_expr(&args[0], env);
+                let what = eval_expr(&args[1], env);
+                match (label, what) {
+                    (Value::Str(label), Value::Str(what)) => label_info(&label, &what),
+                    _ => Value::Unknown,
+                }
+            }
             "filter_exclude" if args.len() == 2 => {
                 let all = eval_expr(&args[0], env);
                 let excluded = eval_expr(&args[1], env);
@@ -170,6 +178,52 @@ fn defined(expr: &Expr, env: &Env) -> Value {
                 Value::Unknown
             }
         }
+        _ => Value::Unknown,
+    }
+}
+
+/// Разбирает метку GN на составные части.
+///
+/// Вход: `label` — метка вида `//путь:имя` или `//путь:имя(//цепочка:имя)`.
+/// Выход: составная часть метки без цепочки инструментов и цепочка, если она записана.
+/// Зависимости: нет. Побочные эффекты: нет.
+fn split_label(label: &str) -> (String, Option<String>) {
+    match label.split_once('(') {
+        Some((target, toolchain)) => (
+            target.to_string(),
+            Some(toolchain.trim_end_matches(')').to_string()),
+        ),
+        None => (label.to_string(), None),
+    }
+}
+
+/// Вычисляет `get_label_info(метка, свойство)`.
+///
+/// Вход: `label`; `what` — имя свойства.
+/// Выход: значение свойства строкой; неизвестность для свойств путей вывода
+/// (они требуют каталога сборки) и для неизвестных свойств.
+/// Зависимости: [`split_label`]. Побочные эффекты: нет.
+fn label_info(label: &str, what: &str) -> Value {
+    let (target, toolchain) = split_label(label);
+    let (dir, name) = match target.rsplit_once(':') {
+        Some((d, n)) => (d.to_string(), n.to_string()),
+        None => match target.rsplit_once('/') {
+            Some((d, n)) => (d.to_string(), n.to_string()),
+            None => (String::new(), target.clone()),
+        },
+    };
+    match what {
+        "name" => Value::Str(name),
+        "dir" => Value::Str(dir),
+        "target_label" | "label_no_toolchain" => Value::Str(target),
+        "toolchain" => match toolchain {
+            Some(tc) => Value::Str(tc),
+            None => Value::Unknown,
+        },
+        "label_with_toolchain" => match toolchain {
+            Some(tc) => Value::Str(format!("{target}({tc})")),
+            None => Value::Str(target),
+        },
         _ => Value::Unknown,
     }
 }
@@ -416,6 +470,36 @@ mod tests {
             eval_expr(&plus, &e),
             Value::List(vec![Value::Str("a".into()), Value::Str("b".into())])
         );
+    }
+
+    #[test]
+    fn label_info_parts() {
+        let e = env();
+        let call = |label: &str, what: &str| {
+            eval_expr(
+                &Expr::Call(
+                    "get_label_info".into(),
+                    vec![Expr::Str(label.into()), Expr::Str(what.into())],
+                ),
+                &e,
+            )
+        };
+        assert_eq!(call("//a/b:c", "name"), Value::Str("c".into()));
+        assert_eq!(call("//a/b:c", "dir"), Value::Str("//a/b".into()));
+        assert_eq!(call("//a/b:c", "target_label"), Value::Str("//a/b:c".into()));
+        assert_eq!(
+            call("//a/b:c(//t:default)", "label_no_toolchain"),
+            Value::Str("//a/b:c".into())
+        );
+        assert_eq!(
+            call("//a/b:c(//t:default)", "toolchain"),
+            Value::Str("//t:default".into())
+        );
+        assert_eq!(
+            call("//a/b:c(//t:default)", "label_with_toolchain"),
+            Value::Str("//a/b:c(//t:default)".into())
+        );
+        assert_eq!(call("//a/b:c", "root_out_dir"), Value::Unknown);
     }
 
     #[test]

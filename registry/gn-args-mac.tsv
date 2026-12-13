@@ -946,3 +946,7 @@ xcode_version
 xcode_version_int	0
 xcode_version_verbatim	
 zlib_symbols_visible	false
+# Встроенные значения GN для целевой сборки, по BUILDCONFIG.gn: на Маке цепочка инструментов
+# //build/toolchain/mac:clang_<процессор>, а в основном контексте текущая совпадает с цепочкой по умолчанию.
+current_toolchain	//build/toolchain/mac:clang_x64
+default_toolchain	//build/toolchain/mac:clang_x64
