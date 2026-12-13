@@ -76,14 +76,23 @@ struct Parser {
 }
 
 impl Parser {
+/// Смотрит текущий знак без сдвига.
+    ///
+    /// Вход: нет. Выход: текущий знак либо отсутствие в конце файла.
     fn peek(&self) -> Option<&Token> {
         self.tokens.get(self.pos)
     }
 
+/// Проверяет, стоит ли сейчас заданный знак.
+    ///
+    /// Вход: `p` — искомый знак. Выход: да, если текущий знак совпадает.
     fn peek_punct(&self, p: &str) -> bool {
         matches!(self.peek(), Some(Token::Punct(x)) if x == p)
     }
 
+/// Берёт текущий знак и сдвигается дальше.
+    ///
+    /// Вход: нет. Выход: взятый знак либо отсутствие в конце файла.
     fn next(&mut self) -> Option<Token> {
         let t = self.tokens.get(self.pos).cloned();
         if t.is_some() {
@@ -92,6 +101,10 @@ impl Parser {
         t
     }
 
+/// Требует заданный знак и сдвигается дальше.
+    ///
+    /// Вход: `p` — ожидаемый знак.
+    /// Ошибки: текущий знак другой или файл кончился.
     fn expect_punct(&mut self, p: &str) -> Result<(), String> {
         match self.next() {
             Some(Token::Punct(x)) if x == p => Ok(()),
@@ -122,6 +135,11 @@ impl Parser {
         }
     }
 
+/// Разбирает ветвление `if`/`else if`/`else`.
+    ///
+    /// Вход: текущий знак `if`.
+    /// Выход: запись ветвления с условием и ветками.
+    /// Ошибки: неверный знак или незакрытый блок.
     fn parse_if(&mut self) -> Result<Stmt, String> {
         self.next(); // if
         self.expect_punct("(")?;
@@ -142,6 +160,11 @@ impl Parser {
         Ok(Stmt::If { cond, then_branch, else_branch })
     }
 
+/// Разбирает перебор `foreach (имя, список) { ... }`.
+    ///
+    /// Вход: текущий знак `foreach`.
+    /// Выход: запись перебора.
+    /// Ошибки: неверный знак или незакрытый блок.
     fn parse_foreach(&mut self) -> Result<Stmt, String> {
         self.next(); // foreach
         self.expect_punct("(")?;
@@ -157,6 +180,11 @@ impl Parser {
         Ok(Stmt::Foreach { var, list, body })
     }
 
+/// Разбирает запись, начинающуюся с имени: присваивание, вызов, импорт.
+    ///
+    /// Вход: текущий знак — имя.
+    /// Выход: запись дерева.
+    /// Ошибки: неожиданный знак после имени или незакрытый блок.
     fn parse_ident_stmt(&mut self) -> Result<Stmt, String> {
         let mut name = match self.next() {
             Some(Token::Ident(x)) => x,
@@ -223,10 +251,17 @@ impl Parser {
         Ok(Stmt::Call { name, args, block })
     }
 
+/// Разбирает выражение.
+    ///
+    /// Вход: нет. Выход: выражение дерева.
+    /// Ошибки: неожиданный знак.
     fn parse_expr(&mut self) -> Result<Expr, String> {
         self.parse_or()
     }
 
+/// Разбирает логическое «или» с учётом старшинства.
+    ///
+    /// Вход: нет. Выход: выражение.
     fn parse_or(&mut self) -> Result<Expr, String> {
         let mut left = self.parse_and()?;
         while self.peek_punct("||") {
@@ -237,6 +272,9 @@ impl Parser {
         Ok(left)
     }
 
+/// Разбирает логическое «и» с учётом старшинства.
+    ///
+    /// Вход: нет. Выход: выражение.
     fn parse_and(&mut self) -> Result<Expr, String> {
         let mut left = self.parse_cmp()?;
         while self.peek_punct("&&") {
@@ -247,6 +285,9 @@ impl Parser {
         Ok(left)
     }
 
+/// Разбирает сравнения `==`, `!=`, `<`, `>`, `<=`, `>=`.
+    ///
+    /// Вход: нет. Выход: выражение.
     fn parse_cmp(&mut self) -> Result<Expr, String> {
         let mut left = self.parse_add()?;
         loop {
@@ -261,6 +302,9 @@ impl Parser {
         Ok(left)
     }
 
+/// Разбирает сложение и вычитание.
+    ///
+    /// Вход: нет. Выход: выражение.
     fn parse_add(&mut self) -> Result<Expr, String> {
         let mut left = self.parse_unary()?;
         loop {
@@ -275,6 +319,9 @@ impl Parser {
         Ok(left)
     }
 
+/// Разбирает отрицание и унарный минус.
+    ///
+    /// Вход: нет. Выход: выражение.
     fn parse_unary(&mut self) -> Result<Expr, String> {
         if self.peek_punct("!") {
             self.next();
@@ -289,6 +336,10 @@ impl Parser {
         self.parse_primary()
     }
 
+/// Разбирает первичное выражение с индексированием `[ ]`.
+    ///
+    /// Вход: нет. Выход: выражение.
+    /// Ошибки: неожиданный знак.
     fn parse_primary(&mut self) -> Result<Expr, String> {
         let mut expr = self.parse_primary_base()?;
         while self.peek_punct("[") {
@@ -300,6 +351,10 @@ impl Parser {
         Ok(expr)
     }
 
+/// Разбирает первичное выражение без индексирования.
+    ///
+    /// Вход: нет. Выход: выражение.
+    /// Ошибки: неожиданный знак.
     fn parse_primary_base(&mut self) -> Result<Expr, String> {
         match self.next() {
             Some(Token::Str(s)) => Ok(Expr::Str(s)),

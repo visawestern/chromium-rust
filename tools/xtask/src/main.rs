@@ -15,6 +15,8 @@
 //!   значения по умолчанию всех `declare_args` эталона (заданные вручную важнее);
 //! - `gn-summary --graph <рёбра> --out <итоги>` — разделить рёбра на общие и
 //!   платформенные по условиям-стражам;
+//! - `check-sources [--out <файл>]` — собственные проверки качества: запрещённые
+//!   языки, предел 600 строк, документация функций, обоснование небезопасного кода;
 //! - `libs import --html <файл> --out <файл>` — перенести таблицу решений владельца по
 //!   сторонним библиотекам в машинный реестр;
 //! - `libs check --html <файл> --registry <файл>` — сверить реестр с исходной таблицей.
@@ -27,14 +29,19 @@ mod expand;
 mod gn;
 mod hash;
 mod libs;
+mod quality;
 mod registry;
 mod results;
 mod runner;
 
 use std::env;
 use std::path::Path;
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
 
+/// Точка входа инструмента: выполняет команду и печатает ошибку.
+///
+/// Вход: аргументы командной строки.
+/// Выход: код завершения.
 fn main() -> ExitCode {
     match run(env::args().skip(1).collect()) {
         Ok(code) => code,
@@ -159,6 +166,54 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
                 graph.files_parsed
             );
             Ok(ExitCode::SUCCESS)
+        }
+        Some("check-sources") => {
+            // Проверяется пространство продукта: только файлы, отслеживаемые репозиторием.
+            // Кэши инструментов и местные резервные копии продуктом не являются.
+            let listed = Command::new("git")
+                .args(["ls-files", "-z"])
+                .current_dir(&root)
+                .output()
+                .map_err(|e| format!("не удалось запустить git: {e}"))?;
+            if !listed.status.success() {
+                return Err("git ls-files завершился неуспешно".to_string());
+            }
+            let files: Vec<String> = String::from_utf8_lossy(&listed.stdout)
+                .split('\0')
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect();
+            let violations = quality::check_files(&root, &files)?;
+            let mandatory: Vec<_> = violations.iter().filter(|v| v.mandatory).collect();
+            let optional = violations.len() - mandatory.len();
+            let mut text = String::new();
+            for v in &violations {
+                text.push_str(&format!(
+                    "{}\t{}\t{}\t{}\t{}\n",
+                    v.file,
+                    v.line,
+                    v.rule,
+                    if v.mandatory { "обязательно" } else { "к сведению" },
+                    v.detail
+                ));
+            }
+            if let Some(out) = flag_value_optional(&args, "--out") {
+                std::fs::write(&out, &text)
+                    .map_err(|e| format!("не записывается {out}: {e}"))?;
+            }
+            println!(
+                "нарушений обязательно: {}, к сведению: {}",
+                mandatory.len(),
+                optional
+            );
+            if mandatory.is_empty() {
+                Ok(ExitCode::SUCCESS)
+            } else {
+                for v in mandatory.iter().take(50) {
+                    println!("{}:{} {} {}", v.file, v.line, v.rule, v.detail);
+                }
+                Ok(ExitCode::FAILURE)
+            }
         }
         Some("gn-summary") => {
             let graph_path = flag_value(&args, "--graph")?;

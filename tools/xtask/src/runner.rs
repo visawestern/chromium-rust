@@ -177,6 +177,10 @@ pub fn dependency_closure(
     deps: &BTreeMap<String, Vec<String>>,
     parts: &[String],
 ) -> Result<Vec<String>, String> {
+    /// Обходит одну часть и её зависимости: сначала зависимости, потом сама часть.
+    ///
+    /// Вход: `deps`; `part`; `stack` — текущий путь обхода; `done` — уже записанные части.
+    /// Ошибки: неизвестная часть или цикл зависимостей.
     fn visit(
         deps: &BTreeMap<String, Vec<String>>,
         part: &str,
