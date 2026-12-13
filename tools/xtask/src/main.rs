@@ -26,6 +26,7 @@
 mod build;
 mod compare;
 mod expand;
+mod gates;
 mod gn;
 mod hash;
 mod libs;
@@ -168,6 +169,101 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
                 graph.files_parsed
             );
             Ok(ExitCode::SUCCESS)
+        }
+        Some("check-warnings") => {
+            let log_path = flag_value(&args, "--log")?;
+            let warnings = gates::scan_warnings(&read_text(&log_path)?);
+            for w in &warnings {
+                println!("{w}");
+            }
+            println!("предупреждений: {}", warnings.len());
+            if warnings.is_empty() {
+                Ok(ExitCode::SUCCESS)
+            } else {
+                Ok(ExitCode::FAILURE)
+            }
+        }
+        Some("check-derived") => {
+            let derived_path = flag_value(&args, "--derived")?;
+            let entries = gates::parse_derived(&read_text(&derived_path)?)?;
+            let registry_paths: std::collections::BTreeSet<String> =
+                match flag_value_optional(&args, "--registry") {
+                    Some(path) => std::collections::BTreeSet::from_iter(
+                        read_text(&path)?
+                            .lines()
+                            .filter_map(|l| l.split('\t').next())
+                            .filter_map(|id| id.split_once(':').map(|(_, p)| p.to_string())),
+                    ),
+                    None => std::collections::BTreeSet::new(),
+                };
+            let problems =
+                if registry_paths.is_empty() { Vec::new() } else { gates::check_derived_sources(&entries, &registry_paths) };
+            for p in &problems {
+                println!("{p}");
+            }
+            println!("записей учёта: {}, проблем: {}", entries.len(), problems.len());
+            if problems.is_empty() {
+                Ok(ExitCode::SUCCESS)
+            } else {
+                Ok(ExitCode::FAILURE)
+            }
+        }
+        Some("quality") => {
+            let evidence_path = flag_value(&args, "--evidence")?;
+            let text = read_text(&evidence_path)?;
+            let mut scores = Vec::new();
+            for (n, line) in text.lines().enumerate() {
+                if line.trim().is_empty() || line.starts_with('#') {
+                    continue;
+                }
+                let fields: Vec<&str> = line.split('\t').collect();
+                if fields.len() != 7 {
+                    return Err(format!(
+                        "{evidence_path}:{}: ожидается идентификатор и шесть долей К1–К6",
+                        n + 1
+                    ));
+                }
+                let mut k = [0.0f64; 6];
+                for (i, kk) in k.iter_mut().enumerate() {
+                    *kk = fields[i + 1]
+                        .trim()
+                        .parse()
+                        .map_err(|_| format!("{evidence_path}:{}: доля не число", n + 1))?;
+                }
+                let item = gates::QualityItem { id: fields[0].to_string(), k };
+                let score = gates::quality_score(&item)?;
+                println!("{}: {score:.2}", item.id);
+                scores.push(score);
+            }
+            if scores.is_empty() {
+                return Err("файл свидетельств качества пуст".to_string());
+            }
+            let minimum = scores.iter().cloned().fold(f64::INFINITY, f64::min);
+            println!("минимум: {minimum:.2} (проходной балл 95)");
+            if minimum >= 95.0 {
+                Ok(ExitCode::SUCCESS)
+            } else {
+                Ok(ExitCode::FAILURE)
+            }
+        }
+        Some("metrics") => {
+            let expected_path = flag_value(&args, "--expected")?;
+            let actual_path = flag_value(&args, "--actual")?;
+            let expected = compare::parse_expected(&read_text(&expected_path)?)?;
+            let actual = read_actual(&actual_path)?;
+            let m = gates::metrics(&expected, &actual);
+            println!(
+                "всего: {}, исполнено: {}, совпало: {}, полнота: {:.4}, поведение: {:.4}",
+                m.total, m.executed, m.matched, m.fullness, m.behavior
+            );
+            for id in &m.missing {
+                println!("не исполнено: {id}");
+            }
+            if m.missing.is_empty() && m.matched == m.total {
+                Ok(ExitCode::SUCCESS)
+            } else {
+                Ok(ExitCode::FAILURE)
+            }
         }
         Some("check-sources") => {
             // Проверяется пространство продукта: только файлы, отслеживаемые репозиторием.

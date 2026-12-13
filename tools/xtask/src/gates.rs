@@ -1,0 +1,218 @@
+//! Ворота качества проекта (этап v2.2.6, пункты 2.6.2, 2.6.10–2.6.12).
+//!
+//! - проверка учёта производных артефактов сборки (`registry/derived.tsv`);
+//! - ворота предупреждений: в журнале сборки не должно быть предупреждений;
+//! - раздельные показатели полноты и совпадения поведения;
+//! - обнаружение неисполненных обязательных проверок;
+//! - балл качества по шести критериям правил кодинга §3.
+
+use std::collections::BTreeSet;
+
+use crate::compare::Expected;
+use crate::results::CheckResult;
+
+/// Одна запись учёта производного артефакта.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DerivedEntry {
+    /// Путь производного артефакта.
+    pub artifact: String,
+    /// Исходный файл или схема.
+    pub source: String,
+    /// Собственный генератор.
+    pub generator: String,
+}
+
+/// Разбирает учёт производных артефактов.
+///
+/// Вход: `text` — строки `<артефакт>\t<источник>\t<генератор>`; строки с `#`
+/// и пустые пропускаются.
+/// Выход: записи.
+/// Ошибки: неверное число полей, пустое поле, повтор артефакта.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub fn parse_derived(text: &str) -> Result<Vec<DerivedEntry>, String> {
+    let mut out = Vec::new();
+    let mut seen = BTreeSet::new();
+    for (n, line) in text.lines().enumerate() {
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let fields: Vec<&str> = line.split('\t').collect();
+        if fields.len() != 3 || fields.iter().any(|f| f.trim().is_empty()) {
+            return Err(format!("строка {}: ожидаются три непустых поля", n + 1));
+        }
+        if !seen.insert(fields[0].to_string()) {
+            return Err(format!("строка {}: повтор артефакта {}", n + 1, fields[0]));
+        }
+        out.push(DerivedEntry {
+            artifact: fields[0].to_string(),
+            source: fields[1].to_string(),
+            generator: fields[2].to_string(),
+        });
+    }
+    Ok(out)
+}
+
+/// Проверяет, что каждый источник производного артефакта есть в реестре эталона.
+///
+/// Вход: `entries`; `registry_paths` — пути файлов эталона из реестра.
+/// Выход: перечень проблем; пустой перечень означает соответствие.
+/// Зависимости: [`DerivedEntry`]. Побочные эффекты: нет.
+pub fn check_derived_sources(
+    entries: &[DerivedEntry],
+    registry_paths: &BTreeSet<String>,
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    for entry in entries {
+        if !registry_paths.contains(&entry.source) {
+            problems.push(format!(
+                "источник {} артефакта {} отсутствует в реестре",
+                entry.source, entry.artifact
+            ));
+        }
+    }
+    problems
+}
+
+/// Находит предупреждения в журнале сборки.
+///
+/// Вход: `log` — журнал.
+/// Выход: строки с предупреждениями компилятора или линтера.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub fn scan_warnings(log: &str) -> Vec<String> {
+    log.lines()
+        .filter(|line| {
+            let trimmed = line.trim_start();
+            trimmed.starts_with("warning:") || trimmed.starts_with("warning[")
+        })
+        .map(|line| line.trim().to_string())
+        .collect()
+}
+
+/// Раздельные показатели принимаемого среза.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Metrics {
+    /// Всего обязательных случаев.
+    pub total: usize,
+    /// Исполненных случаев.
+    pub executed: usize,
+    /// Совпавших с ожиданием случаев.
+    pub matched: usize,
+    /// Обязательные случаи без результата.
+    pub missing: Vec<String>,
+    /// Доля полноты: исполненные к обязательным.
+    pub fullness: f64,
+    /// Доля совпадения поведения: совпавшие к обязательным.
+    pub behavior: f64,
+}
+
+/// Считает полноту и совпадение поведения по идентификаторам.
+///
+/// Вход: `expected`; `actual`.
+/// Выход: показатели; неисполненные случаи перечислены поименно.
+/// Зависимости: [`Expected`], [`CheckResult`]. Побочные эффекты: нет.
+pub fn metrics(expected: &Expected, actual: &[CheckResult]) -> Metrics {
+    // Сравнение по идентификаторам через тот же разбор, что и ворота сравнения.
+    let report_actual: Vec<CheckResult> = actual.to_vec();
+    // Ожидания доступны только внутри Expected; сравниваем через общедоступную функцию.
+    let comparison = crate::compare::compare(expected, &report_actual);
+    let total = expected.len();
+    let executed = total - comparison.missing.len();
+    let matched = comparison.matched;
+    let fullness = if total == 0 { 0.0 } else { executed as f64 / total as f64 };
+    let behavior = if total == 0 { 0.0 } else { matched as f64 / total as f64 };
+    Metrics {
+        total,
+        executed,
+        matched,
+        missing: comparison.missing,
+        fullness,
+        behavior,
+    }
+}
+
+/// Свидетельство качества одного пункта по шести критериям правил §3.
+#[derive(Debug, Clone, PartialEq)]
+pub struct QualityItem {
+    /// Идентификатор пункта.
+    pub id: String,
+    /// Доли выполнения критериев К1–К6, каждая от 0 до 1.
+    pub k: [f64; 6],
+}
+
+/// Считает балл качества пункта по формуле правил кодинга §3.3.
+///
+/// Вход: `item`.
+/// Выход: балл `25*К1 + 20*К2 + 20*К3 + 15*К4 + 10*К5 + 10*К6`.
+/// Ошибки: доля вне пределов 0..=1.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub fn quality_score(item: &QualityItem) -> Result<f64, String> {
+    for (i, k) in item.k.iter().enumerate() {
+        if !(0.0..=1.0).contains(k) {
+            return Err(format!(
+                "{}: доля критерия К{} вне пределов 0..=1: {k}",
+                item.id,
+                i + 1
+            ));
+        }
+    }
+    let weights = [25.0, 20.0, 20.0, 15.0, 10.0, 10.0];
+    Ok(weights.iter().zip(item.k.iter()).map(|(w, k)| w * k).sum())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        check_derived_sources, metrics, parse_derived, quality_score, scan_warnings, QualityItem,
+    };
+    use crate::compare::parse_expected;
+    use crate::results::CheckResult;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn derived_accounting() {
+        assert!(parse_derived("# комментарий\n").unwrap().is_empty());
+        let text = "out/gen/x.cc\tsrc/x.mojom\tgen_mojom\n";
+        let entries = parse_derived(text).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].generator, "gen_mojom");
+        assert!(parse_derived("a\tb\n").is_err());
+        assert!(parse_derived("a\tb\tc\na\td\te\n").is_err());
+        let registry: BTreeSet<String> = ["src/x.mojom".to_string()].into();
+        assert!(check_derived_sources(&entries, &registry).is_empty());
+        let missing: BTreeSet<String> = ["other".to_string()].into();
+        assert_eq!(check_derived_sources(&entries, &missing).len(), 1);
+    }
+
+    #[test]
+    fn warnings_gate() {
+        let log = "Compiling xtask\nwarning: unused variable `x`\nFinished\n";
+        assert_eq!(scan_warnings(log).len(), 1);
+        assert!(scan_warnings("Compiling xtask\nFinished\n").is_empty());
+    }
+
+    #[test]
+    fn separate_metrics() {
+        let expected = parse_expected("a\tpassed\nb\tpassed\nc\tfailed\n").unwrap();
+        let actual = vec![
+            CheckResult::new("a", "p", crate::results::Status::Passed, ""),
+            CheckResult::new("b", "p", crate::results::Status::Failed, ""),
+        ];
+        let m = metrics(&expected, &actual);
+        assert_eq!(m.total, 3);
+        assert_eq!(m.executed, 2);
+        assert_eq!(m.matched, 1);
+        assert_eq!(m.missing, vec!["c"]);
+        assert!((m.fullness - 2.0 / 3.0).abs() < 1e-9);
+        assert!((m.behavior - 1.0 / 3.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn quality_formula() {
+        let item = QualityItem { id: "x".into(), k: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] };
+        assert_eq!(quality_score(&item).unwrap(), 100.0);
+        let item = QualityItem { id: "x".into(), k: [0.96, 0.96, 0.96, 0.96, 0.96, 0.96] };
+        assert!((quality_score(&item).unwrap() - 96.0).abs() < 1e-9);
+        let bad = QualityItem { id: "x".into(), k: [1.1, 0.0, 0.0, 0.0, 0.0, 0.0] };
+        assert!(quality_score(&bad).is_err());
+    }
+}

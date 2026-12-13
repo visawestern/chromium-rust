@@ -15,6 +15,18 @@ pub struct Expected {
     map: BTreeMap<String, Status>,
 }
 
+impl Expected {
+    /// Число ожидаемых проверок.
+    pub fn len(&self) -> usize {
+        self.map.len()
+    }
+
+    /// Пусто ли множество ожиданий.
+    pub fn is_empty(&self) -> bool {
+        self.map.is_empty()
+    }
+}
+
 /// Разбирает файл ожиданий.
 ///
 /// Вход: `text` — строки `<идент>\t<состояние>`; пустые строки и строки,
@@ -38,7 +50,11 @@ pub fn parse_expected(text: &str) -> Result<Expected, String> {
             return Err(format!("строка {}: повтор идентификатора {}", n + 1, id));
         }
     }
-    Ok(Expected { map })
+    let expected = Expected { map };
+    if expected.is_empty() {
+        return Err("файл ожиданий пуст".to_string());
+    }
+    Ok(expected)
 }
 
 /// Одно расхождение: проверка выполнена, состояние не совпало.
