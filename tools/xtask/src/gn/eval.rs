@@ -176,6 +176,29 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
                 let patterns = eval_expr(&args[1], env);
                 filter_values(all, patterns, true)
             }
+            "rebase_path" if args.len() == 2 || args.len() == 3 => {
+                let input = eval_expr(&args[0], env);
+                let from = eval_expr(&args[1], env);
+                let to = args.get(2).map(|a| eval_expr(a, env));
+                match (input, from, to) {
+                    (Value::Str(input), Value::Str(from), None) => {
+                        Value::Str(rebase_path(&input, &from, None))
+                    }
+                    (Value::Str(input), Value::Str(from), Some(Value::Str(to))) => {
+                        Value::Str(rebase_path(&input, &from, Some(&to)))
+                    }
+                    (Value::List(items), Value::Str(from), None) => Value::List(
+                        items
+                            .into_iter()
+                            .map(|item| match item {
+                                Value::Str(s) => Value::Str(rebase_path(&s, &from, None)),
+                                other => other,
+                            })
+                            .collect(),
+                    ),
+                    _ => Value::Unknown,
+                }
+            }
             "get_path_info" if args.len() == 2 => {
                 let path = eval_expr(&args[0], env);
                 let what = eval_expr(&args[1], env);
@@ -238,6 +261,52 @@ fn matches_pattern(text: &str, pattern: &str) -> bool {
         text.starts_with(prefix)
     } else {
         text == pattern
+    }
+}
+
+/// Пересчитывает путь от одного каталога к другому.
+///
+/// Вход: `input` — путь, абсолютный от корня (`//...`) или относительный; `from` —
+/// каталог, относительно которого задан `input`; `to` — каталог результата
+/// (отсутствие означает вернуть путь от корня с `//`).
+/// Выход: путь относительно `to` (или от корня).
+/// Зависимости: [`crate::gn::graph::normalize_path`]. Побочные эффекты: нет.
+fn rebase_path(input: &str, from: &str, to: Option<&str>) -> String {
+    let absolute = |path: &str, base: &str| -> Vec<String> {
+        let joined = if path.starts_with("//") {
+            path.trim_start_matches("//").to_string()
+        } else {
+            let base = base.trim_start_matches("//");
+            if base.is_empty() {
+                path.to_string()
+            } else {
+                format!("{base}/{path}")
+            }
+        };
+        crate::gn::graph::normalize_path(&joined)
+            .split('/')
+            .filter(|c| !c.is_empty())
+            .map(str::to_string)
+            .collect()
+    };
+    let target = absolute(input, from);
+    match to {
+        None => format!("//{}", target.join("/")),
+        Some(to) => {
+            let base = absolute(to, "");
+            let common = base
+                .iter()
+                .zip(target.iter())
+                .take_while(|(a, b)| a == b)
+                .count();
+            let mut parts: Vec<String> = vec!["..".to_string(); base.len() - common];
+            parts.extend(target[common..].iter().cloned());
+            if parts.is_empty() {
+                ".".to_string()
+            } else {
+                parts.join("/")
+            }
+        }
     }
 }
 
@@ -673,6 +742,28 @@ mod tests {
             )],
         );
         assert_eq!(eval_expr(&defined, &with_scope), Value::Bool(true));
+    }
+
+    #[test]
+    fn rebase_path_arithmetic() {
+        let e = env();
+        let call = |input: &str, from: &str, to: Option<&str>| {
+            let mut args = vec![Expr::Str(input.into()), Expr::Str(from.into())];
+            if let Some(to) = to {
+                args.push(Expr::Str(to.into()));
+            }
+            eval_expr(&Expr::Call("rebase_path".into(), args), &e)
+        };
+        assert_eq!(call("//a/b", "//out/ref", None), Value::Str("//a/b".into()));
+        assert_eq!(call("//a/b", "//out/ref", Some("//")), Value::Str("a/b".into()));
+        assert_eq!(
+            call("gen/x", "out/ref", Some("//out/ref")),
+            Value::Str("gen/x".into())
+        );
+        assert_eq!(
+            call("//a/b", "//out/ref", Some("//out")),
+            Value::Str("../a/b".into())
+        );
     }
 
     #[test]
