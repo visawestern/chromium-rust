@@ -158,6 +158,14 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
         Expr::Scope(_) => Value::Unknown,
         Expr::Call(name, args) => match name.as_str() {
             "defined" if args.len() == 1 => defined(&args[0], env),
+            "string_replace" if args.len() == 3 => {
+                match (eval_expr(&args[0], env), eval_expr(&args[1], env), eval_expr(&args[2], env)) {
+                    (Value::Str(s), Value::Str(from), Value::Str(to)) => {
+                        Value::Str(s.replace(&from, &to))
+                    }
+                    _ => Value::Unknown,
+                }
+            }
             "get_label_info" if args.len() == 2 => {
                 let label = eval_expr(&args[0], env);
                 let what = eval_expr(&args[1], env);
@@ -497,6 +505,25 @@ mod tests {
             eval_expr(&plus, &e),
             Value::List(vec![Value::Str("a".into()), Value::Str("b".into())])
         );
+    }
+
+    #[test]
+    fn string_replace_works() {
+        let e = env();
+        let call = Expr::Call(
+            "string_replace".into(),
+            vec![
+                Expr::Str("en-US".into()),
+                Expr::Str("-".into()),
+                Expr::Str("_".into()),
+            ],
+        );
+        assert_eq!(eval_expr(&call, &e), Value::Str("en_US".into()));
+        let unknown = Expr::Call(
+            "string_replace".into(),
+            vec![Expr::Str("a".into()), Expr::Ident("missing".into()), Expr::Str("b".into())],
+        );
+        assert_eq!(eval_expr(&unknown, &e), Value::Unknown);
     }
 
     #[test]

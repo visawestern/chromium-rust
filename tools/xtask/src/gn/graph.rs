@@ -333,6 +333,23 @@ my_component("x") {
     }
 
     #[test]
+    fn relative_imports_resolve_from_importing_dir() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-rel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::write(root.join("sub/local.gni"), "local_flag = true\n").unwrap();
+        std::fs::write(
+            root.join("sub/BUILD.gn"),
+            "import(\"local.gni\")\nsource_set(\"a\") {\n  if (local_flag) {\n    deps = [ \"//x\" ]\n  }\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//sub:a").unwrap();
+        let deps: Vec<&str> = graph.edges.iter().map(|e| e.to.as_str()).collect();
+        assert_eq!(deps, vec!["//x:x"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn gclient_args_are_seeded_first() {
         let root = std::env::temp_dir().join(format!("xtask-gn-gca-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);

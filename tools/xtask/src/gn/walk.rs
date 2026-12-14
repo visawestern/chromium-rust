@@ -450,7 +450,14 @@ impl<'a> Evaluator<'a> {
                             continue;
                         }
                     };
-                    let key = path.clone();
+                    // Путь с // разрешается от корня, иначе от каталога файла.
+                    let key = if path.starts_with("//") {
+                        path.clone()
+                    } else if dir.is_empty() {
+                        format!("//{path}")
+                    } else {
+                        format!("//{dir}/{path}")
+                    };
                     let Some(stmts) = self.load_import_ast(&key)? else { continue };
                     // Повторное исполнение того же файла в том же контексте
                     // заменяется точным повторением записанного итога:
