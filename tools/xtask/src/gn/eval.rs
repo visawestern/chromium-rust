@@ -323,6 +323,13 @@ fn path_info(path: &str, what: &str) -> Value {
         "name" => Value::Str(stem.to_string()),
         "extension" => Value::Str(ext.to_string()),
         "file_name" => Value::Str(file.to_string()),
+        // Виртуальный абсолютный путь модели: корень проекта отображается в "/".
+        // Это не путь файловой системы, а согласованное представление для
+        // сравнений внутри разбора; записано в ограничениях.
+        "abspath" => Value::Str(format!(
+            "/{}",
+            crate::gn::graph::normalize_path(path).trim_start_matches('/')
+        )),
         _ => Value::Unknown,
     }
 }
@@ -813,7 +820,7 @@ mod tests {
         assert_eq!(info("name"), Value::Str("x".into()));
         assert_eq!(info("extension"), Value::Str("cc".into()));
         assert_eq!(info("file_name"), Value::Str("x.cc".into()));
-        assert_eq!(info("abspath"), Value::Unknown);
+        assert_eq!(info("abspath"), Value::Str("/base/strings/x.cc".into()));
     }
 
     #[test]
