@@ -206,6 +206,56 @@ pub fn check_provenance(packages: &[LockPackage], allowed_sources: &[String]) ->
     problems
 }
 
+/// Проверяет уникальность имён в настройках целевой сборки.
+///
+/// Вход: `text` — строки `<имя>\t<значение>`; `#` и пустые пропускаются.
+/// Выход: число настроек, если все имена уникальны.
+/// Ошибки: повтор имени с перечнем повторов.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub fn check_args_unique(text: &str) -> Result<usize, String> {
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    let mut duplicates: Vec<&str> = Vec::new();
+    let mut count = 0;
+    for line in text.lines() {
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let name = line.split('\t').next().unwrap_or("").trim();
+        if name.is_empty() {
+            return Err(format!("настройка без имени: {line}"));
+        }
+        if !seen.insert(name) {
+            duplicates.push(name);
+        }
+        count += 1;
+    }
+    if duplicates.is_empty() {
+        Ok(count)
+    } else {
+        duplicates.sort_unstable();
+        duplicates.dedup();
+        Err(format!("повторяются настройки: {duplicates:?}"))
+    }
+}
+
+/// Сверяет развёрнутый реестр с исходным реестром решений.
+///
+/// Вход: `registry_text` — строки [`crate::libs::Row`]; `expanded_text` — строки
+/// [`crate::expand::Expanded`].
+/// Выход: число исходных решений и число развёрнутых записей.
+/// Ошибки: разбор не удался либо нарушены связи (родитель, имя, решение, повторы).
+/// Зависимости: [`crate::libs::parse_tsv`], [`crate::expand::parse_tsv`], [`crate::expand::verify`].
+/// Побочные эффекты: нет.
+pub fn check_expanded_links(
+    registry_text: &str,
+    expanded_text: &str,
+) -> Result<(usize, usize), String> {
+    let rows = crate::libs::parse_tsv(registry_text)?;
+    let expanded = crate::expand::parse_tsv(expanded_text)?;
+    let summary = crate::expand::verify(&rows, &expanded)?;
+    Ok((rows.len(), summary.total))
+}
+
 /// Свидетельство качества одного пункта по шести критериям правил §3.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QualityItem {
@@ -243,6 +293,26 @@ mod tests {
     use crate::compare::parse_expected;
     use crate::results::CheckResult;
     use std::collections::BTreeSet;
+
+    #[test]
+    fn args_uniqueness() {
+        use super::check_args_unique;
+        assert_eq!(check_args_unique("a\t1\nb\t2\n").unwrap(), 2);
+        assert!(check_args_unique("a\t1\na\t2\n").is_err());
+        assert_eq!(check_args_unique("# c\n\n").unwrap(), 0);
+    }
+
+    #[test]
+    fn expanded_links() {
+        use super::check_expanded_links;
+        let registry = "1\tblink/renderer/core\tда\t\n";
+        let expanded = "1\tblink/renderer/core\tthird_party/blink/renderer/core/css\tда\n";
+        let (rows, links) = check_expanded_links(registry, expanded).unwrap();
+        assert_eq!((rows, links), (1, 1));
+        let wrong = "1\tblink/renderer/core\tthird_party/blink/renderer/core/css\tнет\n";
+        assert!(check_expanded_links(registry, wrong).is_err());
+        assert!(check_expanded_links(registry, "").is_err(), "обязательная строка без записей");
+    }
 
     #[test]
     fn derived_accounting() {

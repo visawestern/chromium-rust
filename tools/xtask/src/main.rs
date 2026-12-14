@@ -171,8 +171,22 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
                 graph.files_parsed
             );
             println!(
-                "кэш импортов: попаданий {}, исполнений {}",
-                graph.import_hits, graph.import_misses
+                "кэш импортов: попаданий {}, исполнений {}, без кэша из-за большого контекста {}",
+                graph.import_hits, graph.import_misses, graph.import_uncached
+            );
+            Ok(ExitCode::SUCCESS)
+        }
+        Some("check-sync") => {
+            let args_path = flag_value(&args, "--args")?;
+            let registry_path = flag_value(&args, "--registry")?;
+            let expanded_path = flag_value(&args, "--expanded")?;
+            let settings = gates::check_args_unique(&read_text(&args_path)?)?;
+            let (rows, links) = gates::check_expanded_links(
+                &read_text(&registry_path)?,
+                &read_text(&expanded_path)?,
+            )?;
+            println!(
+                "согласовано: настроек {settings}, исходных решений {rows}, развёрнутых записей {links}"
             );
             Ok(ExitCode::SUCCESS)
         }
