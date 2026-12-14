@@ -307,6 +307,31 @@ source_set("x") {
 
     /// Проверяет разрешение относительного импорта от каталога файла.
     #[test]
+    fn template_invocation_scope_has_target_defaults() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-invsc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            r#"
+template("t") {
+  source_set(target_name) {
+    forward_variables_from(invoker, "*")
+  }
+}
+t("x") {
+  deps += [ "//d" ]
+}
+"#,
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:x").unwrap();
+        let deps: Vec<&str> = graph.edges.iter().map(|e| e.to.as_str()).collect();
+        assert_eq!(deps, vec!["//d:d"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn target_configs_start_from_toolchain_defaults() {
         let root = std::env::temp_dir().join(format!("xtask-gn-cfg-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);

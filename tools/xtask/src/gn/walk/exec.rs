@@ -290,7 +290,15 @@ impl Evaluator<'_> {
         }
         if let Some(body) = self.templates.get(name).cloned() {
             // Область вызова: записи блока, затем область тела шаблона.
+            // Как и в GN, у блока вызова уже есть переменные цели: без них
+            // `deps += ...` или `configs += ...` в блоке вызова теряются.
             env.push_scope();
+            env.set("deps", Value::List(vec![]));
+            env.set("public_deps", Value::List(vec![]));
+            match env.get("default_compiler_configs") {
+                Value::List(items) => env.set("configs", Value::List(items)),
+                _ => env.set("configs", Value::List(vec![])),
+            }
             if let Some(block) = block {
                 self.exec_stmts(block, env, dir, guard, file)?;
             }
