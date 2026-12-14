@@ -110,6 +110,8 @@ pub struct Evaluator<'a> {
     declared_deps: BTreeMap<String, Vec<(String, String)>>,
     /// Нужные цели: достижимые от корневой.
     needed: BTreeSet<String>,
+    /// Предварительный проход: собираются только объявления и выходы.
+    prepass: bool,
     /// Стек исполняемых шаблонов.
     template_stack: Vec<String>,
     /// Имя текущего экземпляра шаблона (значение target_name).
@@ -156,6 +158,7 @@ impl<'a> Evaluator<'a> {
             dep_items: BTreeMap::new(),
             declared_deps: BTreeMap::new(),
             needed: BTreeSet::new(),
+            prepass: false,
             template_stack: Vec::new(),
             instance_name: None,
             trace_limit: 300,
@@ -376,6 +379,40 @@ impl<'a> Evaluator<'a> {
     /// Ошибки: файл не читается или не разбирается.
     /// Побочные эффекты: пополняет граф.
     pub fn eval_build_file(&mut self, path: &Path, args: &Env) -> Result<(), String> {
+        let (stmts, rel_dir, file) = self.load_file_parts(path)?;
+        // Предварительный проход: как GN при разрешении get_target_outputs,
+        // сначала узнаём выходы целей этого файла. Проход идёт в отдельном
+        // исполнителе, чтобы его побочные следствия не влияли на настоящий:
+        // забираются только выходы целей.
+        let mut scout = Evaluator::new(self.root);
+        scout.prepass = true;
+        scout.default_toolchain = self.default_toolchain.clone();
+        scout.current_toolchain = self.current_toolchain.clone();
+        scout.contexts = self.contexts.clone();
+        let mut pre_env = args.clone();
+        scout.exec_stmts(&stmts, &mut pre_env, &rel_dir, "", &file)?;
+        for (label, outputs) in scout.target_outputs {
+            self.target_outputs.insert(label, outputs);
+        }
+        if std::env::var("XTASK_TRACE_PREPASS").is_ok() {
+            eprintln!(
+                "предварительный проход {file}: выходов целей {}",
+                self.target_outputs.len()
+            );
+        }
+        self.files_parsed += 1;
+        self.loaded_dirs
+            .insert((rel_dir.clone(), self.current_toolchain.clone()));
+        let mut env = args.clone();
+        self.exec_stmts(&stmts, &mut env, &rel_dir, "", &file)
+    }
+
+    /// Читает и разбирает файл, возвращая записи, каталог и имя для отчёта.
+    ///
+    /// Вход: `path` - файл GN.
+    /// Выход: записи, каталог относительно корня, имя файла относительно корня.
+    /// Ошибки: файл не читается или не разбирается.
+    fn load_file_parts(&mut self, path: &Path) -> Result<(Vec<Stmt>, String, String), String> {
         let text = std::fs::read_to_string(path)
             .map_err(|e| format!("не читается {}: {e}", path.display()))?;
         let stmts = parse_file(&text)
@@ -389,11 +426,7 @@ impl<'a> Evaluator<'a> {
             .strip_prefix(self.root)
             .map(|p| p.display().to_string())
             .unwrap_or_else(|_| path.display().to_string());
-        self.files_parsed += 1;
-        self.loaded_dirs
-            .insert((rel_dir.clone(), self.current_toolchain.clone()));
-        let mut env = args.clone();
-        self.exec_stmts(&stmts, &mut env, &rel_dir, "", &file)
+        Ok((stmts, rel_dir, file))
     }
 
     /// Отдаёт собранный граф.
@@ -462,6 +495,9 @@ impl<'a> Evaluator<'a> {
 
     /// Записывает неизвестное место, считая повторы.
     fn note(&mut self, file: &str, guard: &str, what: String) {
+        if self.prepass {
+            return;
+        }
         // Привязка к текущей цели или шаблону делает отчёт пригодным для разбора.
         let what = match (self.target_stack.last(), self.template_stack.last()) {
             (Some(target), _) => format!("{what} [цель {target}]"),

@@ -263,6 +263,39 @@ my_component("x") {
 
     /// Проверяет отдельные контексты цепочек и настройки из toolchain_args.
     #[test]
+    fn prepass_resolves_late_target_outputs() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-pre-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            r#"
+template("t") {
+  source_set(target_name) {
+    deps = invoker.dep
+  }
+}
+t("a") {
+  dep = get_target_outputs(":gen")
+}
+action("gen") {
+  outputs = [ "//out/ref/gen/x.cc" ]
+  script = "x.py"
+}
+"#,
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:a").unwrap();
+        eprintln!("граф: {graph:?}");
+        let deps: Vec<&str> = graph.edges.iter().map(|e| e.to.as_str()).collect();
+        assert!(
+            deps.iter().any(|d| d.contains("x.cc")),
+            "выход цели, объявленной позже, обязан быть известен: {deps:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn toolchains_are_separate_contexts() {
         let root = std::env::temp_dir().join(format!("xtask-gn-tc-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);

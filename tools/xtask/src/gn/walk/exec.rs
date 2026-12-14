@@ -456,6 +456,9 @@ impl Evaluator<'_> {
     ) -> Result<(), String> {
         let (dir, file) = (site.dir, site.file);
         let label = self.format_label(&format!("//{dir}:{target}"), &self.current_toolchain);
+        if !self.prepass {
+            self.targets.insert(label.clone());
+        }
         if let Ok(filter) = std::env::var("XTASK_TRACE_TARGETS") {
             if label.contains(filter.as_str()) {
                 eprintln!("объявлена цель {label}");
@@ -484,10 +487,12 @@ impl Evaluator<'_> {
                 Some(block) => self.exec_stmts(block, env, dir, site.guard, file),
                 None => Ok(()),
             });
+        // Выходы читаются до закрытия области цели: после закрытия их уже нет.
+        let outputs_value = env.get("outputs");
         self.target_stack.pop();
         env.pop_scope();
         exec?;
-        if let Value::List(items) = env.get("outputs") {
+        if let Value::List(items) = outputs_value {
             let outputs: Vec<String> = items
                 .into_iter()
                 .filter_map(|v| if let Value::Str(s) = v { Some(s) } else { None })
@@ -495,6 +500,10 @@ impl Evaluator<'_> {
             if !outputs.is_empty() {
                 self.target_outputs.insert(label.clone(), outputs);
             }
+        }
+        if self.prepass {
+            self.dep_items.remove(&label);
+            return Ok(());
         }
         if let Some(items) = self.dep_items.remove(&label) {
             // Цель объявлена, но нужной ещё не стала: зависимости хранятся и
