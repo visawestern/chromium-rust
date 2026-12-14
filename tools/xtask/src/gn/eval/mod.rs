@@ -45,7 +45,7 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
                 let label = eval_expr(&args[0], env);
                 let what = eval_expr(&args[1], env);
                 match (label, what) {
-                    (Value::Str(label), Value::Str(what)) => label_info(&label, &what),
+                    (Value::Str(label), Value::Str(what)) => label_info(&label, &what, env),
                     _ => Value::Unknown,
                 }
             }
@@ -323,7 +323,7 @@ fn split_label(label: &str) -> (String, Option<String>) {
 /// Выход: значение свойства строкой; неизвестность для свойств путей вывода
 /// (они требуют каталога сборки) и для неизвестных свойств.
 /// Зависимости: [`split_label`]. Побочные эффекты: нет.
-fn label_info(label: &str, what: &str) -> Value {
+fn label_info(label: &str, what: &str, env: &Env) -> Value {
     let (target, toolchain) = split_label(label);
     let (dir, name) = match target.rsplit_once(':') {
         Some((d, n)) => (d.to_string(), n.to_string()),
@@ -343,6 +343,16 @@ fn label_info(label: &str, what: &str) -> Value {
         "label_with_toolchain" => match toolchain {
             Some(tc) => Value::Str(format!("{target}({tc})")),
             None => Value::Str(target),
+        },
+        "root_out_dir" => env.get("root_out_dir"),
+        "root_gen_dir" => env.get("root_gen_dir"),
+        "target_out_dir" => match env.get("root_out_dir") {
+            Value::Str(root) => Value::Str(format!("{root}/{}", dir.trim_start_matches("//"))),
+            _ => Value::Unknown,
+        },
+        "target_gen_dir" => match env.get("root_gen_dir") {
+            Value::Str(root) => Value::Str(format!("{root}/{}", dir.trim_start_matches("//"))),
+            _ => Value::Unknown,
         },
         _ => Value::Unknown,
     }

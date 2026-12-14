@@ -273,6 +273,21 @@
             Value::Str("//a/b:c(//t:default)".into())
         );
         assert_eq!(call("//a/b:c", "root_out_dir"), Value::Unknown);
+        let mut with_roots = env();
+        with_roots.set("root_out_dir", Value::Str("//out/ref".into()));
+        with_roots.set("root_gen_dir", Value::Str("//out/ref/gen".into()));
+        let call_roots = |label: &str, what: &str| {
+            eval_expr(
+                &Expr::Call(
+                    "get_label_info".into(),
+                    vec![Expr::Str(label.into()), Expr::Str(what.into())],
+                ),
+                &with_roots,
+            )
+        };
+        assert_eq!(call_roots("//a/b:c", "root_out_dir"), Value::Str("//out/ref".into()));
+        assert_eq!(call_roots("//a/b:c", "target_out_dir"), Value::Str("//out/ref/a/b".into()));
+        assert_eq!(call_roots("//a/b:c", "target_gen_dir"), Value::Str("//out/ref/gen/a/b".into()));
     }
 
     /// Проверяет defined для переменной, отсутствия и поля области.
