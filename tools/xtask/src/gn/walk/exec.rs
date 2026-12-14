@@ -17,7 +17,27 @@ impl Evaluator<'_> {
         guard: &str,
         file: &str,
     ) -> Result<(), String> {
-        for stmt in stmts {
+        for (index, stmt) in stmts.iter().enumerate() {
+            if let Ok(filter) = std::env::var("XTASK_TRACE_TPL_STMTS") {
+                let target_ok = match std::env::var("XTASK_TRACE_TPL_TARGET") {
+                    Ok(target_filter) => {
+                        self.target_stack.iter().any(|t| t.contains(target_filter.as_str()))
+                    }
+                    Err(_) => true,
+                };
+                if target_ok
+                    && self.template_stack.last().map(|t| t == &filter).unwrap_or(false)
+                {
+                    let kind = match stmt {
+                        Stmt::Assign(n, _, _) => format!("присваивание {n}"),
+                        Stmt::Call { name, .. } => format!("вызов {name}"),
+                        Stmt::If { .. } => "ветвление".to_string(),
+                        Stmt::Foreach { .. } => "перебор".to_string(),
+                        Stmt::Import(_) => "импорт".to_string(),
+                    };
+                    eprintln!("{filter}: запись {index}: {kind}");
+                }
+            }
             match stmt {
                 Stmt::Assign(name, op, expr) => {
                     let expr =
@@ -255,6 +275,7 @@ impl Evaluator<'_> {
                         continue;
                     }
                     if include_all || names.contains(&key) {
+                        self.trace_var(file, guard, &key, &value);
                         if key == "deps" || key == "public_deps" {
                             let before = env.get(&key);
                             self.track_deps(&key, &before, &value, guard, file);
@@ -301,6 +322,17 @@ impl Evaluator<'_> {
         }
         if let Some(body) = self.templates.get(name).cloned() {
             self.template_stack.push(name.to_string());
+            let saved_instance = self.instance_name.clone();
+            // Имя экземпляра нужно знать ДО исполнения блока вызова, чтобы
+            // трассировка видела и его присваивания.
+            let target = match args.first() {
+                Some(a) => match eval_expr(a, env) {
+                    Value::Str(s) => s,
+                    _ => name.to_string(),
+                },
+                None => name.to_string(),
+            };
+            self.instance_name = Some(target.clone());
             // Область вызова: записи блока, затем область тела шаблона.
             // Как и в GN, у блока вызова уже есть переменные цели: без них
             // `deps += ...` или `configs += ...` в блоке вызова теряются.
@@ -315,13 +347,6 @@ impl Evaluator<'_> {
                 self.exec_stmts(block, env, dir, guard, file)?;
             }
             let invoker_vars = env.vars().clone();
-            let target = match args.first() {
-                Some(a) => match eval_expr(a, env) {
-                    Value::Str(s) => s,
-                    _ => name.to_string(),
-                },
-                None => name.to_string(),
-            };
             env.push_scope();
             env.set("target_name", Value::Str(target));
             for (key, value) in invoker_vars {
@@ -338,6 +363,7 @@ impl Evaluator<'_> {
             env.pop_scope();
             env.pop_scope();
             self.template_stack.pop();
+            self.instance_name = saved_instance;
             exec?;
             return Ok(());
         }

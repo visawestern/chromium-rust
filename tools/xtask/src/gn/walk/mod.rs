@@ -112,6 +112,8 @@ pub struct Evaluator<'a> {
     needed: BTreeSet<String>,
     /// Стек исполняемых шаблонов.
     template_stack: Vec<String>,
+    /// Имя текущего экземпляра шаблона (значение target_name).
+    instance_name: Option<String>,
     /// Остаток записей трассировки значений переменных.
     trace_limit: usize,
     /// Объявленные выходы целей: метка -> пути.
@@ -155,6 +157,7 @@ impl<'a> Evaluator<'a> {
             declared_deps: BTreeMap::new(),
             needed: BTreeSet::new(),
             template_stack: Vec::new(),
+            instance_name: None,
             trace_limit: 300,
             target_outputs: BTreeMap::new(),
             defaults: BTreeMap::new(),
@@ -431,6 +434,20 @@ impl<'a> Evaluator<'a> {
         let Ok(filter) = std::env::var("XTASK_TRACE_VAR") else { return };
         if !name.contains(filter.as_str()) {
             return;
+        }
+        if let Ok(target_filter) = std::env::var("XTASK_TRACE_VAR_TARGET") {
+            let in_target = self
+                .target_stack
+                .iter()
+                .any(|t| t.contains(target_filter.as_str()));
+            let short = target_filter.rsplit(':').next().unwrap_or(&target_filter);
+            let in_template = match self.instance_name.as_deref() {
+                Some(instance) => instance.contains(short),
+                None => false,
+            };
+            if !in_target && !in_template {
+                return;
+            }
         }
         eprintln!(
             "{file} [{}] {name} = {}",
