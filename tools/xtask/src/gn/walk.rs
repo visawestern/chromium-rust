@@ -804,6 +804,13 @@ fn value_fingerprint(value: &Value) -> String {
             let inner: Vec<String> = items.iter().map(value_fingerprint).collect();
             format!("l:[{}]", inner.join(","))
         }
+        Value::Scope(fields) => {
+            let inner: Vec<String> = fields
+                .iter()
+                .map(|(k, v)| format!("{k}={}", value_fingerprint(v)))
+                .collect();
+            format!("o:{{{}}}", inner.join(","))
+        }
         Value::Unknown => "u".to_string(),
     }
 }
@@ -816,6 +823,13 @@ fn value_fingerprint(value: &Value) -> String {
 fn is_small(value: &Value, budget: &mut usize) -> bool {
     match value {
         Value::Bool(_) | Value::Unknown => true,
+        Value::Scope(fields) => {
+            if fields.len() > *budget {
+                return false;
+            }
+            *budget -= fields.len();
+            fields.values().all(|item| is_small(item, budget))
+        }
         Value::Str(s) => s.len() <= 64,
         Value::List(items) => {
             if items.len() > *budget {
@@ -937,6 +951,7 @@ fn add(left: Value, right: Value) -> Value {
             Value::List(a)
         }
         (Value::Unknown, _) | (_, Value::Unknown) => Value::Unknown,
+        (Value::Scope(_), _) | (_, Value::Scope(_)) => Value::Unknown,
         _ => Value::Unknown,
     }
 }
@@ -948,6 +963,7 @@ fn sub(left: Value, right: Value) -> Value {
             Value::List(a.into_iter().filter(|x| !b.contains(x)).collect())
         }
         (Value::Unknown, _) | (_, Value::Unknown) => Value::Unknown,
+        (Value::Scope(_), _) | (_, Value::Scope(_)) => Value::Unknown,
         _ => Value::Unknown,
     }
 }

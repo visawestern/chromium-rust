@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::gn::parser::Expr;
+use crate::gn::parser::{Expr, Stmt};
 
 /// Значение выражения GN.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,6 +17,8 @@ pub enum Value {
     Bool(bool),
     Str(String),
     List(Vec<Value>),
+    /// Область значений: именованные поля.
+    Scope(BTreeMap<String, Value>),
     Unknown,
 }
 
@@ -155,7 +157,7 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
             }
             Value::List(out)
         }
-        Expr::Scope(_) => Value::Unknown,
+        Expr::Scope(stmts) => eval_scope(stmts, env),
         Expr::Call(name, args) => match name.as_str() {
             "defined" if args.len() == 1 => defined(&args[0], env),
             "string_replace" if args.len() == 3 => {
@@ -198,6 +200,63 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
     }
 }
 
+/// Вычисляет область значений `{ ... }`.
+///
+/// Вход: `stmts` — записи области; `env` — окружающие значения.
+/// Выход: [`Value::Scope`] с полями, заданными областью; `Unknown`, если
+/// область задаёт неизвестное значение.
+/// Зависимости: [`exec_simple`]. Побочные эффекты: нет.
+fn eval_scope(stmts: &[Stmt], env: &Env) -> Value {
+    let mut child = env.clone();
+    child.push_scope();
+    exec_simple(stmts, &mut child);
+    let fields = child.vars().clone();
+    if fields.values().any(|v| *v == Value::Unknown) {
+        return Value::Unknown;
+    }
+    Value::Scope(fields)
+}
+
+/// Исполняет простые записи области: присваивания и ветвления.
+///
+/// Вход: `stmts`; `env`.
+/// Побочные эффекты: изменяет `env`; прочие записи пропускаются и остаются
+/// заметными через неизвестность значений.
+fn exec_simple(stmts: &[Stmt], env: &mut Env) {
+    for stmt in stmts {
+        match stmt {
+            Stmt::Assign(name, op, expr) => {
+                let value = eval_expr(expr, env);
+                let combined = match op.as_str() {
+                    "=" => value,
+                    "+=" => match (env.get(name), value) {
+                        (Value::List(mut a), Value::List(b)) => {
+                            a.extend(b);
+                            Value::List(a)
+                        }
+                        (Value::Unknown, _) | (_, Value::Unknown) => Value::Unknown,
+                        _ => Value::Unknown,
+                    },
+                    _ => Value::Unknown,
+                };
+                env.set(name, combined);
+            }
+            Stmt::If { cond, then_branch, else_branch } => {
+                match truthiness(&eval_expr(cond, env)) {
+                    Some(true) => exec_simple(then_branch, env),
+                    Some(false) => {
+                        if let Some(branch) = else_branch {
+                            exec_simple(branch, env);
+                        }
+                    }
+                    None => {}
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Вычисляет встроенную проверку `defined(имя)`.
 ///
 /// Вход: `expr` — имя или поле вида `invoker.x`; `env`.
@@ -208,7 +267,11 @@ fn defined(expr: &Expr, env: &Env) -> Value {
         Expr::Ident(name) => Value::Bool(env.contains(name)),
         Expr::Binary(op, left, right) if op == "." => {
             if let (Expr::Ident(obj), Expr::Ident(field)) = (left.as_ref(), right.as_ref()) {
-                Value::Bool(env.contains(&format!("{obj}.{field}")))
+                if let Value::Scope(fields) = env.get(obj) {
+                    Value::Bool(fields.contains_key(field))
+                } else {
+                    Value::Bool(env.contains(&format!("{obj}.{field}")))
+                }
             } else {
                 Value::Unknown
             }
@@ -272,6 +335,11 @@ fn eval_binary(op: &str, left: &Expr, right: &Expr, env: &Env) -> Value {
     // Обращение к полю вида `invoker.deps`: имя переменной с точкой.
     if op == "." {
         if let (Expr::Ident(obj), Expr::Ident(member)) = (left, right) {
+            if let Value::Scope(fields) = env.get(obj) {
+                if let Some(value) = fields.get(member) {
+                    return value.clone();
+                }
+            }
             return env.get(&format!("{obj}.{member}"));
         }
         return Value::Unknown;
@@ -419,7 +487,7 @@ pub fn truthiness(value: &Value) -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::{eval_expr, truthiness, Env, Value};
-    use crate::gn::parser::Expr;
+    use crate::gn::parser::{Expr, Stmt};
 
     fn env() -> Env {
         Env::from_pairs([
@@ -505,6 +573,48 @@ mod tests {
             eval_expr(&plus, &e),
             Value::List(vec![Value::Str("a".into()), Value::Str("b".into())])
         );
+    }
+
+    #[test]
+    fn scopes_have_fields() {
+        let e = env();
+        let scope = Expr::Scope(vec![
+            Stmt::Assign(
+                "name".into(),
+                "=".into(),
+                Expr::Str("blink".into()),
+            ),
+            Stmt::Assign(
+                "suffix".into(),
+                "=".into(),
+                Expr::Str("_blink".into()),
+            ),
+        ]);
+        let value = eval_expr(&scope, &e);
+        match &value {
+            Value::Scope(fields) => {
+                assert_eq!(fields.get("name"), Some(&Value::Str("blink".into())));
+                assert_eq!(fields.get("suffix"), Some(&Value::Str("_blink".into())));
+            }
+            other => panic!("ожидалась область, получено {other:?}"),
+        }
+        let mut with_scope = e.clone();
+        with_scope.set("variant", value);
+        let access = Expr::Binary(
+            ".".into(),
+            Box::new(Expr::Ident("variant".into())),
+            Box::new(Expr::Ident("name".into())),
+        );
+        assert_eq!(eval_expr(&access, &with_scope), Value::Str("blink".into()));
+        let defined = Expr::Call(
+            "defined".into(),
+            vec![Expr::Binary(
+                ".".into(),
+                Box::new(Expr::Ident("variant".into())),
+                Box::new(Expr::Ident("suffix".into())),
+            )],
+        );
+        assert_eq!(eval_expr(&defined, &with_scope), Value::Bool(true));
     }
 
     #[test]
