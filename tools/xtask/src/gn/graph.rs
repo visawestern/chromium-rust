@@ -443,7 +443,7 @@ source_set("a") {
             root.join("BUILD.gn"),
             r#"
 import("//args.gni")
-source_set("a") { deps = shared }
+source_set("a") { deps = shared + [ "//:b", "//:t1", "//:t2" ] }
 source_set("b") { deps = shared }
 flag = true
 import("//mode.gni")
@@ -464,7 +464,7 @@ source_set("t2") { deps = mode }
                 .map(|e| e.to.clone())
                 .collect()
         };
-        assert_eq!(deps_of("//:a"), vec!["//base:base", "//mac:mac"]);
+        assert_eq!(deps_of("//:a"), vec!["//:b", "//:t1", "//:t2", "//base:base", "//mac:mac"]);
         assert_eq!(deps_of("//:b"), vec!["//base:base", "//mac:mac"], "повтор импорта в том же контексте обязан совпасть");
         assert_eq!(deps_of("//:t1"), vec!["//on:on"]);
         assert_eq!(deps_of("//:t2"), vec!["//off:off"], "изменённый контекст обязан исполниться заново");
@@ -526,13 +526,10 @@ source_set("after") {
             .map(|e| e.to.as_str())
             .collect();
         assert_eq!(after, vec!["//base:base"], "внешняя переменная не должна меняться из шаблона");
-        let inside: Vec<&str> = graph
-            .edges
-            .iter()
-            .filter(|e| e.from == "//:s")
-            .map(|e| e.to.as_str())
-            .collect();
-        assert_eq!(inside, vec!["//base:base"]);
+        // //:s не достижима от корня, поэтому её зависимости не раскрываются
+        // (как в настоящем GN); сама цель при этом объявлена.
+        assert!(graph.targets.contains("//:s"));
+        assert!(!graph.edges.iter().any(|e| e.from == "//:s"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -546,7 +543,7 @@ source_set("after") {
         std::fs::write(root.join("BUILD.gn"), r#"
 import("//build/args.gni")
 source_set("core") {
-  deps = [ "//base" ]
+  deps = [ "//base", "//:extra" ]
   if (is_mac) {
     deps += [ "//platform:mac" ]
   } else {
@@ -580,6 +577,7 @@ my_lib("extra") {
             .map(|e| (e.from.as_str(), e.guard.as_str(), e.to.as_str()))
             .collect();
         assert!(edges.contains(&("//:core", "", "//base:base")));
+        assert!(edges.contains(&("//:core", "", "//:extra")));
         assert!(edges.contains(&("//:core", "is_mac", "//platform:mac")));
         assert!(!edges.iter().any(|(_, _, to)| *to == "//platform:other"));
         assert!(edges.contains(&("//:extra", "", "//ext:one")));

@@ -58,6 +58,7 @@ const TARGET_KINDS: &[&str] = &[
     "action",
     "action_foreach",
     "bundle_data",
+    "create_bundle",
     "copy",
     "generated_file",
 ];
@@ -85,8 +86,10 @@ pub struct Evaluator<'a> {
     target_stack: Vec<String>,
     /// Добавленные зависимости с условием, по цели: запись и страж.
     dep_items: BTreeMap<String, Vec<(String, String)>>,
-    /// Новые зависимости для очереди загрузки.
-    new_deps: Vec<String>,
+    /// Записанные зависимости объявленных целей до момента, когда цель нужна.
+    declared_deps: BTreeMap<String, Vec<(String, String)>>,
+    /// Нужные цели: достижимые от корневой.
+    needed: BTreeSet<String>,
     /// Итоги исполнения импортов по (путь, отпечаток контекста).
     import_effects: BTreeMap<(String, String), ImportEffects>,
     /// Свободные переменные каждого импортируемого файла.
@@ -118,7 +121,8 @@ impl<'a> Evaluator<'a> {
             loaded_dirs: BTreeSet::new(),
             target_stack: Vec::new(),
             dep_items: BTreeMap::new(),
-            new_deps: Vec::new(),
+            declared_deps: BTreeMap::new(),
+            needed: BTreeSet::new(),
             import_effects: BTreeMap::new(),
             free_vars: BTreeMap::new(),
             recordings: Vec::new(),
@@ -162,8 +166,23 @@ impl<'a> Evaluator<'a> {
                     break;
                 }
             }
+            self.needed.insert(label.clone());
             let dir = crate::gn::graph::label_dir(&label).to_string();
             if self.loaded_dirs.contains(&dir) {
+                // Файл уже разобран: раскрываем записанные зависимости цели.
+                if std::env::var("XTASK_TRACE_NEEDED").is_ok() {
+                    eprintln!(
+                        "нужна {label}: записано зависимостей {}",
+                        self.declared_deps.get(&label).map(|v| v.len()).unwrap_or(0)
+                    );
+                }
+                if let Some(items) = self.declared_deps.remove(&label) {
+                    for (item, item_guard) in items {
+                        let to = resolve_label(&dir, &item);
+                        queue.push(to.clone());
+                        self.edges.insert((label.clone(), item_guard, to));
+                    }
+                }
                 continue;
             }
             let file = if dir.is_empty() {
@@ -186,8 +205,12 @@ impl<'a> Evaluator<'a> {
             if spent.as_secs() >= 2 {
                 eprintln!("медленный файл {dir}: {spent:?}");
             }
-            for dep in self.new_deps.drain(..) {
-                queue.push(dep);
+            if let Some(items) = self.declared_deps.remove(&label) {
+                for (item, item_guard) in items {
+                    let to = resolve_label(&dir, &item);
+                    queue.push(to.clone());
+                    self.edges.insert((label.clone(), item_guard, to));
+                }
             }
         }
         Ok(())
@@ -760,11 +783,9 @@ impl Evaluator<'_> {
         env.pop_scope();
         exec?;
         if let Some(items) = self.dep_items.remove(&label) {
-            for (item, item_guard) in items {
-                let to = resolve_label(dir, &item);
-                self.new_deps.push(to.clone());
-                self.edges.insert((label.clone(), item_guard, to));
-            }
+            // Цель объявлена, но нужной ещё не стала: зависимости хранятся и
+            // раскрываются, когда на цель действительно сошлётся граф.
+            self.declared_deps.entry(label).or_default().extend(items);
         }
         Ok(())
     }
