@@ -574,6 +574,7 @@ fn expand_string(s: &str, env: &Env) -> Option<String> {
                 }
                 match env.get(&name) {
                     Value::Str(v) => out.push_str(&v),
+                    Value::Bool(b) => out.push_str(if b { "true" } else { "false" }),
                     _ => return None,
                 }
             }
@@ -589,6 +590,7 @@ fn expand_string(s: &str, env: &Env) -> Option<String> {
                 }
                 match env.get(&name) {
                     Value::Str(v) => out.push_str(&v),
+                    Value::Bool(b) => out.push_str(if b { "true" } else { "false" }),
                     _ => return None,
                 }
             }
@@ -742,6 +744,20 @@ mod tests {
             )],
         );
         assert_eq!(eval_expr(&defined, &with_scope), Value::Bool(true));
+    }
+
+    #[test]
+    fn string_interpolation_of_bools() {
+        let e = env();
+        assert_eq!(
+            eval_expr(&Expr::Str("mac=$is_mac".into()), &e),
+            Value::Str("mac=true".into())
+        );
+        assert_eq!(
+            eval_expr(&Expr::Str("win=$is_win".into()), &e),
+            Value::Str("win=false".into())
+        );
+        assert_eq!(eval_expr(&Expr::Str("x=$missing".into()), &e), Value::Unknown);
     }
 
     #[test]
