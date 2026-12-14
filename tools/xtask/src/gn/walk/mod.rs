@@ -608,7 +608,11 @@ impl<'a> Evaluator<'a> {
     /// Вход: `name` (deps или public_deps); `before`; `combined`; `guard`; `file`.
     /// Зависимости: [`Self::note`]. Побочные эффекты: пополняет записи зависимостей.
     fn track_deps(&mut self, name: &str, before: &Value, combined: &Value, guard: &str, file: &str) {
-        let target = self.target_stack.last().cloned().unwrap_or_default();
+        // Вне цели зависимости не принадлежат никакой цели: в GN они попадут
+        // в неё позже через invoker и будут учтены при переносе.
+        let Some(target) = self.target_stack.last().cloned() else {
+            return;
+        };
         match combined {
             Value::List(items) => {
                 let old: Vec<Value> = match before {
