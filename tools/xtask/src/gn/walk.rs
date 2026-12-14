@@ -198,21 +198,34 @@ impl<'a> Evaluator<'a> {
     /// Побочные эффекты: изменяет `env`, пополняет определения шаблонов.
     fn exec_buildconfig(&mut self, env: &mut Env) -> Result<(), String> {
         let path = self.root.join("build/config/BUILDCONFIG.gn");
-        if !path.exists() {
+        if !path.exists() || std::env::var("XTASK_NO_BUILDCONFIG").is_ok() {
             return Ok(());
         }
+        let before = env.vars().clone();
         let text = std::fs::read_to_string(&path)
             .map_err(|e| format!("не читается {}: {e}", path.display()))?;
         let stmts = parse_file(&text)
             .map_err(|e| format!("{}: {e}", path.display()))?;
         self.files_parsed += 1;
-        self.exec_stmts(
+        let exec = self.exec_stmts(
             &stmts,
             env,
             "build/config",
             "",
             "build/config/BUILDCONFIG.gn",
-        )
+        );
+        if std::env::var("XTASK_TRACE_BUILDCONFIG").is_ok() {
+            for (key, value) in env.vars() {
+                if before.get(key) != Some(value) {
+                    eprintln!(
+                        "BUILDCONFIG {key}: {:?} -> {:?}",
+                        before.get(key),
+                        value
+                    );
+                }
+            }
+        }
+        exec
     }
 
     /// Загружает и исполняет один файл `BUILD.gn`.
@@ -401,38 +414,7 @@ impl<'a> Evaluator<'a> {
                         }
                     };
                     if tracks {
-                        let target = self.target_stack.last().cloned().unwrap_or_default();
-                        match &combined {
-                            Value::List(items) => {
-                                let old: Vec<Value> = match before {
-                                    Value::List(old) => old,
-                                    _ => Vec::new(),
-                                };
-                                for item in items {
-                                    if old.contains(item) {
-                                        continue;
-                                    }
-                                    match item {
-                                        Value::Str(s) => self
-                                            .dep_items
-                                            .entry(target.clone())
-                                            .or_default()
-                                            .push((s.clone(), guard.to_string())),
-                                        other => self.note(
-                                            file,
-                                            guard,
-                                            format!("{name} в {target}: запись не строка ({other:?})"),
-                                        ),
-                                    }
-                                }
-                            }
-                            Value::Unknown => self.note(
-                                file,
-                                guard,
-                                format!("{name} в {target}: значение неизвестно"),
-                            ),
-                            _ => {}
-                        }
+                        self.track_deps(name, &before, &combined, guard, file);
                     }
                     if let Some(rec) = self.recordings.last_mut() {
                         if env.depth() == rec.base_depth {
@@ -544,6 +526,43 @@ impl<'a> Evaluator<'a> {
         Ok(())
     }
 
+    /// Записывает добавленные записи списков зависимостей текущей цели.
+    ///
+    /// Вход: `name` (deps или public_deps); `before`; `combined`; `guard`; `file`.
+    /// Зависимости: [`Self::note`]. Побочные эффекты: пополняет записи зависимостей.
+    fn track_deps(&mut self, name: &str, before: &Value, combined: &Value, guard: &str, file: &str) {
+        let target = self.target_stack.last().cloned().unwrap_or_default();
+        match combined {
+            Value::List(items) => {
+                let old: Vec<Value> = match before {
+                    Value::List(old) => old.clone(),
+                    _ => Vec::new(),
+                };
+                for item in items {
+                    if old.contains(item) {
+                        continue;
+                    }
+                    match item {
+                        Value::Str(s) => self
+                            .dep_items
+                            .entry(target.clone())
+                            .or_default()
+                            .push((s.clone(), guard.to_string())),
+                        other => self.note(
+                            file,
+                            guard,
+                            format!("{name} в {target}: запись не строка ({other:?})"),
+                        ),
+                    }
+                }
+            }
+            Value::Unknown => {
+                self.note(file, guard, format!("{name} в {target}: значение неизвестно"))
+            }
+            _ => {}
+        }
+    }
+
     /// Исполняет вызов с необязательным блоком.
     fn exec_call(
         &mut self,
@@ -554,6 +573,46 @@ impl<'a> Evaluator<'a> {
         site: &Site<'_>,
     ) -> Result<(), String> {
         let (dir, guard, file) = (site.dir, site.guard, site.file);
+        if name == "forward_variables_from" {
+            // Встроенная функция GN: переносит переменные области (обычно invoker)
+            // в текущую. Списо�� "*" переносит всё, кроме перечисленного третьим
+            // доводом; список имён переносит только их.
+            if let Some(Expr::Ident(scope)) = args.first() {
+                let mut include_all = false;
+                let mut names: Vec<String> = Vec::new();
+                let mut exclude: Vec<String> = Vec::new();
+                for (index, arg) in args.iter().enumerate().skip(1) {
+                    match eval_expr(arg, env) {
+                        Value::Str(s) if s == "*" => include_all = true,
+                        Value::List(items) => {
+                            let list: Vec<String> = items
+                                .into_iter()
+                                .filter_map(|v| if let Value::Str(s) = v { Some(s) } else { None })
+                                .collect();
+                            if index == 1 {
+                                names.extend(list);
+                            } else {
+                                exclude.extend(list);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                for (key, value) in env.with_prefix(&format!("{scope}.")) {
+                    if exclude.contains(&key) {
+                        continue;
+                    }
+                    if include_all || names.contains(&key) {
+                        if key == "deps" || key == "public_deps" {
+                            let before = env.get(&key);
+                            self.track_deps(&key, &before, &value, guard, file);
+                        }
+                        env.set(&key, value);
+                    }
+                }
+            }
+            return Ok(());
+        }
         if name == "declare_args" {
             // В GN declare_args задаёт переменные окружающей области, а не своей.
             if let Some(block) = block {

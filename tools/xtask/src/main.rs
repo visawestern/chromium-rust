@@ -174,6 +174,15 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
                 "кэш импортов: попаданий {}, исполнений {}, без кэша из-за большого контекста {}",
                 graph.import_hits, graph.import_misses, graph.import_uncached
             );
+            if let Some(targets_out) = flag_value_optional(&args, "--targets-out") {
+                let mut text = String::new();
+                for label in &graph.targets {
+                    text.push_str(label);
+                    text.push('\n');
+                }
+                std::fs::write(&targets_out, text)
+                    .map_err(|e| format!("не записывается {targets_out}: {e}"))?;
+            }
             Ok(ExitCode::SUCCESS)
         }
         Some("check-sync") => {

@@ -91,6 +91,23 @@ impl Env {
     }
 
     /// Значения верхнего слоя: то, что записано в текущей области.
+    /// Копирует найденные значения с заданным началом имени из всех слоёв.
+    ///
+    /// Вход: `prefix` — начало имени, например `invoker.`.
+    /// Выход: карта `<имя без начала -> значение>`; верхние слои главнее.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub fn with_prefix(&self, prefix: &str) -> BTreeMap<String, Value> {
+        let mut found = BTreeMap::new();
+        for layer in &self.layers {
+            for (key, value) in layer {
+                if let Some(rest) = key.strip_prefix(prefix) {
+                    found.insert(rest.to_string(), value.clone());
+                }
+            }
+        }
+        found
+    }
+
     pub fn vars(&self) -> &BTreeMap<String, Value> {
         self.layers.last().expect("у окружения всегда есть слой")
     }

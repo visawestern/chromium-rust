@@ -308,6 +308,31 @@ mod tests {
     }
 
     #[test]
+    fn forward_variables_from_invoker_keeps_deps() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-fwd-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            r#"
+template("my_component") {
+  source_set(target_name) {
+    forward_variables_from(invoker, "*")
+  }
+}
+my_component("x") {
+  deps = [ "//a" ]
+}
+"#,
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:x").unwrap();
+        let deps: Vec<&str> = graph.edges.iter().map(|e| e.to.as_str()).collect();
+        assert_eq!(deps, vec!["//a:a"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn buildconfig_is_executed_first() {
         let root = std::env::temp_dir().join(format!("xtask-gn-bc-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
