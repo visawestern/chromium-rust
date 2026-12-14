@@ -150,6 +150,10 @@
             Value::Str("win=false".into())
         );
         assert_eq!(eval_expr(&Expr::Str("x=$missing".into()), &e), Value::Unknown);
+        assert_eq!(
+            eval_expr(&Expr::Str("v=${items[1]}".into()), &e),
+            Value::Str("v=b".into())
+        );
     }
 
     /// Проверяет пересчёт путей между каталогами.

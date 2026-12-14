@@ -321,6 +321,13 @@ impl Evaluator<'_> {
             return Ok(());
         }
         if let Some(body) = self.templates.get(name).cloned() {
+            if std::env::var("XTASK_TRACE_TEMPLATES").is_ok() {
+                let target = match args.first() {
+                    Some(a) => format!("{:?}", eval_expr(a, env)),
+                    None => "без имени".to_string(),
+                };
+                eprintln!("вызов шаблона {name} -> {target} из {file}");
+            }
             self.template_stack.push(name.to_string());
             let saved_instance = self.instance_name.clone();
             // Имя экземпляра нужно знать ДО исполнения блока вызова, чтобы

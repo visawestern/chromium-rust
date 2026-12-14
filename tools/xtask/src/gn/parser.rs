@@ -69,6 +69,22 @@ pub fn parse_file(text: &str) -> Result<Vec<Stmt>, String> {
     Ok(stmts)
 }
 
+/// Разбирает одно выражение GN из текста (используется подстановкой в строки).
+///
+/// Вход: `text` - текст выражения, например `helper_params[0]`.
+/// Выход: дерево выражения.
+/// Ошибки: неверные знаки либо лишний текст после выражения.
+/// Зависимости: [`tokenize`]. Побочные эффекты: нет.
+pub fn parse_expression(text: &str) -> Result<Expr, String> {
+    let tokens = tokenize(text)?;
+    let mut parser = Parser { tokens, pos: 0 };
+    let expr = parser.parse_expr()?;
+    if parser.pos != parser.tokens.len() {
+        return Err(format!("лишний текст после выражения: {text}"));
+    }
+    Ok(expr)
+}
+
 /// Разборщик последовательности знаков в дерево записей.
 struct Parser {
     tokens: Vec<Token>,

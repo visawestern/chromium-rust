@@ -486,9 +486,13 @@ fn expand_string(s: &str, env: &Env) -> Option<String> {
                         None => return None,
                     }
                 }
-                match env.get(&name) {
-                    Value::Str(v) => out.push_str(&v),
-                    Value::Bool(b) => out.push_str(if b { "true" } else { "false" }),
+                // Внутри ${...} в GN может стоять любое выражение.
+                match crate::gn::parser::parse_expression(&name)
+                    .ok()
+                    .map(|expr| eval_expr(&expr, env))
+                {
+                    Some(Value::Str(v)) => out.push_str(&v),
+                    Some(Value::Bool(b)) => out.push_str(if b { "true" } else { "false" }),
                     _ => return None,
                 }
             }
