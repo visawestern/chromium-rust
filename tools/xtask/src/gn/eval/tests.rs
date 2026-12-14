@@ -208,6 +208,20 @@
         assert_eq!(info("extension"), Value::Str("cc".into()));
         assert_eq!(info("file_name"), Value::Str("x.cc".into()));
         assert_eq!(info("abspath"), Value::Str("/base/strings/x.cc".into()));
+        let list = eval_expr(
+            &Expr::Call(
+                "get_path_info".into(),
+                vec![
+                    Expr::List(vec![Expr::Str("a/x.cc".into()), Expr::Str("b/y.h".into())]),
+                    Expr::Str("abspath".into()),
+                ],
+            ),
+            &e,
+        );
+        assert_eq!(
+            list,
+            Value::List(vec![Value::Str("/a/x.cc".into()), Value::Str("/b/y.h".into())])
+        );
     }
 
     /// Проверяет замену в строке и неизвестность при неверных видах.

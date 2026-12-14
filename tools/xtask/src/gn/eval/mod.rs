@@ -82,6 +82,16 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
                 let what = eval_expr(&args[1], env);
                 match (path, what) {
                     (Value::Str(path), Value::Str(what)) => path_info(&path, &what),
+                    // Для списка путей GN применяет свойство к каждому элементу.
+                    (Value::List(items), Value::Str(what)) => Value::List(
+                        items
+                            .into_iter()
+                            .map(|item| match item {
+                                Value::Str(path) => path_info(&path, &what),
+                                other => other,
+                            })
+                            .collect(),
+                    ),
                     _ => Value::Unknown,
                 }
             }

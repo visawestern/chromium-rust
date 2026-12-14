@@ -50,6 +50,7 @@ impl Evaluator<'_> {
                             Value::Unknown
                         }
                     };
+                    self.trace_var(file, guard, name, &combined);
                     if tracks {
                         self.track_deps(name, &before, &combined, guard, file);
                     }
