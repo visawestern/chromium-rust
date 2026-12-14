@@ -135,9 +135,10 @@ pub fn parse_libtest_output(part: &str, text: &str) -> Vec<CheckResult> {
 
 /// Читает карту зависимостей частей из файла `<корень>/parts-deps.tsv`.
 ///
-/// Вход: `path` — файл строк `<часть>\t<зависимая часть, через запятую>`.
+/// Вход: `path` — файл строк `<часть>\t<зависимая часть, через запятую>`;
+/// строка без разделителя означает часть без зависимостей.
 /// Выход: карта зависимостей.
-/// Ошибки: файл не читается, строка без разделителя, пустое имя части.
+/// Ошибки: файл не читается, пустое имя части.
 /// Зависимости: файловая система. Побочные эффекты: нет.
 pub fn load_part_deps(path: &Path) -> Result<BTreeMap<String, Vec<String>>, String> {
     let text = std::fs::read_to_string(path)
@@ -148,9 +149,10 @@ pub fn load_part_deps(path: &Path) -> Result<BTreeMap<String, Vec<String>>, Stri
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let (part, deps) = line
-            .split_once('\t')
-            .ok_or_else(|| format!("строка {}: нет разделителя", n + 1))?;
+        let (part, deps) = match line.split_once('\t') {
+            Some((part, deps)) => (part, deps),
+            None => (line, ""),
+        };
         let part = part.trim();
         if part.is_empty() {
             return Err(format!("строка {}: пустое имя части", n + 1));
@@ -164,6 +166,21 @@ pub fn load_part_deps(path: &Path) -> Result<BTreeMap<String, Vec<String>>, Stri
         map.insert(part.to_string(), list);
     }
     Ok(map)
+}
+
+/// Ищет циклы в карте зависимостей частей.
+///
+/// Вход: `deps` — карта `<часть> -> её зависимости>`.
+/// Выход: перечень найденных циклов (по одной записи на цикл), пустой при их отсутствии.
+/// Зависимости: [`dependency_closure`]. Побочные эффекты: нет.
+pub fn find_cycles(deps: &BTreeMap<String, Vec<String>>) -> Vec<String> {
+    let mut found: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for part in deps.keys() {
+        if let Err(e) = dependency_closure(deps, std::slice::from_ref(part)) {
+            found.insert(e);
+        }
+    }
+    found.into_iter().collect()
 }
 
 /// Замыкание зависимостей: запрошенные части и всё, от чего они зависят,
@@ -263,6 +280,18 @@ test result: FAILED. 1 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; 
     fn closure_deduplicates() {
         let c = dependency_closure(&deps(), &["url".to_string(), "net".to_string()]).unwrap();
         assert_eq!(c, vec!["base", "url", "net"]);
+    }
+
+    #[test]
+    fn finds_cycles() {
+        use super::find_cycles;
+        let acyclic = deps();
+        assert!(find_cycles(&acyclic).is_empty());
+        let mut cyclic = deps();
+        cyclic.insert("base".to_string(), vec!["net".to_string()]);
+        let found = find_cycles(&cyclic);
+        assert!(!found.is_empty());
+        assert!(found[0].contains("цикл"));
     }
 
     #[test]

@@ -170,6 +170,33 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
             );
             Ok(ExitCode::SUCCESS)
         }
+        Some("check-cycles") => {
+            let deps_path = flag_value(&args, "--deps")?;
+            let deps = runner::load_part_deps(Path::new(&deps_path))?;
+            let cycles = runner::find_cycles(&deps);
+            for cycle in &cycles {
+                println!("{cycle}");
+            }
+            println!("частей: {}, циклов: {}", deps.len(), cycles.len());
+            if cycles.is_empty() {
+                Ok(ExitCode::SUCCESS)
+            } else {
+                Ok(ExitCode::FAILURE)
+            }
+        }
+        Some("check-clippy") => {
+            let status = Command::new("cargo")
+                .args(["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"])
+                .current_dir(&root)
+                .status()
+                .map_err(|e| format!("не удалось запустить cargo: {e}"))?;
+            if status.success() {
+                println!("линтер без замечаний");
+                Ok(ExitCode::SUCCESS)
+            } else {
+                Err(format!("линтер завершился с кодом {status}"))
+            }
+        }
         Some("check-warnings") => {
             let log_path = flag_value(&args, "--log")?;
             let warnings = gates::scan_warnings(&read_text(&log_path)?);
