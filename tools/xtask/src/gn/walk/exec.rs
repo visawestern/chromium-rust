@@ -275,12 +275,15 @@ impl Evaluator<'_> {
             return Ok(());
         }
         if name == "template" {
-            if let Some(crate::gn::parser::Expr::Str(template_name)) = args.first() {
-                if let Some(body) = block {
-                    self.templates.insert(template_name.clone(), body.to_vec());
+            // Имя шаблона может быть переменной: BUILDCONFIG объявляет
+            // source_set и static_library через foreach и template(_target_type).
+            match args.first().map(|arg| eval_expr(arg, env)) {
+                Some(Value::Str(template_name)) => {
+                    if let Some(body) = block {
+                        self.templates.insert(template_name, body.to_vec());
+                    }
                 }
-            } else {
-                self.note(file, guard, "template без имени".to_string());
+                _ => self.note(file, guard, "template без имени".to_string()),
             }
             return Ok(());
         }
