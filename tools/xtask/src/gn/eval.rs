@@ -148,14 +148,9 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
         Expr::Num(n) => Value::Str(n.clone()),
         Expr::Ident(name) => env.get(name),
         Expr::List(items) => {
-            let mut out = Vec::new();
-            for item in items {
-                match eval_expr(item, env) {
-                    Value::Unknown => return Value::Unknown,
-                    value => out.push(value),
-                }
-            }
-            Value::List(out)
+            // Частично известный список сохраняется: неизвестные записи остаются
+            // в нём отметкой, а не стирают весь список.
+            Value::List(items.iter().map(|item| eval_expr(item, env)).collect())
         }
         Expr::Scope(stmts) => eval_scope(stmts, env),
         Expr::Call(name, args) => match name.as_str() {

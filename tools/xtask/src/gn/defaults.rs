@@ -67,7 +67,14 @@ pub fn collect_declare_args(
                 .map_err(|e| format!("не читается {}: {e}", file.display()))?;
             let stmts = parse_file(&text)
                 .map_err(|e| format!("{}: {e}", file.display()))?;
-            scan_declare_args(&stmts, &mut env, &mut found);
+            // Обычные присваивания видны внутри этого файла (например,
+            // _is_xr_supported_android перед declare_args), но не протекают
+            // в другие файлы: у каждого файла своя область.
+            let mut local = env.clone();
+            scan_declare_args(&stmts, &mut local, &mut found);
+            for (key, value) in found.iter() {
+                env.set(key, value.clone());
+            }
         }
         if found.len() == before {
             break;
@@ -81,6 +88,12 @@ pub fn collect_declare_args(
 fn scan_declare_args(stmts: &[Stmt], env: &mut Env, found: &mut BTreeMap<String, Value>) {
     for stmt in stmts {
         match stmt {
+            Stmt::Assign(name, op, expr) if op == "=" => {
+                let value = eval_expr(expr, env);
+                if value != Value::Unknown {
+                    env.set(name, value);
+                }
+            }
             Stmt::Call { name, block: Some(block), .. } if name == "declare_args" => {
                 scan_defaults(block, env, found);
             }
