@@ -90,6 +90,11 @@ impl Env {
         self.layers.last().expect("у окружения всегда есть слой")
     }
 
+    /// Число слоёв окружения.
+    pub fn depth(&self) -> usize {
+        self.layers.len()
+    }
+
     /// Открывает новый слой без копирования значений.
     pub fn push_scope(&mut self) {
         self.layers.push(BTreeMap::new());

@@ -15,7 +15,22 @@ use std::path::Path;
 
 use crate::gn::eval::{eval_expr, truthiness, Env, Value};
 use crate::gn::graph::{render, resolve_label, Edge, Graph, Unresolved};
-use crate::gn::parser::{parse_file, Stmt};
+use crate::gn::parser::{parse_file, Expr, Stmt};
+
+/// Запомненный итог исполнения импортированного файла.
+#[derive(Debug, Clone)]
+struct ImportEffects {
+    /// Изменённые переменные в порядке присваивания; только слой верхнего уровня.
+    vars: Vec<(String, Value)>,
+}
+
+/// Запись первого исполнения импорта.
+struct RecordState {
+    /// Глубина окружения в начале импорта.
+    base_depth: usize,
+    /// Изменённые переменные.
+    vars: Vec<(String, Value)>,
+}
 
 /// Место исполнения: каталог, условие-страж и файл для отчёта.
 struct Site<'a> {
@@ -72,6 +87,12 @@ pub struct Evaluator<'a> {
     dep_items: BTreeMap<String, Vec<(String, String)>>,
     /// Новые зависимости для очереди загрузки.
     new_deps: Vec<String>,
+    /// Итоги исполнения импортов по (путь, отпечаток контекста).
+    import_effects: BTreeMap<(String, String), ImportEffects>,
+    /// Свободные переменные каждого импортируемого файла.
+    free_vars: BTreeMap<String, Vec<String>>,
+    /// Активные записи первого исполнения импорта (вложенность).
+    recordings: Vec<RecordState>,
 }
 
 impl<'a> Evaluator<'a> {
@@ -90,6 +111,9 @@ impl<'a> Evaluator<'a> {
             target_stack: Vec::new(),
             dep_items: BTreeMap::new(),
             new_deps: Vec::new(),
+            import_effects: BTreeMap::new(),
+            free_vars: BTreeMap::new(),
+            recordings: Vec::new(),
         }
     }
 
@@ -193,6 +217,67 @@ impl<'a> Evaluator<'a> {
         }
     }
 
+    /// Читает и разбирает импортируемый файл, если его ещё нет в памяти.
+    ///
+    /// Вход: `key` — путь вида `//build/x.gni`.
+    /// Выход: записи файла либо отсутствие, если файла нет (отмечается один раз).
+    /// Ошибки: файл не читается или не разбирается.
+    /// Побочные эффекты: пополняет кэш разобранных файлов.
+    fn load_import_ast(&mut self, key: &str) -> Result<Option<Vec<Stmt>>, String> {
+        if let Some(cached) = self.imports.get(key) {
+            return Ok(Some(cached.clone()));
+        }
+        let rel = key.strip_prefix("//").unwrap_or(key);
+        let full = self.root.join(rel);
+        let text = match std::fs::read_to_string(&full) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                // Отмечаем каждый отсутствующий файл один раз.
+                let what = format!("нет файла импорта: {}", full.display());
+                if self.missing_imports.insert(full.display().to_string()) {
+                    self.note(rel, "", what);
+                }
+                return Ok(None);
+            }
+            Err(e) => return Err(format!("не читается {}: {e}", full.display())),
+        };
+        let parsed = parse_file(&text).map_err(|e| format!("{}: {e}", full.display()))?;
+        self.imports.insert(key.to_string(), parsed.clone());
+        self.files_parsed += 1;
+        Ok(Some(parsed))
+    }
+
+    /// Отпечаток контекста импорта: значения свободных переменных файла.
+    ///
+    /// Вход: `key`; `stmts`; `env`.
+    /// Выход: sha256 строк «имя\tзначение».
+    /// Ошибки: нет.
+    /// Зависимости: [`free_vars`], [`value_fingerprint`], [`crate::hash::sha256_hex`].
+    /// Побочные эффекты: пополняет кэш свободных переменных.
+    fn context_fingerprint(
+        &mut self,
+        key: &str,
+        stmts: &[Stmt],
+        env: &Env,
+    ) -> Result<String, String> {
+        let free = match self.free_vars.get(key) {
+            Some(list) => list.clone(),
+            None => {
+                let list: Vec<String> = free_vars(stmts).into_iter().collect();
+                self.free_vars.insert(key.to_string(), list.clone());
+                list
+            }
+        };
+        let mut text = String::new();
+        for name in &free {
+            text.push_str(name);
+            text.push('\t');
+            text.push_str(&value_fingerprint(&env.get(name)));
+            text.push('\n');
+        }
+        Ok(crate::hash::sha256_hex(text.as_bytes()))
+    }
+
     /// Исполняет список записей в заданном окружении.
     ///
     /// Вход: `stmts`; `env`; `dir` — каталог файла относительно корня;
@@ -267,6 +352,11 @@ impl<'a> Evaluator<'a> {
                             _ => {}
                         }
                     }
+                    if let Some(rec) = self.recordings.last_mut() {
+                        if env.depth() == rec.base_depth {
+                            rec.vars.push((name.clone(), combined.clone()));
+                        }
+                    }
                     env.set(name, combined);
                 }
                 Stmt::Import(expr) => {
@@ -282,39 +372,32 @@ impl<'a> Evaluator<'a> {
                         }
                     };
                     let key = path.clone();
-                    let stmts = if let Some(cached) = self.imports.get(&key) {
-                        cached.clone()
-                    } else {
-                        let rel = path.strip_prefix("//").unwrap_or(&path);
-                        let full = self.root.join(rel);
-                        let text = match std::fs::read_to_string(&full) {
-                            Ok(text) => text,
-                            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                                // Отмечаем каждый отсутствующий файл один раз:
-                                // он импортируется из тысяч мест.
-                                let what = format!("нет файла импорта: {}", full.display());
-                                if self.missing_imports.insert(full.display().to_string()) {
-                                    self.note(file, guard, what);
-                                }
-                                continue;
-                            }
-                            Err(e) => {
-                                return Err(format!("не читается {}: {e}", full.display()))
-                            }
-                        };
-                        let parsed = parse_file(&text)
-                            .map_err(|e| format!("{}: {e}", full.display()))?;
-                        self.imports.insert(key.clone(), parsed.clone());
-                        self.files_parsed += 1;
-                        parsed
-                    };
+                    let Some(stmts) = self.load_import_ast(&key)? else { continue };
+                    // Повторное исполнение того же файла в том же контексте
+                    // заменяется точным повторением записанного итога:
+                    // отпечаток контекста считается по свободным переменным.
+                    let fingerprint = self.context_fingerprint(&key, &stmts, env)?;
+                    let cache_key = (key.clone(), fingerprint);
+                    if let Some(effects) = self.import_effects.get(&cache_key) {
+                        for (name, value) in &effects.vars {
+                            env.set(name, value.clone());
+                        }
+                        continue;
+                    }
                     let import_dir = key
                         .strip_prefix("//")
                         .and_then(|p| p.rsplit_once('/'))
                         .map(|(d, _)| d.to_string())
                         .unwrap_or_default();
                     let import_file = key.strip_prefix("//").unwrap_or(&key).to_string();
-                    self.exec_stmts(&stmts, env, &import_dir, guard, &import_file)?;
+                    self.recordings.push(RecordState {
+                        base_depth: env.depth(),
+                        vars: Vec::new(),
+                    });
+                    let exec = self.exec_stmts(&stmts, env, &import_dir, guard, &import_file);
+                    let rec = self.recordings.pop().expect("запись добавлена выше");
+                    exec?;
+                    self.import_effects.insert(cache_key, ImportEffects { vars: rec.vars });
                 }
                 Stmt::Foreach { var, list, body } => match eval_expr(list, env) {
                     Value::List(items) => {
@@ -488,6 +571,120 @@ impl Evaluator<'_> {
             }
         }
         Ok(())
+    }
+}
+
+/// Стабильная запись значения для отпечатка контекста.
+///
+/// Вход: `value`.
+/// Выход: строка, однозначно представляющая значение.
+/// Зависимости: [`Value`]. Побочные эффекты: нет.
+fn value_fingerprint(value: &Value) -> String {
+    match value {
+        Value::Bool(b) => format!("b:{b}"),
+        Value::Str(s) => format!("s:{s}"),
+        Value::List(items) => {
+            let inner: Vec<String> = items.iter().map(value_fingerprint).collect();
+            format!("l:[{}]", inner.join(","))
+        }
+        Value::Unknown => "u".to_string(),
+    }
+}
+
+/// Свободные переменные файла: читаемые, но не назначенные раньше в файле.
+///
+/// Считается с запасом в сторону ошибки: присваивания внутри блоков не
+/// убирают имя из свободных, поэтому отпечаток контекста учитывает лишнее,
+/// но никогда не пропускает нужное.
+///
+/// Вход: записи файла.
+/// Выход: имена в порядке первого чтения.
+/// Зависимости: нет. Побочные эффекты: нет.
+fn free_vars(stmts: &[Stmt]) -> BTreeSet<String> {
+    let mut assigned: BTreeSet<String> = BTreeSet::new();
+    let mut free: Vec<String> = Vec::new();
+    scan_stmts(stmts, &mut assigned, &mut free);
+    free.into_iter().collect()
+}
+
+/// Обходит записи, собирая чтения и верхнеуровневые присваивания.
+fn scan_stmts(stmts: &[Stmt], assigned: &mut BTreeSet<String>, free: &mut Vec<String>) {
+    for stmt in stmts {
+        match stmt {
+            Stmt::Assign(name, op, expr) => {
+                if op != "=" {
+                    take_read(name, assigned, free);
+                }
+                scan_expr(expr, assigned, free);
+                assigned.insert(name.clone());
+            }
+            Stmt::Import(expr) => scan_expr(expr, assigned, free),
+            Stmt::If { cond, then_branch, else_branch } => {
+                scan_expr(cond, assigned, free);
+                scan_block(then_branch, assigned, free);
+                if let Some(branch) = else_branch {
+                    scan_block(branch, assigned, free);
+                }
+            }
+            Stmt::Foreach { var, list, body } => {
+                scan_expr(list, assigned, free);
+                let mut inner = assigned.clone();
+                inner.insert(var.clone());
+                scan_block(body, &mut inner, free);
+            }
+            Stmt::Call { name: _, args, block } => {
+                for arg in args {
+                    scan_expr(arg, assigned, free);
+                }
+                if let Some(block) = block {
+                    scan_block(block, assigned, free);
+                }
+            }
+        }
+    }
+}
+
+/// Обходит блок с запасом: присваивания внутри блока не сокращают свободные.
+fn scan_block(stmts: &[Stmt], assigned: &mut BTreeSet<String>, free: &mut Vec<String>) {
+    let mut inner = assigned.clone();
+    scan_stmts(stmts, &mut inner, free);
+}
+
+/// Записывает чтение имени.
+fn take_read(name: &str, assigned: &BTreeSet<String>, free: &mut Vec<String>) {
+    if !assigned.contains(name) && !free.iter().any(|f| f == name) {
+        free.push(name.to_string());
+    }
+}
+
+/// Обходит выражение, собирая чтения имён.
+fn scan_expr(expr: &Expr, assigned: &BTreeSet<String>, free: &mut Vec<String>) {
+    match expr {
+        Expr::Ident(name) => {
+            if name != "true" && name != "false" {
+                take_read(name, assigned, free);
+            }
+        }
+        Expr::Bool(_) | Expr::Str(_) | Expr::Num(_) => {}
+        Expr::List(items) => {
+            for item in items {
+                scan_expr(item, assigned, free);
+            }
+        }
+        Expr::Call(_, args) => {
+            for arg in args {
+                scan_expr(arg, assigned, free);
+            }
+        }
+        Expr::Binary(_, left, right) => {
+            scan_expr(left, assigned, free);
+            scan_expr(right, assigned, free);
+        }
+        Expr::Unary(_, inner) => scan_expr(inner, assigned, free),
+        Expr::Scope(stmts) => {
+            let mut inner = assigned.clone();
+            scan_stmts(stmts, &mut inner, free);
+        }
     }
 }
 

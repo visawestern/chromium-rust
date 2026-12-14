@@ -278,6 +278,53 @@ mod tests {
     }
 
     #[test]
+    fn import_memoization_is_exact() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-memo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("args.gni"),
+            "shared = [ \"//base\" ]\nif (is_mac) {\n  shared += [ \"//mac\" ]\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("mode.gni"),
+            "if (flag) {\n  mode = [ \"//on\" ]\n} else {\n  mode = [ \"//off\" ]\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            r#"
+import("//args.gni")
+source_set("a") { deps = shared }
+source_set("b") { deps = shared }
+flag = true
+import("//mode.gni")
+source_set("t1") { deps = mode }
+flag = false
+import("//mode.gni")
+source_set("t2") { deps = mode }
+"#,
+        )
+        .unwrap();
+        let args = Env::from_pairs([("is_mac".to_string(), Value::Bool(true))]);
+        let graph = build_graph(&root, &args, "//:a").unwrap();
+        let deps_of = |from: &str| -> Vec<String> {
+            graph
+                .edges
+                .iter()
+                .filter(|e| e.from == from)
+                .map(|e| e.to.clone())
+                .collect()
+        };
+        assert_eq!(deps_of("//:a"), vec!["//base:base", "//mac:mac"]);
+        assert_eq!(deps_of("//:b"), vec!["//base:base", "//mac:mac"], "повтор импорта в том же контексте обязан совпасть");
+        assert_eq!(deps_of("//:t1"), vec!["//on:on"]);
+        assert_eq!(deps_of("//:t2"), vec!["//off:off"], "изменённый контекст обязан исполниться заново");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn labels() {
         assert_eq!(resolve_label("chrome", "//base"), "//base:base");
         assert_eq!(resolve_label("chrome", "//base:memory"), "//base:memory");
