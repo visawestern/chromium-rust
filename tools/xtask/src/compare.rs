@@ -137,16 +137,19 @@ mod tests {
     use super::{compare, parse_expected};
     use crate::results::{CheckResult, Status};
 
+    /// Разбирает ожидания из текста для проверок.
     fn parse(text: &str) -> super::Expected {
         parse_expected(text).unwrap()
     }
 
+    /// Проверяет пропуск комментариев и пустых строк при разборе.
     #[test]
     fn parses_with_comments_and_blanks() {
         let e = parse("# комментарий\n\na\tpassed\nb\tfailed\n");
         assert_eq!(e.map.len(), 2);
     }
 
+    /// Проверяет отказ на неверной записи ожиданий.
     #[test]
     fn rejects_bad_expected() {
         assert!(parse_expected("a").is_err());
@@ -154,6 +157,7 @@ mod tests {
         assert!(parse_expected("a\tpassed\na\tfailed").is_err());
     }
 
+    /// Проверяет полное совпадение ожиданий и результатов.
     #[test]
     fn full_match() {
         let e = parse("a\tpassed\nb\tfailed");
@@ -167,6 +171,7 @@ mod tests {
         assert_eq!(r.summary(), "совпало: 2; не выполнено: 0; вне ожиданий: 0; расхождений: 0");
     }
 
+    /// Проверяет обнаружение пропущенного, лишнего и несовпавшего.
     #[test]
     fn detects_missing_unexpected_mismatch() {
         let e = parse("a\tpassed\nb\tpassed\nc\tpassed");
@@ -186,6 +191,7 @@ mod tests {
         assert_eq!(r.mismatched[0].actual, Status::Failed);
     }
 
+    /// Проверяет, что повтор фактического результата считается лишним.
     #[test]
     fn duplicate_actual_is_unexpected() {
         let e = parse("a\tpassed");

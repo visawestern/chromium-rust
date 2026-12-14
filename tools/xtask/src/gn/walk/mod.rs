@@ -1,0 +1,585 @@
+//! Исполнение записей GN и сбор рёбер графа зависимостей.
+//!
+//! Исполнитель обходит дерево записей файла GN: ведёт значения переменных,
+//! разворачивает `import` файлов GNI, шаблоны `template` и их вызовы,
+//! `foreach` и `if`/`else`. При объявлении цели вида `source_set("x")`
+//! создаётся метка `//путь:x`, а из итоговых списков `deps` и `public_deps`
+//! добавляются рёбра с условием-стражем.
+//!
+//! Всё, что не удалось вычислить или развернуть, записывается в отчёт
+//! неизвестных мест графа (см. [`Evaluator::unresolved`]) и никогда не
+//! превращается молча в отсутствие зависимости.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use crate::gn::eval::{eval_expr, truthiness, Env, Value};
+use crate::gn::graph::{Edge, Graph, Unresolved};
+use crate::gn::labels::{label_dir, render, resolve_label};
+
+mod exec;
+mod helpers;
+
+use helpers::*;
+
+#[cfg(test)]
+mod tests;
+
+#[cfg(test)]
+mod brief_tests;
+use crate::gn::parser::{parse_file, Expr, Stmt};
+
+/// Запомненный итог исполнения импортированного файла.
+#[derive(Debug, Clone)]
+struct ImportEffects {
+    /// Изменённые переменные в порядке присваивания; только слой верхнего уровня.
+    vars: Vec<(String, Value)>,
+}
+
+/// Запись первого исполнения импорта.
+struct RecordState {
+    /// Глубина окружения в начале импорта.
+    base_depth: usize,
+    /// Изменённые переменные.
+    vars: Vec<(String, Value)>,
+}
+
+
+
+/// Место исполнения: каталог, условие-страж и файл для отчёта.
+struct Site<'a> {
+    dir: &'a str,
+    guard: &'a str,
+    file: &'a str,
+}
+
+/// Виды вызовов, объявляющих цели GN.
+const TARGET_KINDS: &[&str] = &[
+    "executable",
+    "static_library",
+    "shared_library",
+    "source_set",
+    "component",
+    "group",
+    "loadable_module",
+    "rust_library",
+    "rust_static_library",
+    "rust_shared_library",
+    "rust_executable",
+    "distributed_library",
+    "proto_library",
+    "generate_jni",
+    "action",
+    "action_foreach",
+    "bundle_data",
+    "create_bundle",
+    "copy",
+    "generated_file",
+];
+
+/// Исполнитель дерева GN, собирающий граф.
+pub struct Evaluator<'a> {
+    root: &'a Path,
+    /// Объявленные цели.
+    targets: BTreeSet<String>,
+    /// Рёбра без повторов: (источник, страж, получатель).
+    edges: BTreeSet<(String, String, String)>,
+    /// Неизвестные места и число повторов.
+    unresolved: BTreeMap<Unresolved, usize>,
+    /// Уже отмеченные отсутствующие файлы импорта.
+    missing_imports: BTreeSet<String>,
+    /// Разобранные шаблоны по имени.
+    templates: BTreeMap<String, Vec<Stmt>>,
+    /// Разобранные GNI по пути `//...`.
+    imports: BTreeMap<String, Vec<Stmt>>,
+    /// Число разобранных файлов.
+    files_parsed: usize,
+    /// Уже загруженные пары (каталог файла `BUILD.gn`, цепочка инструментов).
+    loaded_dirs: BTreeSet<(String, String)>,
+    /// Базовое окружение каждой цепочки инструментов.
+    contexts: BTreeMap<String, Env>,
+    /// Цепочка инструментов по умолчанию.
+    default_toolchain: String,
+    /// Цепочка текущего исполнения.
+    current_toolchain: String,
+    /// Стек объявляемых сейчас целей.
+    target_stack: Vec<String>,
+    /// Добавленные зависимости с условием, по цели: запись и страж.
+    dep_items: BTreeMap<String, Vec<(String, String)>>,
+    /// Записанные зависимости объявленных целей до момента, когда цель нужна.
+    declared_deps: BTreeMap<String, Vec<(String, String)>>,
+    /// Нужные цели: достижимые от корневой.
+    needed: BTreeSet<String>,
+    /// Остаток записей трассировки значений переменных.
+    trace_limit: usize,
+    /// Объявленные выходы целей: метка -> пути.
+    target_outputs: BTreeMap<String, Vec<String>>,
+    /// Значения по умолчанию для видов целей и шаблонов (set_defaults).
+    defaults: BTreeMap<String, Vec<Stmt>>,
+    /// Итоги исполнения импортов по (путь, отпечаток контекста).
+    import_effects: BTreeMap<(String, String), ImportEffects>,
+    /// Свободные переменные каждого импортируемого файла.
+    free_vars: BTreeMap<String, Vec<String>>,
+    /// Активные записи первого исполнения импорта (вложенность).
+    recordings: Vec<RecordState>,
+    /// Попаданий в кэш импортов.
+    import_hits: usize,
+    /// Промахов кэша импортов.
+    import_misses: usize,
+    /// Импортов без кэша из-за большого контекста.
+    import_uncached: usize,
+    /// Глубина исполнения блоков declare_args.
+    declare_args: usize,
+}
+
+impl<'a> Evaluator<'a> {
+    /// Создаёт исполнитель для корня эталона.
+    pub fn new(root: &'a Path) -> Self {
+        Evaluator {
+            root,
+            targets: BTreeSet::new(),
+            edges: BTreeSet::new(),
+            unresolved: BTreeMap::new(),
+            missing_imports: BTreeSet::new(),
+            templates: BTreeMap::new(),
+            imports: BTreeMap::new(),
+            files_parsed: 0,
+            loaded_dirs: BTreeSet::new(),
+            contexts: BTreeMap::new(),
+            default_toolchain: String::new(),
+            current_toolchain: String::new(),
+            target_stack: Vec::new(),
+            dep_items: BTreeMap::new(),
+            declared_deps: BTreeMap::new(),
+            needed: BTreeSet::new(),
+            trace_limit: 300,
+            target_outputs: BTreeMap::new(),
+            defaults: BTreeMap::new(),
+            import_effects: BTreeMap::new(),
+            free_vars: BTreeMap::new(),
+            recordings: Vec::new(),
+            import_hits: 0,
+            import_misses: 0,
+            import_uncached: 0,
+            declare_args: 0,
+        }
+    }
+
+    /// Загружает граф от корневой цели: файл цели, затем по требованию все
+    /// файлы, на которые ссылаются зависимости.
+    ///
+    /// Вход: `anchor` — метка корневой цели; `args` — настройки сборки.
+    /// Ошибки: у цели нет файла или файл не разбирается.
+    /// Побочные эффекты: пополняет граф.
+    pub fn load_from_anchor(&mut self, anchor: &str, args: &Env) -> Result<(), String> {
+        // Как и GN, сначала исполняем главный строительный конфиг и
+        // сгенерированную конфигурацию получения: они задают глобальные
+        // значения (например, build_with_chromium) до всех целей.
+        let mut base = args.clone();
+        // Корневые каталоги генерации: первый каталог сборки проекта.
+        for (name, value) in [
+            ("root_build_dir", "//out/ref"),
+            ("root_out_dir", "//out/ref"),
+            ("root_gen_dir", "//out/ref/gen"),
+        ] {
+            if !base.contains(name) {
+                base.set(name, Value::Str(value.to_string()));
+            }
+        }
+        self.exec_gn_file(&mut base, "build/config/gclient_args.gni")?;
+        self.exec_buildconfig(&mut base)?;
+        let default_toolchain = match base.get("default_toolchain") {
+            Value::Str(s) => s,
+            _ => "//build/toolchain/mac:clang_x64".to_string(),
+        };
+        self.default_toolchain = default_toolchain.clone();
+        self.contexts.insert(default_toolchain.clone(), base.clone());
+        let mut queue: Vec<(String, String)> = vec![(anchor.to_string(), default_toolchain)];
+        let started = std::time::Instant::now();
+        let limit: Option<u64> = std::env::var("XTASK_LIMIT_SECS")
+            .ok()
+            .and_then(|v| v.parse().ok());
+        while let Some((label, toolchain)) = queue.pop() {
+            if let Some(limit) = limit {
+                if started.elapsed().as_secs() >= limit {
+                    eprintln!(
+                        "предел времени {limit} с: загружено каталогов {}, попаданий кэша {}, исполнений {}, без кэша {}, очередь {}",
+                        self.loaded_dirs.len(),
+                        self.import_hits,
+                        self.import_misses,
+                        self.import_uncached,
+                        queue.len()
+                    );
+                    break;
+                }
+            }
+            let full_label = self.format_label(&label, &toolchain);
+            self.needed.insert(full_label.clone());
+            let dir = label_dir(&label).to_string();
+            if self.loaded_dirs.contains(&(dir.clone(), toolchain.clone())) {
+                // Файл уже разобран: раскрываем записанные зависимости цели.
+                if let Some(items) = self.declared_deps.remove(&full_label) {
+                    for (item, item_guard) in items {
+                        let (to, explicit) = split_toolchain(&item);
+                        let to = resolve_label(&dir, to);
+                        let next_tc = explicit
+                            .map(str::to_string)
+                            .unwrap_or_else(|| toolchain.clone());
+                        queue.push((to.clone(), next_tc.clone()));
+                        self.edges.insert((
+                            full_label.clone(),
+                            item_guard,
+                            self.format_label(&to, &next_tc),
+                        ));
+                    }
+                }
+                continue;
+            }
+            let file = if dir.is_empty() {
+                self.root.join("BUILD.gn")
+            } else {
+                self.root.join(&dir).join("BUILD.gn")
+            };
+            if !file.exists() {
+                self.note(
+                    &format!("{dir}/BUILD.gn"),
+                    "",
+                    format!("нет файла BUILD.gn для метки {label}"),
+                );
+                self.loaded_dirs.insert((dir, toolchain));
+                continue;
+            }
+            let started_file = std::time::Instant::now();
+            // Файл цепочки инструментов объявляет её; если цепочка ещё не
+            // известна, сначала загружаем её файл в контексте по умолчанию.
+            if !self.contexts.contains_key(&toolchain) {
+                let tc_dir = label_dir(&toolchain).to_string();
+                let tc_file = self.root.join(&tc_dir).join("BUILD.gn");
+                if tc_file.exists()
+                    && !self
+                        .loaded_dirs
+                        .contains(&(tc_dir.clone(), self.default_toolchain.clone()))
+                {
+                    let base_context = self
+                        .contexts
+                        .get(&self.default_toolchain)
+                        .cloned()
+                        .unwrap_or_else(Env::new);
+                    self.current_toolchain = self.default_toolchain.clone();
+                    self.eval_build_file(&tc_file, &base_context)?;
+                }
+            }
+            let context = self
+                .contexts
+                .get(&toolchain)
+                .cloned()
+                .ok_or_else(|| {
+                    format!(
+                        "нет окружения цепочки {toolchain}; известны: {:?}",
+                        self.contexts.keys().collect::<Vec<_>>()
+                    )
+                })?;
+            self.current_toolchain = toolchain.clone();
+            self.eval_build_file(&file, &context)?;
+            let spent = started_file.elapsed();
+            if spent.as_secs() >= 2 {
+                eprintln!("медленный файл {dir}: {spent:?}");
+            }
+            if let Some(items) = self.declared_deps.remove(&full_label) {
+                for (item, item_guard) in items {
+                    let (to, explicit) = split_toolchain(&item);
+                    let to = resolve_label(&dir, to);
+                    let next_tc = explicit
+                        .map(str::to_string)
+                        .unwrap_or_else(|| toolchain.clone());
+                    queue.push((to.clone(), next_tc.clone()));
+                    self.edges.insert((
+                        full_label.clone(),
+                        item_guard,
+                        self.format_label(&to, &next_tc),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+/// Записывает метку в формате GN: без цепочки для цепочки по умолчанию.
+    fn format_label(&self, label: &str, toolchain: &str) -> String {
+        if toolchain == self.default_toolchain {
+            label.to_string()
+        } else {
+            format!("{label}({toolchain})")
+        }
+    }
+
+    /// Исполняет `//build/config/BUILDCONFIG.gn`, если он есть в дереве.
+    ///
+    /// Вход: `env` — базовое окружение, пополняется значениями конфига.
+    /// Ошибки: файл не читается или не разбирается.
+    /// Побочные эффекты: изменяет `env`, пополняет определения шаблонов.
+    fn exec_gn_file(&mut self, env: &mut Env, rel: &str) -> Result<(), String> {
+        let path = self.root.join(rel);
+        if !path.exists() || std::env::var("XTASK_NO_BUILDCONFIG").is_ok() {
+            return Ok(());
+        }
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| format!("не читается {}: {e}", path.display()))?;
+        let stmts = parse_file(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        self.files_parsed += 1;
+        let dir = rel.rsplit_once('/').map(|(d, _)| d.to_string()).unwrap_or_default();
+        self.exec_stmts(&stmts, env, &dir, "", rel)
+    }
+
+    /// Исполняет главный строительный конфиг GN в окружении эталона.
+    fn exec_buildconfig(&mut self, env: &mut Env) -> Result<(), String> {
+        let path = self.root.join("build/config/BUILDCONFIG.gn");
+        if !path.exists() || std::env::var("XTASK_NO_BUILDCONFIG").is_ok() {
+            return Ok(());
+        }
+        let before = env.vars().clone();
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| format!("не читается {}: {e}", path.display()))?;
+        let stmts = parse_file(&text)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        self.files_parsed += 1;
+        let exec = self.exec_stmts(
+            &stmts,
+            env,
+            "build/config",
+            "",
+            "build/config/BUILDCONFIG.gn",
+        );
+        if std::env::var("XTASK_TRACE_BUILDCONFIG").is_ok() {
+            for (key, value) in env.vars() {
+                if before.get(key) != Some(value) {
+                    eprintln!(
+                        "BUILDCONFIG {key}: {:?} -> {:?}",
+                        before.get(key),
+                        value
+                    );
+                }
+            }
+        }
+        exec
+    }
+
+    /// Загружает и исполняет один файл `BUILD.gn`.
+    ///
+    /// Вход: `path`; `args` — настройки целевой сборки.
+    /// Ошибки: файл не читается или не разбирается.
+    /// Побочные эффекты: пополняет граф.
+    pub fn eval_build_file(&mut self, path: &Path, args: &Env) -> Result<(), String> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| format!("не читается {}: {e}", path.display()))?;
+        let stmts = parse_file(&text)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let rel_dir = path
+            .parent()
+            .and_then(|p| p.strip_prefix(self.root).ok())
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let file = path
+            .strip_prefix(self.root)
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|_| path.display().to_string());
+        self.files_parsed += 1;
+        self.loaded_dirs
+            .insert((rel_dir.clone(), self.current_toolchain.clone()));
+        let mut env = args.clone();
+        self.exec_stmts(&stmts, &mut env, &rel_dir, "", &file)
+    }
+
+    /// Отдаёт собранный граф.
+    ///
+    /// Выход: граф с целями, рёбрами и неизвестными местами.
+    /// Побочные эффекты: нет.
+    pub fn finish(self) -> Graph {
+        let mut edges: Vec<Edge> = self
+            .edges
+            .into_iter()
+            .map(|(from, guard, to)| Edge { from, to, guard, declared: false })
+            .collect();
+        edges.sort_by(|a, b| (&a.from, &a.guard, &a.to).cmp(&(&b.from, &b.guard, &b.to)));
+        let mut graph = Graph {
+            targets: self.targets,
+            reachable: self.needed,
+            edges,
+            unresolved: self.unresolved,
+            files_parsed: self.files_parsed,
+            import_hits: self.import_hits,
+            import_misses: self.import_misses,
+            import_uncached: self.import_uncached,
+        };
+        for e in &mut graph.edges {
+            e.declared = graph.targets.contains(&e.to);
+        }
+        graph
+    }
+
+    /// Печатает значение переменной, если включена трассировка `XTASK_TRACE_VAR`.
+    ///
+    /// Вход: `file`; `guard`; `name`; `value`.
+    /// Побочные эффекты: пишет в поток ошибок, ограничен числом записей.
+    fn trace_var(&mut self, file: &str, guard: &str, name: &str, value: &Value) {
+        if self.trace_limit == 0 {
+            return;
+        }
+        let Ok(filter) = std::env::var("XTASK_TRACE_VAR") else { return };
+        if !name.contains(filter.as_str()) {
+            return;
+        }
+        eprintln!(
+            "{file} [{}] {name} = {}",
+            if guard.is_empty() { "нет" } else { guard },
+            value_brief(value)
+        );
+        self.trace_limit -= 1;
+        if self.trace_limit == 0 {
+            eprintln!("… трассировка ограничена");
+        }
+    }
+
+    /// Записывает неизвестное место, считая повторы.
+    fn note(&mut self, file: &str, guard: &str, what: String) {
+        *self
+            .unresolved
+            .entry(Unresolved { file: file.to_string(), guard: guard.to_string(), what })
+            .or_insert(0) += 1;
+    }
+
+    /// Соединяет условия-стражи.
+    fn join_guard(guard: &str, extra: &str) -> String {
+        match (guard.is_empty(), extra.is_empty()) {
+            (true, _) => extra.to_string(),
+            (_, true) => guard.to_string(),
+            _ => format!("{guard} && {extra}"),
+        }
+    }
+
+    /// Читает и разбирает импортируемый файл, если его ещё нет в памяти.
+    ///
+    /// Вход: `key` — путь вида `//build/x.gni`.
+    /// Выход: записи файла либо отсутствие, если файла нет (отмечается один раз).
+    /// Ошибки: файл не читается или не разбирается.
+    /// Побочные эффекты: пополняет кэш разобранных файлов.
+    fn load_import_ast(&mut self, key: &str) -> Result<Option<Vec<Stmt>>, String> {
+        if let Some(cached) = self.imports.get(key) {
+            return Ok(Some(cached.clone()));
+        }
+        let rel = key.strip_prefix("//").unwrap_or(key);
+        let full = self.root.join(rel);
+        let text = match std::fs::read_to_string(&full) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                // Отмечаем каждый отсутствующий файл один раз.
+                let what = format!("нет файла импорта: {}", full.display());
+                if self.missing_imports.insert(full.display().to_string()) {
+                    self.note(rel, "", what);
+                }
+                return Ok(None);
+            }
+            Err(e) => return Err(format!("не читается {}: {e}", full.display())),
+        };
+        let parsed = parse_file(&text).map_err(|e| format!("{}: {e}", full.display()))?;
+        self.imports.insert(key.to_string(), parsed.clone());
+        self.files_parsed += 1;
+        Ok(Some(parsed))
+    }
+
+    /// Отпечаток контекста импорта: значения свободных переменных файла.
+    ///
+    /// Вход: `key`; `stmts`; `env`.
+    /// Выход: sha256 строк «имя\tзначение» либо отсутствие, если значение
+    /// хотя бы одной свободной переменной слишком велико для дешёвого отпечатка.
+    /// Ошибки: нет.
+    /// Зависимости: [`free_vars`], [`value_fingerprint`], [`is_small`], [`crate::hash::sha256_hex`].
+    /// Побочные эффекты: пополняет кэш свободных переменных.
+    fn context_fingerprint(
+        &mut self,
+        key: &str,
+        stmts: &[Stmt],
+        env: &Env,
+    ) -> Result<Option<String>, String> {
+        let free = match self.free_vars.get(key) {
+            Some(list) => list.clone(),
+            None => {
+                let list: Vec<String> = free_vars(stmts).into_iter().collect();
+                self.free_vars.insert(key.to_string(), list.clone());
+                list
+            }
+        };
+        let mut text = String::new();
+        for name in &free {
+            let value_text = match env.get_ref(name) {
+                Some(value) => {
+                    let mut budget = 64usize;
+                    if !is_small(value, &mut budget) {
+                        return Ok(None);
+                    }
+                    value_fingerprint(value)
+                }
+                None => "u".to_string(),
+            };
+            text.push_str(name);
+            text.push('\t');
+            text.push_str(&value_text);
+            text.push('\n');
+        }
+        Ok(Some(crate::hash::sha256_hex(text.as_bytes())))
+    }
+
+
+    /// Записывает добавленные записи списков зависимостей текущей цели.
+    ///
+    /// Вход: `name` (deps или public_deps); `before`; `combined`; `guard`; `file`.
+    /// Зависимости: [`Self::note`]. Побочные эффекты: пополняет записи зависимостей.
+    fn track_deps(&mut self, name: &str, before: &Value, combined: &Value, guard: &str, file: &str) {
+        let target = self.target_stack.last().cloned().unwrap_or_default();
+        match combined {
+            Value::List(items) => {
+                let old: Vec<Value> = match before {
+                    Value::List(old) => old.clone(),
+                    _ => Vec::new(),
+                };
+                for item in items {
+                    if old.contains(item) {
+                        continue;
+                    }
+                    match item {
+                        Value::Str(s) => self
+                            .dep_items
+                            .entry(target.clone())
+                            .or_default()
+                            .push((s.clone(), guard.to_string())),
+                        other => self.note(
+                            file,
+                            guard,
+                            format!("{name} в {target}: запись не строка ({other:?})"),
+                        ),
+                    }
+                }
+            }
+            Value::Unknown => {
+                self.note(file, guard, format!("{name} в {target}: значение неизвестно"))
+            }
+            _ => {}
+        }
+    }
+
+}
+
+impl Evaluator<'_> {
+}
+
+
+
+
+
+
+
+
+
+
+
+

@@ -207,7 +207,7 @@ impl Parser {
             self.expect_punct("]")?;
             let index_text = match index {
                 Expr::Num(n) => n,
-                other => crate::gn::graph::render(&other),
+                other => crate::gn::labels::render(&other),
             };
             name = format!("{name}[{index_text}]");
         }
@@ -423,6 +423,7 @@ impl Parser {
 mod tests {
     use super::{parse_file, Expr, Stmt};
 
+    /// Проверяет разбор цели со списком зависимостей.
     #[test]
     fn parses_target_with_deps() {
         let stmts = parse_file("static_library(\"x\") {\n  deps = [ \"//base\", \":y\" ]\n}\n").unwrap();
@@ -440,6 +441,7 @@ mod tests {
         );
     }
 
+    /// Проверяет разбор ветвления с иначе.
     #[test]
     fn parses_if_else() {
         let stmts = parse_file("if (is_mac) {\n  a = 1\n} else {\n  a = 2\n}\n").unwrap();
@@ -453,6 +455,7 @@ mod tests {
         }
     }
 
+    /// Проверяет разбор цепочки иначе-если.
     #[test]
     fn parses_else_if_chain() {
         let stmts = parse_file(
@@ -468,6 +471,7 @@ mod tests {
         }
     }
 
+    /// Проверяет разбор импорта и добавления к списку.
     #[test]
     fn parses_import_and_deps_append() {
         let stmts = parse_file("import(\"//build/x.gni\")\ndeps += [ \"//a\" ]\n").unwrap();
@@ -478,6 +482,7 @@ mod tests {
         );
     }
 
+    /// Проверяет отказ на незакрытом блоке.
     #[test]
     fn rejects_unbalanced_braces() {
         assert!(parse_file("if (a) {\n").is_err());

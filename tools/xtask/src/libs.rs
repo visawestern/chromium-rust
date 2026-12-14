@@ -212,6 +212,7 @@ pub fn counts(rows: &[Row]) -> Result<Counts, String> {
 mod tests {
     use super::{counts, parse_table, parse_tsv, to_tsv, Decision, Row};
 
+    /// Создаёт строку таблицы для проверок.
     fn row_html(number: u32, name: &str, yes: bool, no: bool) -> String {
         let yes_attr = if yes { " checked" } else { "" };
         let no_attr = if no { " checked" } else { "" };
@@ -220,6 +221,7 @@ mod tests {
         )
     }
 
+    /// Создаёт образец страницы таблицы для проверок.
     fn sample_html() -> String {
         format!(
             "<html><body><table><tbody id=\"rows\">{}{}{}</tbody></table></body></html>",
@@ -229,6 +231,7 @@ mod tests {
         )
     }
 
+    /// Проверяет разбор строк в порядке страницы.
     #[test]
     fn parses_rows_in_order() {
         let rows = parse_table(&sample_html()).unwrap();
@@ -240,6 +243,7 @@ mod tests {
         assert_eq!(rows[2].decision, Decision::Unmarked);
     }
 
+    /// Проверяет отказ на повторе номера строки.
     #[test]
     fn rejects_duplicate_number() {
         let html = format!(
@@ -250,6 +254,7 @@ mod tests {
         assert!(parse_table(&html).is_err());
     }
 
+    /// Проверяет запись и обратный разбор реестра.
     #[test]
     fn tsv_roundtrip() {
         let rows = parse_table(&sample_html()).unwrap();
@@ -258,6 +263,7 @@ mod tests {
         assert_eq!(parse_tsv(&text).unwrap(), rows);
     }
 
+    /// Проверяет отказ на неверных строках реестра.
     #[test]
     fn tsv_rejects_bad_lines() {
         assert!(parse_tsv("1\tzlib\n").is_err());
@@ -265,6 +271,7 @@ mod tests {
         assert!(parse_tsv("1\tzlib\tда\t\n1\topus\tда\t\n").is_err());
     }
 
+    /// Проверяет требования к нумерации и отметкам при подсчёте.
     #[test]
     fn counts_require_complete_numbering_and_decisions() {
         let ok: Vec<Row> = vec![

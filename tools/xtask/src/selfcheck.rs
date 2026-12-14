@@ -148,6 +148,7 @@ pub fn run() -> Result<Vec<Item>, String> {
 
 #[cfg(test)]
 mod tests {
+    /// Проверяет, что все учебные нарушения обнаружены инструментами.
     #[test]
     fn all_training_items_are_detected() {
         let items = super::run().unwrap();

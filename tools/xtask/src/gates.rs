@@ -294,6 +294,7 @@ mod tests {
     use crate::results::CheckResult;
     use std::collections::BTreeSet;
 
+    /// Проверяет уникальность имён настроек и отказ на повторе.
     #[test]
     fn args_uniqueness() {
         use super::check_args_unique;
@@ -302,6 +303,7 @@ mod tests {
         assert_eq!(check_args_unique("# c\n\n").unwrap(), 0);
     }
 
+    /// Проверяет сверку развёрнутого реестра с исходным.
     #[test]
     fn expanded_links() {
         use super::check_expanded_links;
@@ -314,6 +316,7 @@ mod tests {
         assert!(check_expanded_links(registry, "").is_err(), "обязательная строка без записей");
     }
 
+    /// Проверяет разбор учёта производных артефактов и сверку источников.
     #[test]
     fn derived_accounting() {
         assert!(parse_derived("# комментарий\n").unwrap().is_empty());
@@ -329,6 +332,7 @@ mod tests {
         assert_eq!(check_derived_sources(&entries, &missing).len(), 1);
     }
 
+    /// Проверяет поиск предупреждений в журнале сборки.
     #[test]
     fn warnings_gate() {
         let log = "Compiling xtask\nwarning: unused variable `x`\nFinished\n";
@@ -336,6 +340,7 @@ mod tests {
         assert!(scan_warnings("Compiling xtask\nFinished\n").is_empty());
     }
 
+    /// Проверяет раздельные показатели полноты и совпадения поведения.
     #[test]
     fn separate_metrics() {
         let expected = parse_expected("a\tpassed\nb\tpassed\nc\tfailed\n").unwrap();
@@ -352,6 +357,7 @@ mod tests {
         assert!((m.behavior - 1.0 / 3.0).abs() < 1e-9);
     }
 
+    /// Проверяет разбор Cargo.lock и контроль происхождения зависимостей.
     #[test]
     fn lock_provenance() {
         use super::{check_provenance, parse_lock};
@@ -364,6 +370,7 @@ mod tests {
         assert!(check_provenance(&packages, &allowed).is_empty());
     }
 
+    /// Проверяет формулу балла качества по шести критериям.
     #[test]
     fn quality_formula() {
         let item = QualityItem { id: "x".into(), k: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] };

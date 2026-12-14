@@ -130,22 +130,26 @@ mod tests {
     use super::compare_rebuilds;
     use std::collections::BTreeMap;
 
+    /// Собирает карту отпечатков из пар «имя, значение» для проверок.
     fn map(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
     }
 
+    /// Проверяет, что одинаковые карты отпечатков проходят.
     #[test]
     fn equal_maps_pass() {
         let m = map(&[("a", "1"), ("b", "2")]);
         assert_eq!(compare_rebuilds(&m, &m.clone()), Ok(()));
     }
 
+    /// Проверяет, что пустая сборка отвергается.
     #[test]
     fn empty_is_rejected() {
         let empty = BTreeMap::new();
         assert!(compare_rebuilds(&empty, &empty).is_err());
     }
 
+    /// Проверяет, что разный отпечаток файла попадает в расхождения.
     #[test]
     fn differing_hash_is_reported() {
         let a = map(&[("a", "1")]);
@@ -155,6 +159,7 @@ mod tests {
         assert!(diffs[0].contains("отпечатки различаются"));
     }
 
+    /// Проверяет, что файл, отсутствующий во второй сборке, попадает в расхождения.
     #[test]
     fn missing_files_are_reported() {
         let a = map(&[("a", "1"), ("b", "2")]);

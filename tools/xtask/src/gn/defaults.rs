@@ -145,6 +145,7 @@ fn scan_defaults(stmts: &[Stmt], env: &mut Env, found: &mut BTreeMap<String, Val
 
 #[cfg(test)]
 mod tests {
+    /// Проверяет сбор умолчаний declare_args и приоритет уже заданных значений.
     #[test]
     fn collects_declare_args_defaults() {
         let root = std::env::temp_dir().join(format!("xtask-declare-{}", std::process::id()));

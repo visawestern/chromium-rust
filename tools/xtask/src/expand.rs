@@ -221,10 +221,12 @@ mod tests {
     use super::{expand, parse_tsv, rust_parent_for, to_tsv, verify, Expanded};
     use crate::libs::{Decision, Row};
 
+    /// Создаёт строку реестра для проверок.
     fn row(number: u32, name: &str, decision: Decision) -> Row {
         Row { number, name: name.to_string(), decision, note: String::new() }
     }
 
+    /// Создаёт образец реестра решений для проверок.
     fn sample_registry() -> Vec<Row> {
         vec![
             row(1, "blink/renderer/core", Decision::Yes),
@@ -234,6 +236,7 @@ mod tests {
         ]
     }
 
+    /// Проверяет распределение готовых частей Раста по строкам 8 и 9.
     #[test]
     fn rust_parent_split() {
         assert_eq!(rust_parent_for("serde"), 8);
@@ -242,6 +245,7 @@ mod tests {
         assert_eq!(rust_parent_for("cxxbridge_cmd"), 9);
     }
 
+    /// Проверяет приём наследованных решений при верных связях.
     #[test]
     fn verify_accepts_inherited_decisions() {
         let reg = sample_registry();
@@ -256,6 +260,7 @@ mod tests {
         assert_eq!(summary.per_parent.get(&8), Some(&1));
     }
 
+    /// Проверяет отказ при неверном решении, родителе, имени или повторе.
     #[test]
     fn verify_rejects_wrong_decision_or_parent() {
         let reg = sample_registry();
@@ -272,6 +277,7 @@ mod tests {
         assert!(verify(&reg, &duplicate).is_err());
     }
 
+    /// Проверяет, что разворачиваемая строка без записей считается ошибкой.
     #[test]
     fn verify_requires_expansion_for_every_expandable_row() {
         let reg = sample_registry();
@@ -279,6 +285,7 @@ mod tests {
         assert!(verify(&reg, &empty).is_err());
     }
 
+    /// Проверяет разворачивание по реальным подкаталогам учебного дерева.
     #[test]
     fn expand_reads_real_subdirectories() {
         let root = std::env::temp_dir().join(format!("xtask-expand-{}", std::process::id()));

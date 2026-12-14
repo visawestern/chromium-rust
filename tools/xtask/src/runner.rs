@@ -244,6 +244,7 @@ test net::tests::slow ... bench
 test result: FAILED. 1 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.01s
 ";
 
+    /// Проверяет разбор состояний с префиксом части.
     #[test]
     fn parses_statuses_with_part_prefix() {
         let r = parse_libtest_output("base", SAMPLE);
@@ -256,12 +257,14 @@ test result: FAILED. 1 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; 
         assert!(r.iter().all(|x| x.part == "base"));
     }
 
+    /// Проверяет пропуск строк, не являющихся проверками.
     #[test]
     fn ignores_non_test_lines() {
         assert!(parse_libtest_output("p", "hello\ntest result: ok\n").is_empty());
         assert!(parse_libtest_output("p", "test weird line\n").is_empty());
     }
 
+    /// Создаёт карту зависимостей для проверок.
     fn deps() -> BTreeMap<String, Vec<String>> {
         let mut m = BTreeMap::new();
         m.insert("base".to_string(), vec![]);
@@ -270,18 +273,21 @@ test result: FAILED. 1 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; 
         m
     }
 
+    /// Проверяет порядок «зависимости раньше зависимых».
     #[test]
     fn closure_orders_dependencies_first() {
         let c = dependency_closure(&deps(), &["net".to_string()]).unwrap();
         assert_eq!(c, vec!["base", "url", "net"]);
     }
 
+    /// Проверяет отсутствие повторов в замыкании.
     #[test]
     fn closure_deduplicates() {
         let c = dependency_closure(&deps(), &["url".to_string(), "net".to_string()]).unwrap();
         assert_eq!(c, vec!["base", "url", "net"]);
     }
 
+    /// Проверяет обнаружение цикла.
     #[test]
     fn finds_cycles() {
         use super::find_cycles;
@@ -294,6 +300,7 @@ test result: FAILED. 1 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; 
         assert!(found[0].contains("цикл"));
     }
 
+    /// Проверяет отказ на неизвестной части и цикле.
     #[test]
     fn closure_rejects_unknown_and_cycles() {
         assert!(dependency_closure(&deps(), &["nope".to_string()]).is_err());

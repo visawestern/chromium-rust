@@ -79,16 +79,19 @@ mod tests {
     use super::{diff_targets, parse_labels};
     use std::collections::BTreeSet;
 
+    /// Создаёт множество меток для проверок.
     fn set(items: &[&str]) -> BTreeSet<String> {
         items.iter().map(|s| s.to_string()).collect()
     }
 
+    /// Проверяет пропуск шума и срезание цепочек инструментов.
     #[test]
     fn parse_skips_noise_and_strips_toolchain() {
         let text = "WARNING at build arg file\n//a:a\n//b:b(//toolchain:default)\n^----\n\n";
         assert_eq!(parse_labels(text), set(&["//a:a", "//b:b"]));
     }
 
+    /// Проверяет группировку расхождений по файлам и порядок.
     #[test]
     fn diff_groups_by_file_and_sorts() {
         let oracle = set(&["//a:x", "//a:y", "//b:z"]);
@@ -103,6 +106,7 @@ mod tests {
         assert_eq!(c.extra, vec!["//c:w"]);
     }
 
+    /// Проверяет отсутствие расхождений при одинаковых множествах.
     #[test]
     fn identical_sets_have_no_diffs() {
         let s = set(&["//a:x"]);

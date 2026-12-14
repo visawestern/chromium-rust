@@ -126,10 +126,12 @@ fn read_string(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> Result<S
 mod tests {
     use super::{tokenize, Token};
 
+    /// Разбирает текст в знаки для проверок.
     fn t(text: &str) -> Vec<Token> {
         tokenize(text).unwrap()
     }
 
+    /// Проверяет разбор простого присваивания.
     #[test]
     fn simple_assignment() {
         assert_eq!(
@@ -142,6 +144,7 @@ mod tests {
         );
     }
 
+    /// Проверяет разбор списков строк.
     #[test]
     fn strings_and_lists() {
         assert_eq!(
@@ -158,11 +161,13 @@ mod tests {
         );
     }
 
+    /// Проверяет раскрытие escape-последовательностей.
     #[test]
     fn escapes_are_decoded() {
         assert_eq!(t(r#""a\nb\"c""#), vec![Token::Str("a\nb\"c".into())]);
     }
 
+    /// Проверяет пропуск комментариев.
     #[test]
     fn comments_are_skipped() {
         assert_eq!(
@@ -175,6 +180,7 @@ mod tests {
         );
     }
 
+    /// Проверяет составные знаки.
     #[test]
     fn multi_char_punct() {
         assert_eq!(
@@ -193,6 +199,7 @@ mod tests {
         );
     }
 
+    /// Проверяет отказ на незакрытой строке.
     #[test]
     fn rejects_unterminated_string() {
         assert!(tokenize("\"abc").is_err());

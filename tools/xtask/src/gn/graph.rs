@@ -20,7 +20,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crate::gn::eval::Env;
-use crate::gn::parser::Expr;
 
 /// Ребро графа зависимостей.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -183,102 +182,12 @@ pub fn build_graph(root: &Path, args: &Env, anchor: &str) -> Result<Graph, Strin
     Ok(evaluator.finish())
 }
 
-/// Каталог метки: часть пути до двоеточия.
-///
-/// Вход: `label` вида `//a/b:c`.
-/// Выход: `a/b`; пустая строка для `//:c`.
-/// Зависимости: нет. Побочные эффекты: нет.
-pub fn label_dir(label: &str) -> &str {
-    let rest = label.strip_prefix("//").unwrap_or(label);
-    rest.rsplit_once(':').map(|(d, _)| d).unwrap_or(rest)
-}
-
-/// Приводит метку зависимости к полному виду.
-///
-/// Вход: `current_dir` — каталог файла относительно корня; `label` — запись из
-/// `deps` (`//a/b`, `//a/b:c`, `:c`).
-/// Выход: полная метка `//путь:имя`.
-/// Зависимости: нет. Побочные эффекты: нет.
-pub fn resolve_label(current_dir: &str, label: &str) -> String {
-    let (path, name) = if let Some(rest) = label.strip_prefix("//") {
-        match rest.split_once(':') {
-            Some((p, n)) => (p.to_string(), Some(n.to_string())),
-            None => (rest.to_string(), None),
-        }
-    } else if let Some(n) = label.strip_prefix(':') {
-        (current_dir.to_string(), Some(n.to_string()))
-    } else {
-        // Относительная запись: путь от текущего каталога.
-        let joined = if current_dir.is_empty() {
-            label.to_string()
-        } else {
-            format!("{current_dir}/{label}")
-        };
-        match joined.split_once(':') {
-            Some((p, n)) => (p.to_string(), Some(n.to_string())),
-            None => (joined, None),
-        }
-    };
-    let path = normalize_path(&path);
-    let name = name.unwrap_or_else(|| {
-        path.rsplit('/').next().unwrap_or(&path).to_string()
-    });
-    format!("//{path}:{name}")
-}
-
-/// Приводит путь метки к обычному виду: без `.`, без `..` и без пустых частей.
-///
-/// Вход: `path` — путь через косую черту, возможно с хвостами `../`.
-/// Выход: нормализованный путь. Переход выше корня сохраняется как есть,
-/// чтобы не менять смысл молча.
-/// Зависимости: нет. Побочные эффекты: нет.
-pub fn normalize_path(path: &str) -> String {
-    let mut parts: Vec<&str> = Vec::new();
-    for component in path.split('/') {
-        match component {
-            "" | "." => {}
-            ".." => match parts.last() {
-                Some(last) if *last != ".." => {
-                    parts.pop();
-                }
-                _ => parts.push(".."),
-            },
-            other => parts.push(other),
-        }
-    }
-    parts.join("/")
-}
-
-/// Печатает выражение обратно в вид условия-стража.
-///
-/// Вход: `expr`.
-/// Выход: короткая запись, например `is_mac && !is_win`.
-/// Зависимости: нет. Побочные эффекты: нет.
-pub fn render(expr: &Expr) -> String {
-    match expr {
-        Expr::Bool(b) => b.to_string(),
-        Expr::Str(s) => format!("\"{s}\""),
-        Expr::Ident(i) => i.clone(),
-        Expr::Num(n) => n.clone(),
-        Expr::List(items) => {
-            let inner: Vec<String> = items.iter().map(render).collect();
-            format!("[{}]", inner.join(", "))
-        }
-        Expr::Scope(_) => "{ ... }".to_string(),
-        Expr::Call(name, args) => {
-            let inner: Vec<String> = args.iter().map(render).collect();
-            format!("{name}({})", inner.join(", "))
-        }
-        Expr::Binary(op, l, r) => format!("{} {op} {}", render(l), render(r)),
-        Expr::Unary(op, e) => format!("{op}{}", render(e)),
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{build_graph, resolve_label};
+    use super::build_graph;
     use crate::gn::eval::{Env, Value};
 
+    /// Проверяет разбор записей рёбер обратно и сводку по стражам.
     #[test]
     fn edges_roundtrip_and_summary() {
         use super::{parse_edges, summarize_edges, Edge};
@@ -309,6 +218,7 @@ mod tests {
         assert_eq!(summary.undeclared, 1);
     }
 
+    /// Проверяет перенос зависимостей из invoker в цель.
     #[test]
     fn forward_variables_from_invoker_keeps_deps() {
         let root = std::env::temp_dir().join(format!("xtask-gn-fwd-{}", std::process::id()));
@@ -334,6 +244,7 @@ my_component("x") {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Проверяет умолчания set_defaults для вида цели.
     #[test]
     fn set_defaults_apply_to_targets() {
         let root = std::env::temp_dir().join(format!("xtask-gn-sd-{}", std::process::id()));
@@ -350,6 +261,7 @@ my_component("x") {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Проверяет отдельные контексты цепочек и настройки из toolchain_args.
     #[test]
     fn toolchains_are_separate_contexts() {
         let root = std::env::temp_dir().join(format!("xtask-gn-tc-{}", std::process::id()));
@@ -393,6 +305,7 @@ source_set("x") {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Проверяет разрешение относительного импорта от каталога файла.
     #[test]
     fn relative_imports_resolve_from_importing_dir() {
         let root = std::env::temp_dir().join(format!("xtask-gn-rel-{}", std::process::id()));
@@ -410,6 +323,7 @@ source_set("x") {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Проверяет, что значения gclient_args видны до всех целей.
     #[test]
     fn gclient_args_are_seeded_first() {
         let root = std::env::temp_dir().join(format!("xtask-gn-gca-{}", std::process::id()));
@@ -431,6 +345,7 @@ source_set("x") {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Проверяет, что BUILDCONFIG исполняется первым.
     #[test]
     fn buildconfig_is_executed_first() {
         let root = std::env::temp_dir().join(format!("xtask-gn-bc-{}", std::process::id()));
@@ -452,6 +367,7 @@ source_set("x") {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Проверяет, что умолчания не перекрывают значение владельца.
     #[test]
     fn declare_args_defaults_do_not_override_owner_values() {
         let root = std::env::temp_dir().join(format!("xtask-gn-da-{}", std::process::id()));
@@ -485,6 +401,7 @@ source_set("a") {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Проверяет точность запоминания импортов при том же и изменённом контексте.
     #[test]
     fn import_memoization_is_exact() {
         let root = std::env::temp_dir().join(format!("xtask-gn-memo-{}", std::process::id()));
@@ -532,31 +449,10 @@ source_set("t2") { deps = mode }
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    #[test]
-    fn paths_are_normalized() {
-        use super::normalize_path;
-        assert_eq!(normalize_path("a/b/../c"), "a/c");
-        assert_eq!(normalize_path("a/./b"), "a/b");
-        assert_eq!(normalize_path("a//b"), "a/b");
-        assert_eq!(normalize_path("a/../.."), "..");
-        assert_eq!(
-            resolve_label(
-                "third_party/pdfium",
-                "testing/pdfium_test/../png_codec/../../core/fxcrt"
-            ),
-            "//third_party/pdfium/core/fxcrt:fxcrt"
-        );
-    }
-
-    #[test]
-    fn labels() {
-        assert_eq!(resolve_label("chrome", "//base"), "//base:base");
-        assert_eq!(resolve_label("chrome", "//base:memory"), "//base:memory");
-        assert_eq!(resolve_label("chrome/browser", ":x"), "//chrome/browser:x");
-        assert_eq!(resolve_label("chrome", "foo/bar"), "//chrome/foo/bar:bar");
-    }
 
 
+
+    /// Проверяет изоляцию области шаблона от внешних переменных.
     #[test]
     fn template_scope_does_not_change_outer_variables() {
         let root = std::env::temp_dir().join(format!("xtask-gn-scope-{}", std::process::id()));
@@ -594,6 +490,7 @@ source_set("after") {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Проверяет граф на условиях, шаблонах и переборе.
     #[test]
     fn builds_graph_with_conditions_templates_foreach() {
         let root = std::env::temp_dir().join(format!("xtask-gn-graph-{}", std::process::id()));

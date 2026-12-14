@@ -134,6 +134,7 @@ pub fn sanitize(s: &str) -> String {
 mod tests {
     use super::{CheckResult, Status};
 
+    /// Проверяет запись и обратный разбор результата.
     #[test]
     fn roundtrip() {
         let r = CheckResult::new("base/split/01", "base", Status::Passed, "ok");
@@ -141,6 +142,7 @@ mod tests {
         assert_eq!(CheckResult::parse_line(&r.to_line()).unwrap(), r);
     }
 
+    /// Проверяет очистку полей от табуляции и переводов строк.
     #[test]
     fn sanitizes_fields() {
         let r = CheckResult::new("id\t1", "p\n2", Status::Failed, "a\tb\nc");
@@ -150,6 +152,7 @@ mod tests {
         assert_eq!(CheckResult::parse_line(&r.to_line()).unwrap(), r);
     }
 
+    /// Проверяет отказ на неверных строках.
     #[test]
     fn rejects_bad_lines() {
         assert!(CheckResult::parse_line("").is_err());
@@ -158,6 +161,7 @@ mod tests {
         assert!(CheckResult::parse_line("a\tb\tpassed\tc\td").is_err());
     }
 
+    /// Проверяет текстовое имя и разбор каждого состояния.
     #[test]
     fn status_text() {
         for s in [Status::Passed, Status::Failed, Status::Skipped, Status::Blocked] {

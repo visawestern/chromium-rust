@@ -468,6 +468,7 @@ mod tests {
         categorize, file_id, module_for, platform_for, Category, Platform,
     };
 
+    /// Проверяет вид постоянного идентификатора файла.
     #[test]
     fn id_format() {
         assert_eq!(
@@ -476,6 +477,7 @@ mod tests {
         );
     }
 
+    /// Проверяет отнесение образцов проверок.
     #[test]
     fn sample_rules() {
         assert_eq!(
@@ -486,6 +488,7 @@ mod tests {
         assert_eq!(categorize("net/testdata/gost/cert.pem"), Category::Sample);
     }
 
+    /// Проверяет отнесение данных.
     #[test]
     fn data_rules() {
         assert_eq!(categorize("ui/resources/logo.png"), Category::Data);
@@ -493,6 +496,7 @@ mod tests {
         assert_eq!(categorize("chrome/app/strings/uk.xtb"), Category::Data);
     }
 
+    /// Проверяет отнесение схем описаний к данным.
     #[test]
     fn schema_rules() {
         assert_eq!(categorize("content/common/page_state.mojom"), Category::Data);
@@ -500,6 +504,7 @@ mod tests {
         assert_eq!(categorize("third_party/blink/public/web/x.idl"), Category::Data);
     }
 
+    /// Проверяет отнесение обычного исходника.
     #[test]
     fn source_by_default() {
         assert_eq!(categorize("base/strings/split.cc"), Category::Source);
@@ -507,6 +512,7 @@ mod tests {
         assert_eq!(categorize("tools/unknown.bin"), Category::Source);
     }
 
+    /// Проверяет назначение модуля по первому каталогу.
     #[test]
     fn module_rules() {
         assert_eq!(module_for("base/x/y.cc"), "base");
@@ -518,6 +524,7 @@ mod tests {
         assert_eq!(module_for("some_new_dir/x.cc"), "some_new_dir");
     }
 
+    /// Проверяет исключение путей вложенных хранилищ из сверки.
     #[test]
     fn diff_paths_respects_nested_repos() {
         use super::diff_paths;
@@ -533,6 +540,7 @@ mod tests {
         assert_eq!(extra, vec!["other.cc".to_string(), "sub2/z".to_string()]);
     }
 
+    /// Проверяет правила платформ по путям.
     #[test]
     fn platform_rules() {
         assert_eq!(platform_for("base/x.cc"), Platform::All);

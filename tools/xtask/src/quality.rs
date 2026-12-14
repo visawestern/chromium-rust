@@ -112,7 +112,7 @@ pub fn extension_allowed(file: &str) -> bool {
 ///
 /// Вход: `file`; `text`.
 /// Выход: нарушения.
-/// Зависимости: [`undocumented_functions`], [`undocumented_unsafe`], [`test_ranges`].
+/// Зависимости: [`undocumented_functions`], [`undocumented_unsafe`].
 /// Побочные эффекты: нет.
 pub fn check_rust_text(file: &str, text: &str) -> Vec<Violation> {
     let lines: Vec<&str> = text.lines().collect();
@@ -126,15 +126,13 @@ pub fn check_rust_text(file: &str, text: &str) -> Vec<Violation> {
             mandatory: true,
         });
     }
-    let tests = test_ranges(&lines);
     for (line, name) in undocumented_functions(&lines) {
-        let in_tests = tests.iter().any(|(from, to)| line >= *from && line <= *to);
         out.push(Violation {
             file: file.to_string(),
             line,
             rule: "документация-функции",
             detail: format!("у функции {name} нет документирующего комментария"),
-            mandatory: !in_tests,
+            mandatory: true,
         });
     }
     for (line, what) in undocumented_unsafe(&lines) {
@@ -269,12 +267,13 @@ fn fn_name(trimmed: &str) -> Option<String> {
 /// Зависимости: [`mask_strings`]. Побочные эффекты: нет.
 pub fn undocumented_unsafe(lines: &[&str]) -> Vec<(usize, String)> {
     let mut out = Vec::new();
+    let mut in_string = false;
     for (i, line) in lines.iter().enumerate() {
-        let trimmed = line.trim();
+        let masked = mask_strings_state(line, &mut in_string);
+        let trimmed = masked.trim();
         if trimmed.starts_with("//") {
             continue;
         }
-        let masked = mask_strings(trimmed);
         let is_unsafe_decl = masked.contains("unsafe fn") || masked.contains("unsafe {");
         if !is_unsafe_decl {
             continue;
@@ -307,12 +306,17 @@ pub fn undocumented_unsafe(lines: &[&str]) -> Vec<(usize, String)> {
 /// Выход: та же строка, где всё между кавычками (с учётом обратной косой черты)
 /// заменено пробелами; сами кавычки сохранены.
 /// Зависимости: нет. Побочные эффекты: нет.
-pub fn mask_strings(line: &str) -> String {
+/// Заменяет содержимое строковых литералов пробелами с учётом многострочных строк.
+///
+/// Вход: строка кода; `in_string` — продолжалась ли строка с предыдущей строки
+/// (изменяется на выходное состояние).
+/// Выход: строка, где всё между кавычками заменено пробелами.
+/// Зависимости: нет. Побочные эффекты: изменяет `in_string`.
+pub fn mask_strings_state(line: &str, in_string: &mut bool) -> String {
     let mut out = String::with_capacity(line.len());
-    let mut in_string = false;
     let mut escaped = false;
     for c in line.chars() {
-        if in_string {
+        if *in_string {
             if escaped {
                 escaped = false;
                 out.push(' ');
@@ -320,13 +324,13 @@ pub fn mask_strings(line: &str) -> String {
                 escaped = true;
                 out.push(' ');
             } else if c == '"' {
-                in_string = false;
+                *in_string = false;
                 out.push('"');
             } else {
                 out.push(' ');
             }
         } else if c == '"' {
-            in_string = true;
+            *in_string = true;
             out.push('"');
         } else {
             out.push(c);
@@ -335,44 +339,10 @@ pub fn mask_strings(line: &str) -> String {
     out
 }
 
-/// Находит участки строк внутри модулей проверок.
-///
-/// Вход: строки файла.
-/// Выход: пары «первая строка, последняя строка» каждого модуля под `#[cfg(test)]`.
-/// Зависимости: нет. Побочные эффекты: нет.
-pub fn test_ranges(lines: &[&str]) -> Vec<(usize, usize)> {
-    let mut ranges = Vec::new();
-    let mut pending_cfg_test = false;
-    let mut depth = 0usize;
-    let mut open_at: Option<(usize, usize)> = None;
-    for (i, line) in lines.iter().enumerate() {
-        let masked = mask_strings(line);
-        let trimmed = masked.trim();
-        if trimmed == "#[cfg(test)]" {
-            pending_cfg_test = true;
-        }
-        if pending_cfg_test && trimmed.starts_with("mod ") && trimmed.contains('{') {
-            open_at = Some((i + 1, depth));
-            pending_cfg_test = false;
-        }
-        let opens = masked.matches('{').count();
-        let closes = masked.matches('}').count();
-        depth = depth.saturating_add(opens).saturating_sub(closes);
-        if let Some((from, at_depth)) = open_at {
-            if depth <= at_depth {
-                ranges.push((from, i + 1));
-                open_at = None;
-            }
-        }
-    }
-    ranges
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
-        check_text, extension_allowed, test_ranges, undocumented_functions, undocumented_unsafe,
-        MAX_LINES,
+        check_text, extension_allowed, undocumented_functions, undocumented_unsafe, MAX_LINES,
     };
 
     const CLEAN: &str = "/// Складывает.
@@ -384,11 +354,13 @@ mod tests {
     }
     ";
 
+    /// Проверяет отсутствие нарушений в чистом файле.
     #[test]
     fn clean_file_passes() {
         assert!(check_text("tools/x.rs", CLEAN).is_empty());
     }
 
+    /// Проверяет обнаружение превышения 600 строк.
     #[test]
     fn line_limit_is_enforced() {
         let text = "//! файл\n".to_string() + &"// строка\n".repeat(MAX_LINES);
@@ -398,6 +370,7 @@ mod tests {
         assert!(v[0].mandatory);
     }
 
+    /// Проверяет обнаружение функции без документации.
     #[test]
     fn undocumented_function_is_reported() {
         let text = "fn hidden() {}\n";
@@ -408,21 +381,23 @@ mod tests {
         assert_eq!(undocumented_functions(&["fn a() {}", "/// б", "fn b() {}"]).len(), 1);
     }
 
+    /// Проверяет, что документация над атрибутами засчитывается.
     #[test]
     fn documented_through_attributes() {
         let lines = ["/// Документ.", "#[test]", "fn t() {}"];
         assert!(undocumented_functions(&lines).is_empty());
     }
 
+    /// Проверяет обязательность замечаний и в проверочном модуле.
     #[test]
     fn test_module_findings_are_not_mandatory() {
         let text = "#[cfg(test)]\nmod tests {\n    #[test]\n    fn helper() {}\n}\n";
         let v = check_text("x.rs", text);
         assert_eq!(v.len(), 1);
-        assert!(!v[0].mandatory);
-        assert_eq!(test_ranges(&text.lines().collect::<Vec<_>>()), vec![(2, 5)]);
+        assert!(v[0].mandatory);
     }
 
+    /// Проверяет требование комментария-обоснования для небезопасного кода.
     #[test]
     fn unsafe_requires_safety_comment() {
         let text = "/// Делает.
@@ -443,8 +418,24 @@ pub fn f() {
 ";
         assert!(check_text("x.rs", ok).is_empty());
         assert_eq!(undocumented_unsafe(&["unsafe { x() }"]).len(), 1);
+        // «unsafe» внутри многострочной строки не считается кодом.
+        let fixture = [
+            "let text = \"",
+            "unsafe { std::ptr::read(x) };",
+            "\";",
+        ];
+        assert!(undocumented_unsafe(&fixture).is_empty());
+        // Настоящий небезопасный блок после строки ловится.
+        let after = [
+            "let text = \"",
+            "unsafe { fake };",
+            "\";",
+            "unsafe { real() };",
+        ];
+        assert_eq!(undocumented_unsafe(&after).len(), 1);
     }
 
+    /// Проверяет определение исполняемых сигнатур.
     #[test]
     fn executable_magic_is_detected() {
         use super::executable_magic;
@@ -454,6 +445,7 @@ pub fn f() {
         assert_eq!(executable_magic(b"\x89PNG...."), None);
     }
 
+    /// Проверяет запрет языков вне пространства продукта.
     #[test]
     fn forbidden_languages_are_rejected() {
         for bad in ["a.cc", "b/c.py", "d.js", "e.java", "build/x.gn"] {
