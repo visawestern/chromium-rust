@@ -32,6 +32,18 @@ struct RecordState {
     vars: Vec<(String, Value)>,
 }
 
+/// Разделяет запись зависимости на метку и явную цепочку инструментов.
+///
+/// Вход: `entry` — запись вида `//a:b` или `//a:b(//t:x)`.
+/// Выход: метка без цепочки и цепочка, если она записана явно.
+/// Зависимости: нет. Побочные эффекты: нет.
+fn split_toolchain(entry: &str) -> (&str, Option<&str>) {
+    match entry.split_once('(') {
+        Some((label, toolchain)) => (label, Some(toolchain.trim_end_matches(')'))),
+        None => (entry, None),
+    }
+}
+
 /// Место исполнения: каталог, условие-страж и файл для отчёта.
 struct Site<'a> {
     dir: &'a str,
@@ -80,8 +92,14 @@ pub struct Evaluator<'a> {
     imports: BTreeMap<String, Vec<Stmt>>,
     /// Число разобранных файлов.
     files_parsed: usize,
-    /// Уже загруженные каталоги файлов `BUILD.gn`.
-    loaded_dirs: BTreeSet<String>,
+    /// Уже загруженные пары (каталог файла `BUILD.gn`, цепочка инструментов).
+    loaded_dirs: BTreeSet<(String, String)>,
+    /// Базовое окружение каждой цепочки инструментов.
+    contexts: BTreeMap<String, Env>,
+    /// Цепочка инструментов по умолчанию.
+    default_toolchain: String,
+    /// Цепочка текущего исполнения.
+    current_toolchain: String,
     /// Стек объявляемых сейчас целей.
     target_stack: Vec<String>,
     /// Добавленные зависимости с условием, по цели: запись и страж.
@@ -121,6 +139,9 @@ impl<'a> Evaluator<'a> {
             imports: BTreeMap::new(),
             files_parsed: 0,
             loaded_dirs: BTreeSet::new(),
+            contexts: BTreeMap::new(),
+            default_toolchain: String::new(),
+            current_toolchain: String::new(),
             target_stack: Vec::new(),
             dep_items: BTreeMap::new(),
             declared_deps: BTreeMap::new(),
@@ -159,13 +180,18 @@ impl<'a> Evaluator<'a> {
         }
         self.exec_gn_file(&mut base, "build/config/gclient_args.gni")?;
         self.exec_buildconfig(&mut base)?;
-        let args = &base;
-        let mut queue = vec![anchor.to_string()];
+        let default_toolchain = match base.get("default_toolchain") {
+            Value::Str(s) => s,
+            _ => "//build/toolchain/mac:clang_x64".to_string(),
+        };
+        self.default_toolchain = default_toolchain.clone();
+        self.contexts.insert(default_toolchain.clone(), base.clone());
+        let mut queue: Vec<(String, String)> = vec![(anchor.to_string(), default_toolchain)];
         let started = std::time::Instant::now();
         let limit: Option<u64> = std::env::var("XTASK_LIMIT_SECS")
             .ok()
             .and_then(|v| v.parse().ok());
-        while let Some(label) = queue.pop() {
+        while let Some((label, toolchain)) = queue.pop() {
             if let Some(limit) = limit {
                 if started.elapsed().as_secs() >= limit {
                     eprintln!(
@@ -179,21 +205,24 @@ impl<'a> Evaluator<'a> {
                     break;
                 }
             }
-            self.needed.insert(label.clone());
+            let full_label = self.format_label(&label, &toolchain);
+            self.needed.insert(full_label.clone());
             let dir = crate::gn::graph::label_dir(&label).to_string();
-            if self.loaded_dirs.contains(&dir) {
+            if self.loaded_dirs.contains(&(dir.clone(), toolchain.clone())) {
                 // Файл уже разобран: раскрываем записанные зависимости цели.
-                if std::env::var("XTASK_TRACE_NEEDED").is_ok() {
-                    eprintln!(
-                        "нужна {label}: записано зависимостей {}",
-                        self.declared_deps.get(&label).map(|v| v.len()).unwrap_or(0)
-                    );
-                }
-                if let Some(items) = self.declared_deps.remove(&label) {
+                if let Some(items) = self.declared_deps.remove(&full_label) {
                     for (item, item_guard) in items {
-                        let to = resolve_label(&dir, &item);
-                        queue.push(to.clone());
-                        self.edges.insert((label.clone(), item_guard, to));
+                        let (to, explicit) = split_toolchain(&item);
+                        let to = resolve_label(&dir, to);
+                        let next_tc = explicit
+                            .map(str::to_string)
+                            .unwrap_or_else(|| toolchain.clone());
+                        queue.push((to.clone(), next_tc.clone()));
+                        self.edges.insert((
+                            full_label.clone(),
+                            item_guard,
+                            self.format_label(&to, &next_tc),
+                        ));
                     }
                 }
                 continue;
@@ -209,24 +238,71 @@ impl<'a> Evaluator<'a> {
                     "",
                     format!("нет файла BUILD.gn для метки {label}"),
                 );
-                self.loaded_dirs.insert(dir);
+                self.loaded_dirs.insert((dir, toolchain));
                 continue;
             }
             let started_file = std::time::Instant::now();
-            self.eval_build_file(&file, args)?;
+            // Файл цепочки инструментов объявляет её; если цепочка ещё не
+            // известна, сначала загружаем её файл в контексте по умолчанию.
+            if !self.contexts.contains_key(&toolchain) {
+                let tc_dir = crate::gn::graph::label_dir(&toolchain).to_string();
+                let tc_file = self.root.join(&tc_dir).join("BUILD.gn");
+                if tc_file.exists()
+                    && !self
+                        .loaded_dirs
+                        .contains(&(tc_dir.clone(), self.default_toolchain.clone()))
+                {
+                    let base_context = self
+                        .contexts
+                        .get(&self.default_toolchain)
+                        .cloned()
+                        .unwrap_or_else(Env::new);
+                    self.current_toolchain = self.default_toolchain.clone();
+                    self.eval_build_file(&tc_file, &base_context)?;
+                }
+            }
+            let context = self
+                .contexts
+                .get(&toolchain)
+                .cloned()
+                .ok_or_else(|| {
+                    format!(
+                        "нет окружения цепочки {toolchain}; известны: {:?}",
+                        self.contexts.keys().collect::<Vec<_>>()
+                    )
+                })?;
+            self.current_toolchain = toolchain.clone();
+            self.eval_build_file(&file, &context)?;
             let spent = started_file.elapsed();
             if spent.as_secs() >= 2 {
                 eprintln!("медленный файл {dir}: {spent:?}");
             }
-            if let Some(items) = self.declared_deps.remove(&label) {
+            if let Some(items) = self.declared_deps.remove(&full_label) {
                 for (item, item_guard) in items {
-                    let to = resolve_label(&dir, &item);
-                    queue.push(to.clone());
-                    self.edges.insert((label.clone(), item_guard, to));
+                    let (to, explicit) = split_toolchain(&item);
+                    let to = resolve_label(&dir, to);
+                    let next_tc = explicit
+                        .map(str::to_string)
+                        .unwrap_or_else(|| toolchain.clone());
+                    queue.push((to.clone(), next_tc.clone()));
+                    self.edges.insert((
+                        full_label.clone(),
+                        item_guard,
+                        self.format_label(&to, &next_tc),
+                    ));
                 }
             }
         }
         Ok(())
+    }
+
+/// Записывает метку в формате GN: без цепочки для цепочки по умолчанию.
+    fn format_label(&self, label: &str, toolchain: &str) -> String {
+        if toolchain == self.default_toolchain {
+            label.to_string()
+        } else {
+            format!("{label}({toolchain})")
+        }
     }
 
     /// Исполняет `//build/config/BUILDCONFIG.gn`, если он есть в дереве.
@@ -299,7 +375,8 @@ impl<'a> Evaluator<'a> {
             .map(|p| p.display().to_string())
             .unwrap_or_else(|_| path.display().to_string());
         self.files_parsed += 1;
-        self.loaded_dirs.insert(rel_dir.clone());
+        self.loaded_dirs
+            .insert((rel_dir.clone(), self.current_toolchain.clone()));
         let mut env = args.clone();
         self.exec_stmts(&stmts, &mut env, &rel_dir, "", &file)
     }
@@ -634,6 +711,39 @@ impl<'a> Evaluator<'a> {
         site: &Site<'_>,
     ) -> Result<(), String> {
         let (dir, guard, file) = (site.dir, site.guard, site.file);
+        if name == "toolchain" {
+            // Объявление новой цепочки инструментов: её окружение - текущее
+            // плюс переопределения из toolchain_args.
+            if let Some(arg) = args.first() {
+                let toolchain_name = match eval_expr(arg, env) {
+                    Value::Str(s) => s,
+                    other => {
+                        self.note(
+                            file,
+                            guard,
+                            format!("toolchain: имя неизвестно ({other:?})"),
+                        );
+                        return Ok(());
+                    }
+                };
+                let toolchain_label = format!("//{dir}:{toolchain_name}");
+                let mut tenv = env.clone();
+                tenv.set("current_toolchain", Value::Str(toolchain_label.clone()));
+                if let Some(block) = block {
+                    let mut scope = tenv.clone();
+                    scope.push_scope();
+                    self.exec_stmts(block, &mut scope, dir, guard, file)?;
+                    if let Value::Scope(fields) = scope.get("toolchain_args") {
+                        for (key, value) in fields {
+                            tenv.set(&key, value);
+                        }
+                    }
+                    tenv.set("current_toolchain", Value::Str(toolchain_label.clone()));
+                }
+                self.contexts.entry(toolchain_label).or_insert(tenv);
+            }
+            return Ok(());
+        }
         if name == "forward_variables_from" {
             // Встроенная функция GN: переносит переменные области (обычно invoker)
             // в текущую. Списо�� "*" переносит всё, кроме перечисленного третьим
@@ -784,7 +894,7 @@ impl Evaluator<'_> {
         site: &Site<'_>,
     ) -> Result<(), String> {
         let (dir, file) = (site.dir, site.file);
-        let label = format!("//{dir}:{target}");
+        let label = self.format_label(&format!("//{dir}:{target}"), &self.current_toolchain);
         self.targets.insert(label.clone());
         env.push_scope();
         env.set("deps", Value::List(vec![]));

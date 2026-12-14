@@ -335,6 +335,49 @@ my_component("x") {
     }
 
     #[test]
+    fn toolchains_are_separate_contexts() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-tc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in ["y", "z", "w", "m"] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        std::fs::write(
+            root.join("BUILD.gn"),
+            r#"
+toolchain("host") {
+  toolchain_args = {
+    is_win = true
+  }
+}
+source_set("x") {
+  deps = [ "//y(//:host)", "//z" ]
+}
+"#,
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("y/BUILD.gn"),
+            "source_set(\"y\") {\n  if (is_win) {\n    deps = [ \"//w\" ]\n  } else {\n    deps = [ \"//m\" ]\n  }\n}\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("z/BUILD.gn"), "source_set(\"z\") {}\n").unwrap();
+        std::fs::write(root.join("w/BUILD.gn"), "source_set(\"w\") {}\n").unwrap();
+        std::fs::write(root.join("m/BUILD.gn"), "source_set(\"m\") {}\n").unwrap();
+        let args = Env::from_pairs([("is_win".to_string(), Value::Bool(false))]);
+        let graph = build_graph(&root, &args, "//:x").unwrap();
+        let edges: Vec<(&str, &str)> =
+            graph.edges.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect();
+        assert!(edges.contains(&("//:x", "//y:y(//:host)")), "явная цепочка сохраняется: {edges:?}");
+        assert!(edges.contains(&("//:x", "//z:z")));
+        assert!(
+            edges.contains(&("//y:y(//:host)", "//w:w(//:host)")),
+            "в цепочке host действует is_win=true: {edges:?}"
+        );
+        assert!(!edges.iter().any(|(_, to)| to.starts_with("//m:m")), "ветка else не исполняется");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn relative_imports_resolve_from_importing_dir() {
         let root = std::env::temp_dir().join(format!("xtask-gn-rel-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
