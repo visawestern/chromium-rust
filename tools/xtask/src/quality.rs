@@ -26,6 +26,28 @@ const ALLOWED_NON_RUST: &[&str] = &[
     "xml", "css", "sql", "dict", "fragment",
 ];
 
+/// Сигнатуры исполняемых файлов, которые нельзя выдавать за данные.
+const EXECUTABLE_MAGIC: &[(&[u8], &str)] = &[
+    (&[0xfe, 0xed, 0xfa, 0xcf], "Mach-O 64"),
+    (&[0xfe, 0xed, 0xfa, 0xce], "Mach-O 32"),
+    (&[0xcf, 0xfa, 0xed, 0xfe], "Mach-O 64 обратный порядок"),
+    (&[0xca, 0xfe, 0xba, 0xbe], "Mach-O универсальный"),
+    (b"\x7fELF", "ELF"),
+    (b"MZ", "PE"),
+];
+
+/// Определяет исполнимость файла по сигнатуре.
+///
+/// Вход: `data` — первые байты файла.
+/// Выход: имя вида исполняемого файла либо отсутствие.
+/// Зависимости: [`EXECUTABLE_MAGIC`]. Побочные эффекты: нет.
+pub fn executable_magic(data: &[u8]) -> Option<&'static str> {
+    EXECUTABLE_MAGIC
+        .iter()
+        .find(|(magic, _)| data.starts_with(magic))
+        .map(|(_, name)| *name)
+}
+
 /// Одно нарушение правила качества.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Violation {
@@ -143,6 +165,24 @@ pub fn check_files(root: &Path, files: &[String]) -> Result<Vec<Violation>, Stri
             out.extend(check_text(rel, &text));
         } else {
             out.extend(check_text(rel, ""));
+            // Данные не могут быть исполняемым файлом под чужим именем.
+            let mut head = Vec::new();
+            if let Ok(mut f) = std::fs::File::open(&path) {
+                use std::io::Read;
+                let mut buf = [0u8; 8];
+                if let Ok(n) = f.read(&mut buf) {
+                    head.extend_from_slice(&buf[..n]);
+                }
+            }
+            if let Some(kind) = executable_magic(&head) {
+                out.push(Violation {
+                    file: rel.clone(),
+                    line: 0,
+                    rule: "исполняемый-компонент",
+                    detail: format!("файл имеет сигнатуру исполняемого ({kind})"),
+                    mandatory: true,
+                });
+            }
         }
     }
     out.sort_by(|a, b| (a.file.as_str(), a.line, a.rule).cmp(&(b.file.as_str(), b.line, b.rule)));
@@ -403,6 +443,15 @@ pub fn f() {
 ";
         assert!(check_text("x.rs", ok).is_empty());
         assert_eq!(undocumented_unsafe(&["unsafe { x() }"]).len(), 1);
+    }
+
+    #[test]
+    fn executable_magic_is_detected() {
+        use super::executable_magic;
+        assert_eq!(executable_magic(&[0xcf, 0xfa, 0xed, 0xfe, 1, 2]), Some("Mach-O 64 обратный порядок"));
+        assert_eq!(executable_magic(b"\x7fELF...."), Some("ELF"));
+        assert_eq!(executable_magic(b"MZ...."), Some("PE"));
+        assert_eq!(executable_magic(b"\x89PNG...."), None);
     }
 
     #[test]

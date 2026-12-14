@@ -57,6 +57,10 @@ pub struct Graph {
     pub unresolved: BTreeMap<Unresolved, usize>,
     /// Разобранных файлов GN и GNI.
     pub files_parsed: usize,
+    /// Попаданий в кэш импортов.
+    pub import_hits: usize,
+    /// Промахов кэша импортов.
+    pub import_misses: usize,
 }
 
 impl Graph {

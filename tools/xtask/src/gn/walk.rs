@@ -93,6 +93,10 @@ pub struct Evaluator<'a> {
     free_vars: BTreeMap<String, Vec<String>>,
     /// Активные записи первого исполнения импорта (вложенность).
     recordings: Vec<RecordState>,
+    /// Попаданий в кэш импортов.
+    import_hits: usize,
+    /// Промахов кэша импортов.
+    import_misses: usize,
 }
 
 impl<'a> Evaluator<'a> {
@@ -114,6 +118,8 @@ impl<'a> Evaluator<'a> {
             import_effects: BTreeMap::new(),
             free_vars: BTreeMap::new(),
             recordings: Vec::new(),
+            import_hits: 0,
+            import_misses: 0,
         }
     }
 
@@ -193,6 +199,8 @@ impl<'a> Evaluator<'a> {
             edges,
             unresolved: self.unresolved,
             files_parsed: self.files_parsed,
+            import_hits: self.import_hits,
+            import_misses: self.import_misses,
         };
         for e in &mut graph.edges {
             e.declared = graph.targets.contains(&e.to);
@@ -272,7 +280,11 @@ impl<'a> Evaluator<'a> {
         for name in &free {
             text.push_str(name);
             text.push('\t');
-            text.push_str(&value_fingerprint(&env.get(name)));
+            let value_text = match env.get_ref(name) {
+                Some(value) => value_fingerprint(value),
+                None => "u".to_string(),
+            };
+            text.push_str(&value_text);
             text.push('\n');
         }
         Ok(crate::hash::sha256_hex(text.as_bytes()))
@@ -379,11 +391,13 @@ impl<'a> Evaluator<'a> {
                     let fingerprint = self.context_fingerprint(&key, &stmts, env)?;
                     let cache_key = (key.clone(), fingerprint);
                     if let Some(effects) = self.import_effects.get(&cache_key) {
+                        self.import_hits += 1;
                         for (name, value) in &effects.vars {
                             env.set(name, value.clone());
                         }
                         continue;
                     }
+                    self.import_misses += 1;
                     let import_dir = key
                         .strip_prefix("//")
                         .and_then(|p| p.rsplit_once('/'))

@@ -17,6 +17,7 @@
 //!   платформенные по условиям-стражам;
 //! - `check-sources [--out <файл>]` — собственные проверки качества: запрещённые
 //!   языки, предел 600 строк, документация функций, обоснование небезопасного кода;
+//! - `selfcheck` — испытания самих проверяющих инструментов на учебных копиях;
 //! - `libs import --html <файл> --out <файл>` — перенести таблицу решений владельца по
 //!   сторонним библиотекам в машинный реестр;
 //! - `libs check --html <файл> --registry <файл>` — сверить реестр с исходной таблицей.
@@ -34,6 +35,7 @@ mod quality;
 mod registry;
 mod results;
 mod runner;
+mod selfcheck;
 
 use std::env;
 use std::path::Path;
@@ -168,7 +170,28 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
                 graph.unresolved.values().sum::<usize>(),
                 graph.files_parsed
             );
+            println!(
+                "кэш импортов: попаданий {}, исполнений {}",
+                graph.import_hits, graph.import_misses
+            );
             Ok(ExitCode::SUCCESS)
+        }
+        Some("selfcheck") => {
+            let items = selfcheck::run()?;
+            let mut failed = 0;
+            for item in &items {
+                let verdict = if item.detected { "обнаружено" } else { "ПРОПУЩЕНО" };
+                if !item.detected {
+                    failed += 1;
+                }
+                println!("{} {}: {verdict}", item.id, item.what);
+            }
+            println!("испытаний: {}, провалено: {}", items.len(), failed);
+            if failed == 0 {
+                Ok(ExitCode::SUCCESS)
+            } else {
+                Ok(ExitCode::FAILURE)
+            }
         }
         Some("check-cycles") => {
             let deps_path = flag_value(&args, "--deps")?;

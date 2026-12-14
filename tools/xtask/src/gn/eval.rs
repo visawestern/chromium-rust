@@ -47,12 +47,17 @@ impl Env {
 
     /// Значение переменной либо [`Value::Unknown`]: поиск от верхнего слоя.
     pub fn get(&self, name: &str) -> Value {
+        self.get_ref(name).cloned().unwrap_or(Value::Unknown)
+    }
+
+    /// Ссылка на значение переменной без копирования.
+    pub fn get_ref(&self, name: &str) -> Option<&Value> {
         for layer in self.layers.iter().rev() {
             if let Some(value) = layer.get(name) {
-                return value.clone();
+                return Some(value);
             }
         }
-        Value::Unknown
+        None
     }
 
     /// Забирает значение из ВЕРХНЕГО слоя без копирования.
