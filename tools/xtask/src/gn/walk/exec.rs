@@ -394,6 +394,17 @@ impl Evaluator<'_> {
         env.push_scope();
         env.set("deps", Value::List(vec![]));
         env.set("public_deps", Value::List(vec![]));
+        // Как в GN, у цели уже есть начальные настройки от цепочки инструментов:
+        // без них `configs -= ...` делает список неизвестным.
+        let defaults_name = match kind {
+            "executable" => "default_executable_configs",
+            "shared_library" => "default_shared_library_configs",
+            "component" => "default_component_configs",
+            _ => "default_compiler_configs",
+        };
+        if let Value::List(items) = env.get(defaults_name) {
+            env.set("configs", Value::List(items));
+        }
         self.target_stack.push(label.clone());
         let defaults = self.defaults.get(kind).cloned().unwrap_or_default();
         let exec = self

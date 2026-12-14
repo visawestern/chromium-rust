@@ -307,6 +307,27 @@ source_set("x") {
 
     /// Проверяет разрешение относительного импорта от каталога файла.
     #[test]
+    fn target_configs_start_from_toolchain_defaults() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-cfg-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("build/config")).unwrap();
+        std::fs::write(
+            root.join("build/config/BUILDCONFIG.gn"),
+            "default_compiler_configs = [ \"//c:x\" ]\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "source_set(\"a\") {\n  deps = filter_include(configs, [ \"//c:x\" ])\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:a").unwrap();
+        let deps: Vec<&str> = graph.edges.iter().map(|e| e.to.as_str()).collect();
+        assert_eq!(deps, vec!["//c:x"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn relative_imports_resolve_from_importing_dir() {
         let root = std::env::temp_dir().join(format!("xtask-gn-rel-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
