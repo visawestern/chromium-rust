@@ -381,6 +381,11 @@ impl Evaluator<'_> {
     ) -> Result<(), String> {
         let (dir, file) = (site.dir, site.file);
         let label = self.format_label(&format!("//{dir}:{target}"), &self.current_toolchain);
+        if let Ok(filter) = std::env::var("XTASK_TRACE_TARGETS") {
+            if label.contains(filter.as_str()) {
+                eprintln!("объявлена цель {label}");
+            }
+        }
         self.targets.insert(label.clone());
         env.push_scope();
         env.set("deps", Value::List(vec![]));
