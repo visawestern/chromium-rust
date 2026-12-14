@@ -134,7 +134,24 @@ impl<'a> Evaluator<'a> {
     /// Побочные эффекты: пополняет граф.
     pub fn load_from_anchor(&mut self, anchor: &str, args: &Env) -> Result<(), String> {
         let mut queue = vec![anchor.to_string()];
+        let started = std::time::Instant::now();
+        let limit: Option<u64> = std::env::var("XTASK_LIMIT_SECS")
+            .ok()
+            .and_then(|v| v.parse().ok());
         while let Some(label) = queue.pop() {
+            if let Some(limit) = limit {
+                if started.elapsed().as_secs() >= limit {
+                    eprintln!(
+                        "предел времени {limit} с: загружено каталогов {}, попаданий кэша {}, исполнений {}, без кэша {}, очередь {}",
+                        self.loaded_dirs.len(),
+                        self.import_hits,
+                        self.import_misses,
+                        self.import_uncached,
+                        queue.len()
+                    );
+                    break;
+                }
+            }
             let dir = crate::gn::graph::label_dir(&label).to_string();
             if self.loaded_dirs.contains(&dir) {
                 continue;
@@ -153,7 +170,12 @@ impl<'a> Evaluator<'a> {
                 self.loaded_dirs.insert(dir);
                 continue;
             }
+            let started_file = std::time::Instant::now();
             self.eval_build_file(&file, args)?;
+            let spent = started_file.elapsed();
+            if spent.as_secs() >= 2 {
+                eprintln!("медленный файл {dir}: {spent:?}");
+            }
             for dep in self.new_deps.drain(..) {
                 queue.push(dep);
             }
