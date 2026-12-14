@@ -110,6 +110,8 @@ pub struct Evaluator<'a> {
     declared_deps: BTreeMap<String, Vec<(String, String)>>,
     /// Нужные цели: достижимые от корневой.
     needed: BTreeSet<String>,
+    /// Стек исполняемых шаблонов.
+    template_stack: Vec<String>,
     /// Остаток записей трассировки значений переменных.
     trace_limit: usize,
     /// Объявленные выходы целей: метка -> пути.
@@ -152,6 +154,7 @@ impl<'a> Evaluator<'a> {
             dep_items: BTreeMap::new(),
             declared_deps: BTreeMap::new(),
             needed: BTreeSet::new(),
+            template_stack: Vec::new(),
             trace_limit: 300,
             target_outputs: BTreeMap::new(),
             defaults: BTreeMap::new(),
@@ -442,6 +445,12 @@ impl<'a> Evaluator<'a> {
 
     /// Записывает неизвестное место, считая повторы.
     fn note(&mut self, file: &str, guard: &str, what: String) {
+        // Привязка к текущей цели или шаблону делает отчёт пригодным для разбора.
+        let what = match (self.target_stack.last(), self.template_stack.last()) {
+            (Some(target), _) => format!("{what} [цель {target}]"),
+            (None, Some(template)) => format!("{what} [шаблон {template}]"),
+            (None, None) => what,
+        };
         *self
             .unresolved
             .entry(Unresolved { file: file.to_string(), guard: guard.to_string(), what })

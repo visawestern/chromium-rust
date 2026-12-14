@@ -289,6 +289,7 @@ impl Evaluator<'_> {
             return Ok(());
         }
         if let Some(body) = self.templates.get(name).cloned() {
+            self.template_stack.push(name.to_string());
             // Область вызова: записи блока, затем область тела шаблона.
             // Как и в GN, у блока вызова уже есть переменные цели: без них
             // `deps += ...` или `configs += ...` в блоке вызова теряются.
@@ -325,6 +326,7 @@ impl Evaluator<'_> {
             };
             env.pop_scope();
             env.pop_scope();
+            self.template_stack.pop();
             exec?;
             return Ok(());
         }
