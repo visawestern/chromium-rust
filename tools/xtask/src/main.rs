@@ -18,6 +18,8 @@
 //! - `check-sources [--out <файл>]` — собственные проверки качества: запрещённые
 //!   языки, предел 600 строк, документация функций, обоснование небезопасного кода;
 //! - `selfcheck` — испытания самих проверяющих инструментов на учебных копиях;
+//! - `gn-compare --oracle <список GN> --mine <мой список> [--top <N>]` — сводка
+//!   расхождений по файлам для сведения разбора GN с настоящим GN;
 //! - `libs import --html <файл> --out <файл>` — перенести таблицу решений владельца по
 //!   сторонним библиотекам в машинный реестр;
 //! - `libs check --html <файл> --registry <файл>` — сверить реестр с исходной таблицей.
@@ -29,6 +31,7 @@ mod compare;
 mod expand;
 mod gates;
 mod gn;
+mod gncompare;
 mod hash;
 mod libs;
 mod quality;
@@ -208,6 +211,37 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
             println!(
                 "согласовано: настроек {settings}, исходных решений {rows}, развёрнутых записей {links}"
             );
+            Ok(ExitCode::SUCCESS)
+        }
+        Some("gn-compare") => {
+            let oracle_path = flag_value(&args, "--oracle")?;
+            let mine_path = flag_value(&args, "--mine")?;
+            let top: usize = flag_value_optional(&args, "--top")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(20);
+            let oracle = gncompare::parse_labels(&read_text(&oracle_path)?);
+            let mine = gncompare::parse_labels(&read_text(&mine_path)?);
+            let diffs = gncompare::diff_targets(&oracle, &mine);
+            let missing: usize = diffs.iter().map(|d| d.missing.len()).sum();
+            let extra: usize = diffs.iter().map(|d| d.extra.len()).sum();
+            println!(
+                "файлов с расхождением: {}, пропущено: {missing}, лишних: {extra}",
+                diffs.len()
+            );
+            for d in diffs.iter().take(top) {
+                println!(
+                    "{}: пропущено {}, лишних {}",
+                    d.file,
+                    d.missing.len(),
+                    d.extra.len()
+                );
+                for m in d.missing.iter().take(2) {
+                    println!("  пропущена: {m}");
+                }
+                for e in d.extra.iter().take(2) {
+                    println!("  лишняя: {e}");
+                }
+            }
             Ok(ExitCode::SUCCESS)
         }
         Some("selfcheck") => {
