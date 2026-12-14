@@ -281,6 +281,17 @@ impl Evaluator<'_> {
             match args.first().map(|arg| eval_expr(arg, env)) {
                 Some(Value::Str(template_name)) => {
                     if let Some(body) = block {
+                        if std::env::var("XTASK_TRACE_TEMPLATES").is_ok() {
+                            let last = body
+                                .last()
+                                .map(|s| format!("{s:?}"))
+                                .unwrap_or_default();
+                            let last: String = last.chars().take(160).collect();
+                            eprintln!(
+                                "шаблон {template_name} из {file}: записей {}, последняя: {last}",
+                                body.len()
+                            );
+                        }
                         self.templates.insert(template_name, body.to_vec());
                     }
                 }
