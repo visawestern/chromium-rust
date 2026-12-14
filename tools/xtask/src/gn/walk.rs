@@ -136,9 +136,11 @@ impl<'a> Evaluator<'a> {
     /// Ошибки: у цели нет файла или файл не разбирается.
     /// Побочные эффекты: пополняет граф.
     pub fn load_from_anchor(&mut self, anchor: &str, args: &Env) -> Result<(), String> {
-        // Как и GN, сначала исполняем главный строительный конфиг: он задаёт
-        // глобальные значения (например, build_with_chromium) до всех целей.
+        // Как и GN, сначала исполняем главный строительный конфиг и
+        // сгенерированную конфигурацию получения: они задают глобальные
+        // значения (например, build_with_chromium) до всех целей.
         let mut base = args.clone();
+        self.exec_gn_file(&mut base, "build/config/gclient_args.gni")?;
         self.exec_buildconfig(&mut base)?;
         let args = &base;
         let mut queue = vec![anchor.to_string()];
@@ -196,6 +198,19 @@ impl<'a> Evaluator<'a> {
     /// Вход: `env` — базовое окружение, пополняется значениями конфига.
     /// Ошибки: файл не читается или не разбирается.
     /// Побочные эффекты: изменяет `env`, пополняет определения шаблонов.
+    fn exec_gn_file(&mut self, env: &mut Env, rel: &str) -> Result<(), String> {
+        let path = self.root.join(rel);
+        if !path.exists() || std::env::var("XTASK_NO_BUILDCONFIG").is_ok() {
+            return Ok(());
+        }
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| format!("не читается {}: {e}", path.display()))?;
+        let stmts = parse_file(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        self.files_parsed += 1;
+        let dir = rel.rsplit_once('/').map(|(d, _)| d.to_string()).unwrap_or_default();
+        self.exec_stmts(&stmts, env, &dir, "", rel)
+    }
+
     fn exec_buildconfig(&mut self, env: &mut Env) -> Result<(), String> {
         let path = self.root.join("build/config/BUILDCONFIG.gn");
         if !path.exists() || std::env::var("XTASK_NO_BUILDCONFIG").is_ok() {

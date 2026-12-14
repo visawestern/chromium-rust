@@ -333,6 +333,27 @@ my_component("x") {
     }
 
     #[test]
+    fn gclient_args_are_seeded_first() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-gca-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("build/config")).unwrap();
+        std::fs::write(
+            root.join("build/config/gclient_args.gni"),
+            "build_with_chromium = true\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "source_set(\"a\") {\n  if (build_with_chromium) {\n    deps = [ \"//x\" ]\n  }\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:a").unwrap();
+        let deps: Vec<&str> = graph.edges.iter().map(|e| e.to.as_str()).collect();
+        assert_eq!(deps, vec!["//x:x"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn buildconfig_is_executed_first() {
         let root = std::env::temp_dir().join(format!("xtask-gn-bc-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
