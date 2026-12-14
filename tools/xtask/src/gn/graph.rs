@@ -308,6 +308,60 @@ mod tests {
     }
 
     #[test]
+    fn buildconfig_is_executed_first() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-bc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("build/config")).unwrap();
+        std::fs::write(
+            root.join("build/config/BUILDCONFIG.gn"),
+            "global_flag = true\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "source_set(\"a\") {\n  if (global_flag) {\n    deps = [ \"//x\" ]\n  }\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:a").unwrap();
+        let deps: Vec<&str> = graph.edges.iter().map(|e| e.to.as_str()).collect();
+        assert_eq!(deps, vec!["//x:x"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn declare_args_defaults_do_not_override_owner_values() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-da-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("features.gni"),
+            "declare_args() {\n  flag = true\n  other = true\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            r#"
+import("//features.gni")
+source_set("a") {
+  if (flag) {
+    deps = [ "//x" ]
+  }
+  if (other) {
+    deps = [ "//y" ]
+  }
+}
+"#,
+        )
+        .unwrap();
+        // Владелец задал flag = false: умолчание не перекрывает его.
+        let args = Env::from_pairs([("flag".to_string(), Value::Bool(false))]);
+        let graph = build_graph(&root, &args, "//:a").unwrap();
+        let deps: Vec<&str> = graph.edges.iter().map(|e| e.to.as_str()).collect();
+        assert_eq!(deps, vec!["//y:y"], "только other развёрнут умолчанием");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn import_memoization_is_exact() {
         let root = std::env::temp_dir().join(format!("xtask-gn-memo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);

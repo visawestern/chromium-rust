@@ -99,6 +99,8 @@ pub struct Evaluator<'a> {
     import_misses: usize,
     /// Импортов без кэша из-за большого контекста.
     import_uncached: usize,
+    /// Глубина исполнения блоков declare_args.
+    declare_args: usize,
 }
 
 impl<'a> Evaluator<'a> {
@@ -123,6 +125,7 @@ impl<'a> Evaluator<'a> {
             import_hits: 0,
             import_misses: 0,
             import_uncached: 0,
+            declare_args: 0,
         }
     }
 
@@ -133,6 +136,11 @@ impl<'a> Evaluator<'a> {
     /// Ошибки: у цели нет файла или файл не разбирается.
     /// Побочные эффекты: пополняет граф.
     pub fn load_from_anchor(&mut self, anchor: &str, args: &Env) -> Result<(), String> {
+        // Как и GN, сначала исполняем главный строительный конфиг: он задаёт
+        // глобальные значения (например, build_with_chromium) до всех целей.
+        let mut base = args.clone();
+        self.exec_buildconfig(&mut base)?;
+        let args = &base;
         let mut queue = vec![anchor.to_string()];
         let started = std::time::Instant::now();
         let limit: Option<u64> = std::env::var("XTASK_LIMIT_SECS")
@@ -181,6 +189,30 @@ impl<'a> Evaluator<'a> {
             }
         }
         Ok(())
+    }
+
+    /// Исполняет `//build/config/BUILDCONFIG.gn`, если он есть в дереве.
+    ///
+    /// Вход: `env` — базовое окружение, пополняется значениями конфига.
+    /// Ошибки: файл не читается или не разбирается.
+    /// Побочные эффекты: изменяет `env`, пополняет определения шаблонов.
+    fn exec_buildconfig(&mut self, env: &mut Env) -> Result<(), String> {
+        let path = self.root.join("build/config/BUILDCONFIG.gn");
+        if !path.exists() {
+            return Ok(());
+        }
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| format!("не читается {}: {e}", path.display()))?;
+        let stmts = parse_file(&text)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        self.files_parsed += 1;
+        self.exec_stmts(
+            &stmts,
+            env,
+            "build/config",
+            "",
+            "build/config/BUILDCONFIG.gn",
+        )
     }
 
     /// Загружает и исполняет один файл `BUILD.gn`.
@@ -340,6 +372,11 @@ impl<'a> Evaluator<'a> {
         for stmt in stmts {
             match stmt {
                 Stmt::Assign(name, op, expr) => {
+                    // Внутри declare_args значение по умолчанию не перекрывает
+                    // уже заданное владельцем.
+                    if self.declare_args > 0 && op == "=" && env.contains(name) {
+                        continue;
+                    }
                     let value = eval_expr(expr, env);
                     let tracks = (name == "deps" || name == "public_deps")
                         && !self.target_stack.is_empty();
@@ -474,7 +511,13 @@ impl<'a> Evaluator<'a> {
                 },
                 Stmt::If { cond, then_branch, else_branch } => {
                     let text = render(cond);
-                    match truthiness(&eval_expr(cond, env)) {
+                    let value = truthiness(&eval_expr(cond, env));
+                    if let Ok(filter) = std::env::var("XTASK_TRACE_IF") {
+                        if file.contains(filter.as_str()) {
+                            eprintln!("{file}: if {text} => {value:?}");
+                        }
+                    }
+                    match value {
                         Some(true) => {
                             self.exec_stmts(then_branch, env, dir, &Self::join_guard(guard, &text), file)?
                         }
@@ -511,6 +554,16 @@ impl<'a> Evaluator<'a> {
         site: &Site<'_>,
     ) -> Result<(), String> {
         let (dir, guard, file) = (site.dir, site.guard, site.file);
+        if name == "declare_args" {
+            // В GN declare_args задаёт переменные окружающей области, а не своей.
+            if let Some(block) = block {
+                self.declare_args += 1;
+                let exec = self.exec_stmts(block, env, dir, guard, file);
+                self.declare_args -= 1;
+                exec?;
+            }
+            return Ok(());
+        }
         if name == "template" {
             if let Some(crate::gn::parser::Expr::Str(template_name)) = args.first() {
                 if let Some(body) = block {

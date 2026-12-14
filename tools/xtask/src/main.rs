@@ -592,6 +592,29 @@ fn load_gn_args(path: &str) -> Result<gn::eval::Env, String> {
         };
         pairs.push((key.trim().to_string(), value));
     }
+    // Производные встроенные значения GN: для сборки под саму эту машину
+    // текущая система и процессор совпадают с целевыми, порядок байтов
+    // у x64 младшим концом вперёд. Они не записаны в файле настроек,
+    // потому что не задаются, а выводятся.
+    let find = |pairs: &[(String, gn::eval::Value)], name: &str| {
+        pairs
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.clone())
+    };
+    let mut derived = Vec::new();
+    if let Some(os) = find(&pairs, "target_os") {
+        derived.push(("current_os".to_string(), os));
+    }
+    if let Some(cpu) = find(&pairs, "target_cpu") {
+        derived.push(("current_cpu".to_string(), cpu));
+    }
+    for name in ["host_byteorder", "target_byteorder"] {
+        if find(&pairs, name).is_none() {
+            derived.push((name.to_string(), gn::eval::Value::Str("little".to_string())));
+        }
+    }
+    pairs.extend(derived);
     Ok(gn::eval::Env::from_pairs(pairs))
 }
 
