@@ -51,6 +51,8 @@ pub struct Unresolved {
 pub struct Graph {
     /// Все объявленные цели.
     pub targets: BTreeSet<String>,
+    /// Достижимые от корневой цели.
+    pub reachable: BTreeSet<String>,
     /// Все рёбра.
     pub edges: Vec<Edge>,
     /// Не развёрнутые места и число повторов каждого.

@@ -304,6 +304,7 @@ impl<'a> Evaluator<'a> {
         edges.sort_by(|a, b| (&a.from, &a.guard, &a.to).cmp(&(&b.from, &b.guard, &b.to)));
         let mut graph = Graph {
             targets: self.targets,
+            reachable: self.needed,
             edges,
             unresolved: self.unresolved,
             files_parsed: self.files_parsed,

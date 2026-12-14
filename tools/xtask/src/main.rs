@@ -175,13 +175,24 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
                 graph.import_hits, graph.import_misses, graph.import_uncached
             );
             if let Some(targets_out) = flag_value_optional(&args, "--targets-out") {
+                // Достижимые цели: с чем сравнивается замыкание настоящего GN.
                 let mut text = String::new();
-                for label in &graph.targets {
+                for label in &graph.reachable {
                     text.push_str(label);
                     text.push('\n');
                 }
                 std::fs::write(&targets_out, text)
                     .map_err(|e| format!("не записывается {targets_out}: {e}"))?;
+            }
+            if let Some(declared_out) = flag_value_optional(&args, "--declared-out") {
+                // Все объявленные цели в загруженных файлах.
+                let mut text = String::new();
+                for label in &graph.targets {
+                    text.push_str(label);
+                    text.push('\n');
+                }
+                std::fs::write(&declared_out, text)
+                    .map_err(|e| format!("не записывается {declared_out}: {e}"))?;
             }
             Ok(ExitCode::SUCCESS)
         }
