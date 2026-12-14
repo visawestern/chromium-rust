@@ -74,6 +74,15 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
                             })
                             .collect(),
                     ),
+                    (Value::List(items), Value::Str(from), Some(Value::Str(to))) => Value::List(
+                        items
+                            .into_iter()
+                            .map(|item| match item {
+                                Value::Str(s) => Value::Str(rebase_path(&s, &from, Some(&to))),
+                                other => other,
+                            })
+                            .collect(),
+                    ),
                     _ => Value::Unknown,
                 }
             }

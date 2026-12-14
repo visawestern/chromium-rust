@@ -173,6 +173,21 @@
             call("//a/b", "//out/ref", Some("//out")),
             Value::Str("../a/b".into())
         );
+        let list_call = eval_expr(
+            &Expr::Call(
+                "rebase_path".into(),
+                vec![
+                    Expr::List(vec![Expr::Str("x/a.cc".into()), Expr::Str("y/b.h".into())]),
+                    Expr::Str("out/ref".into()),
+                    Expr::Str("//out/ref".into()),
+                ],
+            ),
+            &e,
+        );
+        assert_eq!(
+            list_call,
+            Value::List(vec![Value::Str("x/a.cc".into()), Value::Str("y/b.h".into())])
+        );
     }
 
     /// Проверяет отбор по шаблонам и свойства пути.
