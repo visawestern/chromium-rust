@@ -442,7 +442,7 @@ impl<'a> Evaluator<'a> {
                 .any(|t| t.contains(target_filter.as_str()));
             let short = target_filter.rsplit(':').next().unwrap_or(&target_filter);
             let in_template = match self.instance_name.as_deref() {
-                Some(instance) => instance.contains(short),
+                Some(instance) => instance == short || instance.starts_with(&format!("{short}_")),
                 None => false,
             };
             if !in_target && !in_template {

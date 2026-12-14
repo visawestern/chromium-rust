@@ -343,6 +343,23 @@ impl Evaluator<'_> {
                 Value::List(items) => env.set("configs", Value::List(items)),
                 _ => env.set("configs", Value::List(vec![])),
             }
+            // Стандартные переменные цели: в GN блок вызова видит их из
+            // объемлющей области цели. Здесь они задаются пустыми, чтобы
+            // `+=` в блоке не давал неизвестность; это записано в ограничениях.
+            for name in [
+                "sources",
+                "defines",
+                "include_dirs",
+                "cflags",
+                "ldflags",
+                "inputs",
+                "outputs",
+                "data",
+                "data_deps",
+                "public_configs",
+            ] {
+                env.set(name, Value::List(vec![]));
+            }
             if let Some(block) = block {
                 self.exec_stmts(block, env, dir, guard, file)?;
             }
