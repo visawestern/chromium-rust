@@ -176,15 +176,23 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
                     _ => Value::Unknown,
                 }
             }
-            "filter_exclude" if args.len() == 2 => {
+            "filter_include" if args.len() == 2 => {
                 let all = eval_expr(&args[0], env);
-                let excluded = eval_expr(&args[1], env);
-                match (all, excluded) {
-                    (Value::List(all), Value::List(excluded)) => Value::List(
-                        all.into_iter().filter(|x| !excluded.contains(x)).collect(),
-                    ),
+                let patterns = eval_expr(&args[1], env);
+                filter_values(all, patterns, true)
+            }
+            "get_path_info" if args.len() == 2 => {
+                let path = eval_expr(&args[0], env);
+                let what = eval_expr(&args[1], env);
+                match (path, what) {
+                    (Value::Str(path), Value::Str(what)) => path_info(&path, &what),
                     _ => Value::Unknown,
                 }
+            }
+            "filter_exclude" if args.len() == 2 => {
+                let all = eval_expr(&args[0], env);
+                let patterns = eval_expr(&args[1], env);
+                filter_values(all, patterns, false)
             }
             _ => Value::Unknown,
         },
@@ -197,6 +205,61 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
                 .unwrap_or(Value::Unknown),
             _ => Value::Unknown,
         },
+    }
+}
+
+/// Отбирает или исключает записи списка по шаблонам с `*`.
+///
+/// Вход: `all` — список; `patterns` — список шаблонов (`*.cc`, точное имя); `include` —
+/// отбирать совпавшие или исключать их.
+/// Выход: отфильтрованный список либо [`Value::Unknown`] при неверных видах.
+/// Зависимости: [`matches_pattern`]. Побочные эффекты: нет.
+fn filter_values(all: Value, patterns: Value, include: bool) -> Value {
+    match (all, patterns) {
+        (Value::List(all), Value::List(patterns)) => Value::List(
+            all.into_iter()
+                .filter(|item| {
+                    let matched = patterns.iter().any(|p| match (item, p) {
+                        (Value::Str(item), Value::Str(pattern)) => matches_pattern(item, pattern),
+                        _ => false,
+                    });
+                    matched == include
+                })
+                .collect(),
+        ),
+        _ => Value::Unknown,
+    }
+}
+
+/// Совпадает ли запись с шаблоном: `*` в начале или конце или точное равенство.
+///
+/// Вход: `text`; `pattern`.
+/// Выход: совпадение.
+/// Зависимости: нет. Побочные эффекты: нет.
+fn matches_pattern(text: &str, pattern: &str) -> bool {
+    if let Some(suffix) = pattern.strip_prefix('*') {
+        text.ends_with(suffix)
+    } else if let Some(prefix) = pattern.strip_suffix('*') {
+        text.starts_with(prefix)
+    } else {
+        text == pattern
+    }
+}
+
+/// Свойства пути для `get_path_info(путь, свойство)`.
+///
+/// Вход: `path`; `what` — `dir`, `name`, `extension`, `file_name` или `abspath`.
+/// Выход: значение свойства строкой; для `abspath` без корня проекта — неизвестность.
+/// Зависимости: нет. Побочные эффекты: нет.
+fn path_info(path: &str, what: &str) -> Value {
+    let (dir, file) = path.rsplit_once('/').unwrap_or(("", path));
+    let (stem, ext) = file.rsplit_once('.').unwrap_or((file, ""));
+    match what {
+        "dir" => Value::Str(dir.to_string()),
+        "name" => Value::Str(stem.to_string()),
+        "extension" => Value::Str(ext.to_string()),
+        "file_name" => Value::Str(file.to_string()),
+        _ => Value::Unknown,
     }
 }
 
@@ -615,6 +678,40 @@ mod tests {
             )],
         );
         assert_eq!(eval_expr(&defined, &with_scope), Value::Bool(true));
+    }
+
+    #[test]
+    fn filter_include_and_get_path_info() {
+        let e = env();
+        let filter = Expr::Call(
+            "filter_include".into(),
+            vec![
+                Expr::List(vec![
+                    Expr::Str("a.cc".into()),
+                    Expr::Str("b.h".into()),
+                    Expr::Str("c.cc".into()),
+                ]),
+                Expr::List(vec![Expr::Str("*.cc".into())]),
+            ],
+        );
+        assert_eq!(
+            eval_expr(&filter, &e),
+            Value::List(vec![Value::Str("a.cc".into()), Value::Str("c.cc".into())])
+        );
+        let info = |what: &str| {
+            eval_expr(
+                &Expr::Call(
+                    "get_path_info".into(),
+                    vec![Expr::Str("base/strings/x.cc".into()), Expr::Str(what.into())],
+                ),
+                &e,
+            )
+        };
+        assert_eq!(info("dir"), Value::Str("base/strings".into()));
+        assert_eq!(info("name"), Value::Str("x".into()));
+        assert_eq!(info("extension"), Value::Str("cc".into()));
+        assert_eq!(info("file_name"), Value::Str("x.cc".into()));
+        assert_eq!(info("abspath"), Value::Unknown);
     }
 
     #[test]

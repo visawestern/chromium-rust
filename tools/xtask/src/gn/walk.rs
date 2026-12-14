@@ -110,6 +110,8 @@ pub struct Evaluator<'a> {
     needed: BTreeSet<String>,
     /// Объявленные выходы целей: метка -> пути.
     target_outputs: BTreeMap<String, Vec<String>>,
+    /// Значения по умолчанию для видов целей и шаблонов (set_defaults).
+    defaults: BTreeMap<String, Vec<Stmt>>,
     /// Итоги исполнения импортов по (путь, отпечаток контекста).
     import_effects: BTreeMap<(String, String), ImportEffects>,
     /// Свободные переменные каждого импортируемого файла.
@@ -147,6 +149,7 @@ impl<'a> Evaluator<'a> {
             declared_deps: BTreeMap::new(),
             needed: BTreeSet::new(),
             target_outputs: BTreeMap::new(),
+            defaults: BTreeMap::new(),
             import_effects: BTreeMap::new(),
             free_vars: BTreeMap::new(),
             recordings: Vec::new(),
@@ -711,6 +714,17 @@ impl<'a> Evaluator<'a> {
         site: &Site<'_>,
     ) -> Result<(), String> {
         let (dir, guard, file) = (site.dir, site.guard, site.file);
+        if name == "set_defaults" {
+            // Значения по умолчанию для последующих целей указанного вида.
+            if let (Some(arg), Some(block)) = (args.first(), block) {
+                if let Value::Str(kind) = eval_expr(arg, env) {
+                    self.defaults.insert(kind, block.to_vec());
+                } else {
+                    self.note(file, guard, "set_defaults: вид цели не строка".to_string());
+                }
+            }
+            return Ok(());
+        }
         if name == "toolchain" {
             // Объявление новой цепочки инструментов: её окружение - текущее
             // плюс переопределения из toolchain_args.
@@ -823,7 +837,12 @@ impl<'a> Evaluator<'a> {
             for (key, value) in invoker_vars {
                 env.set(&format!("invoker.{key}"), value);
             }
-            let exec = self.exec_stmts(&body, env, dir, guard, file);
+            let exec = match self.defaults.get(name).cloned() {
+                Some(defaults) => self
+                    .exec_stmts(&defaults, env, dir, guard, file)
+                    .and_then(|()| self.exec_stmts(&body, env, dir, guard, file)),
+                None => self.exec_stmts(&body, env, dir, guard, file),
+            };
             env.pop_scope();
             env.pop_scope();
             exec?;
@@ -834,8 +853,8 @@ impl<'a> Evaluator<'a> {
             let kind = args.first().map(|a| eval_expr(a, env)).unwrap_or(Value::Unknown);
             let target = args.get(1).map(|a| eval_expr(a, env)).unwrap_or(Value::Unknown);
             return match (kind, target) {
-                (Value::Str(_kind), Value::Str(target)) => {
-                    self.exec_target(&target, block, env, site)
+                (Value::Str(kind), Value::Str(target)) => {
+                    self.exec_target(&kind, &target, block, env, site)
                 }
                 (kind, target) => {
                     self.note(
@@ -861,7 +880,7 @@ impl<'a> Evaluator<'a> {
                     return Ok(());
                 }
             };
-            return self.exec_target(&target, block, env, site);
+            return self.exec_target(name, &target, block, env, site);
         }
         // Неизвестный вызов с блоком: исполняется в отдежном окружении, а
         // объявленные внутри зависимости записываются как неизвестное место,
@@ -888,6 +907,7 @@ impl Evaluator<'_> {
     /// Побочные эффекты: пополняет граф.
     fn exec_target(
         &mut self,
+        kind: &str,
         target: &str,
         block: Option<&[Stmt]>,
         env: &mut Env,
@@ -900,11 +920,13 @@ impl Evaluator<'_> {
         env.set("deps", Value::List(vec![]));
         env.set("public_deps", Value::List(vec![]));
         self.target_stack.push(label.clone());
-        let exec = if let Some(block) = block {
-            self.exec_stmts(block, env, dir, site.guard, file)
-        } else {
-            Ok(())
-        };
+        let defaults = self.defaults.get(kind).cloned().unwrap_or_default();
+        let exec = self
+            .exec_stmts(&defaults, env, dir, site.guard, file)
+            .and_then(|()| match block {
+                Some(block) => self.exec_stmts(block, env, dir, site.guard, file),
+                None => Ok(()),
+            });
         self.target_stack.pop();
         env.pop_scope();
         exec?;

@@ -335,6 +335,22 @@ my_component("x") {
     }
 
     #[test]
+    fn set_defaults_apply_to_targets() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-sd-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "set_defaults(\"source_set\") {\n  deps = [ \"//d\" ]\n}\nsource_set(\"a\") {\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:a").unwrap();
+        let deps: Vec<&str> = graph.edges.iter().map(|e| e.to.as_str()).collect();
+        assert_eq!(deps, vec!["//d:d"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn toolchains_are_separate_contexts() {
         let root = std::env::temp_dir().join(format!("xtask-gn-tc-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
