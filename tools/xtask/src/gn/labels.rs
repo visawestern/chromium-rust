@@ -20,6 +20,19 @@ pub fn label_dir(label: &str) -> &str {
 /// Выход: полная метка `//путь:имя`.
 /// Зависимости: [`normalize_path`]. Побочные эффекты: нет.
 pub fn resolve_label(current_dir: &str, label: &str) -> String {
+    // Одна ведущая косая черта - абсолютный путь модели (корень = "/").
+    if let Some(rest) = label.strip_prefix('/') {
+        if !label.starts_with("//") {
+            let (path, name) = match rest.split_once(':') {
+                Some((p, n)) => (p.to_string(), Some(n.to_string())),
+                None => (rest.to_string(), None),
+            };
+            let path = normalize_path(&path);
+            let name =
+                name.unwrap_or_else(|| path.rsplit('/').next().unwrap_or(&path).to_string());
+            return format!("//{path}:{name}");
+        }
+    }
     let (path, name) = if let Some(rest) = label.strip_prefix("//") {
         match rest.split_once(':') {
             Some((p, n)) => (p.to_string(), Some(n.to_string())),
@@ -96,6 +109,13 @@ pub fn render(expr: &Expr) -> String {
 mod tests {
     use super::{label_dir, normalize_path, render, resolve_label};
     use crate::gn::parser::Expr;
+
+    #[test]
+    /// Проверяет, что метка с одной ведущей косой чертой считается от корня модели.
+    fn absolute_labels() {
+        assert_eq!(resolve_label("any/dir", "/base/x:y"), "//base/x:y");
+        assert_eq!(resolve_label("any/dir", "/base/x"), "//base/x:x");
+    }
 
     #[test]
     /// Проверяет нормализацию путей меток.

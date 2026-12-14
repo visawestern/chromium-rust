@@ -414,6 +414,7 @@ impl<'a> Evaluator<'a> {
         self.loaded_dirs
             .insert((rel_dir.clone(), self.current_toolchain.clone()));
         let mut env = args.clone();
+        env.set("__current_dir", Value::Str(rel_dir.clone()));
         self.exec_stmts(&stmts, &mut env, &rel_dir, "", &file)
     }
 

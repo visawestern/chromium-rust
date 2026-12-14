@@ -33,6 +33,13 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
         Expr::Scope(stmts) => eval_scope(stmts, env),
         Expr::Call(name, args) => match name.as_str() {
             "defined" if args.len() == 1 => defined(&args[0], env),
+            "getenv" if args.len() == 1 => match eval_expr(&args[0], env) {
+                Value::Str(name) => match std::env::var(&name) {
+                    Ok(value) => Value::Str(value),
+                    Err(_) => Value::Unknown,
+                },
+                _ => Value::Unknown,
+            },
             "string_replace" if args.len() == 3 => {
                 match (eval_expr(&args[0], env), eval_expr(&args[1], env), eval_expr(&args[2], env)) {
                     (Value::Str(s), Value::Str(from), Value::Str(to)) => {
@@ -90,13 +97,13 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
                 let path = eval_expr(&args[0], env);
                 let what = eval_expr(&args[1], env);
                 match (path, what) {
-                    (Value::Str(path), Value::Str(what)) => path_info(&path, &what),
+                    (Value::Str(path), Value::Str(what)) => path_info(&path, &what, env),
                     // Для списка путей GN применяет свойство к каждому элементу.
                     (Value::List(items), Value::Str(what)) => Value::List(
                         items
                             .into_iter()
                             .map(|item| match item {
-                                Value::Str(path) => path_info(&path, &what),
+                                Value::Str(path) => path_info(&path, &what, env),
                                 other => other,
                             })
                             .collect(),
@@ -212,7 +219,7 @@ fn rebase_path(input: &str, from: &str, to: Option<&str>) -> String {
 /// Вход: `path`; `what` — `dir`, `name`, `extension`, `file_name` или `abspath`.
 /// Выход: значение свойства строкой; для `abspath` без корня проекта — неизвестность.
 /// Зависимости: нет. Побочные эффекты: нет.
-fn path_info(path: &str, what: &str) -> Value {
+fn path_info(path: &str, what: &str, env: &Env) -> Value {
     let (dir, file) = path.rsplit_once('/').unwrap_or(("", path));
     let (stem, ext) = file.rsplit_once('.').unwrap_or((file, ""));
     match what {
@@ -223,10 +230,22 @@ fn path_info(path: &str, what: &str) -> Value {
         // Виртуальный абсолютный путь модели: корень проекта отображается в "/".
         // Это не путь файловой системы, а согласованное представление для
         // сравнений внутри разбора; записано в ограничениях.
-        "abspath" => Value::Str(format!(
-            "/{}",
-            crate::gn::labels::normalize_path(path).trim_start_matches('/')
-        )),
+        // Виртуальный абсолютный путь модели: корень проекта отображается в "/".
+        // Относительный путь считается от каталога текущего файла.
+        "abspath" => {
+            let base = match env.get("__current_dir") {
+                Value::Str(s) => s,
+                _ => String::new(),
+            };
+            let joined = if path.starts_with('/') {
+                path.trim_start_matches('/').to_string()
+            } else if base.is_empty() {
+                path.to_string()
+            } else {
+                format!("{base}/{path}")
+            };
+            Value::Str(format!("/{}", crate::gn::labels::normalize_path(&joined)))
+        }
         _ => Value::Unknown,
     }
 }

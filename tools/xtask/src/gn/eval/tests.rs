@@ -245,6 +245,21 @@
 
     /// Проверяет замену в строке и неизвестность при неверных видах.
     #[test]
+    /// Проверяет чтение переменной окружения и неизвестность для отсутствующей.
+    fn getenv_reads_environment() {
+        std::env::set_var("CHROMIUM_RUST_TEST_ENV_VAR", "значение");
+        let e = env();
+        let call = |name: &str| {
+            eval_expr(
+                &Expr::Call("getenv".into(), vec![Expr::Str(name.into())]),
+                &e,
+            )
+        };
+        assert_eq!(call("CHROMIUM_RUST_TEST_ENV_VAR"), Value::Str("значение".into()));
+        assert_eq!(call("CHROMIUM_RUST_TEST_ENV_VAR_MISSING_X"), Value::Unknown);
+    }
+
+    #[test]
     fn string_replace_works() {
         let e = env();
         let call = Expr::Call(
