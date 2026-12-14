@@ -32,6 +32,40 @@ struct RecordState {
     vars: Vec<(String, Value)>,
 }
 
+/// Краткая запись значения для трассировки: без вывода целых больших списков.
+///
+/// Вход: `value`.
+/// Выход: короткая строка: логическое, строка (до 80 знаков), список с числом
+/// записей и первыми тремя краткими, область с числом полей, неизвестность.
+/// Зависимости: [`Value`]. Побочные эффекты: нет.
+fn value_brief(value: &Value) -> String {
+    match value {
+        Value::Bool(b) => format!("логическое {b}"),
+        Value::Str(s) => {
+            let mut text: String = s.chars().take(80).collect();
+            if s.chars().count() > 80 {
+                text.push('…');
+            }
+            format!("строка {text:?}")
+        }
+        Value::List(items) => {
+            let head: Vec<String> = items.iter().take(3).map(value_brief).collect();
+            format!(
+                "список[{}] ({}{})",
+                items.len(),
+                head.join(", "),
+                if items.len() > 3 { ", …" } else { "" }
+            )
+        }
+        Value::Scope(fields) => format!(
+            "область[{}] {}",
+            fields.len(),
+            fields.keys().map(String::as_str).take(5).collect::<Vec<_>>().join(",")
+        ),
+        Value::Unknown => "НЕИЗВЕСТНО".to_string(),
+    }
+}
+
 /// Разделяет запись зависимости на метку и явную цепочку инструментов.
 ///
 /// Вход: `entry` — запись вида `//a:b` или `//a:b(//t:x)`.
@@ -108,6 +142,8 @@ pub struct Evaluator<'a> {
     declared_deps: BTreeMap<String, Vec<(String, String)>>,
     /// Нужные цели: достижимые от корневой.
     needed: BTreeSet<String>,
+    /// Остаток записей трассировки значений переменных.
+    trace_limit: usize,
     /// Объявленные выходы целей: метка -> пути.
     target_outputs: BTreeMap<String, Vec<String>>,
     /// Значения по умолчанию для видов целей и шаблонов (set_defaults).
@@ -148,6 +184,7 @@ impl<'a> Evaluator<'a> {
             dep_items: BTreeMap::new(),
             declared_deps: BTreeMap::new(),
             needed: BTreeSet::new(),
+            trace_limit: 300,
             target_outputs: BTreeMap::new(),
             defaults: BTreeMap::new(),
             import_effects: BTreeMap::new(),
@@ -409,6 +446,29 @@ impl<'a> Evaluator<'a> {
             e.declared = graph.targets.contains(&e.to);
         }
         graph
+    }
+
+    /// Печатает значение переменной, если включена трассировка `XTASK_TRACE_VAR`.
+    ///
+    /// Вход: `file`; `guard`; `name`; `value`.
+    /// Побочные эффекты: пишет в поток ошибок, ограничен числом записей.
+    fn trace_var(&mut self, file: &str, guard: &str, name: &str, value: &Value) {
+        if self.trace_limit == 0 {
+            return;
+        }
+        let Ok(filter) = std::env::var("XTASK_TRACE_VAR") else { return };
+        if !name.contains(filter.as_str()) {
+            return;
+        }
+        eprintln!(
+            "{file} [{}] {name} = {}",
+            if guard.is_empty() { "нет" } else { guard },
+            value_brief(value)
+        );
+        self.trace_limit -= 1;
+        if self.trace_limit == 0 {
+            eprintln!("… трассировка ограничена");
+        }
     }
 
     /// Записывает неизвестное место, считая повторы.
@@ -835,7 +895,9 @@ impl<'a> Evaluator<'a> {
             env.push_scope();
             env.set("target_name", Value::Str(target));
             for (key, value) in invoker_vars {
-                env.set(&format!("invoker.{key}"), value);
+                let name = format!("invoker.{key}");
+                self.trace_var(file, guard, &name, &value);
+                env.set(&name, value);
             }
             let exec = match self.defaults.get(name).cloned() {
                 Some(defaults) => self
@@ -1220,5 +1282,22 @@ mod substitute_tests {
             vec![Expr::Str(":unknown".into())],
         );
         assert_eq!(substitute_outputs(&expr, &map, "x"), expr);
+    }
+}
+
+#[cfg(test)]
+mod brief_tests {
+    use super::value_brief;
+    use crate::gn::eval::Value;
+
+    #[test]
+    fn brief_forms() {
+        assert_eq!(value_brief(&Value::Bool(true)), "логическое true");
+        assert_eq!(value_brief(&Value::Unknown), "НЕИЗВЕСТНО");
+        let long = "я".repeat(200);
+        let brief = value_brief(&Value::Str(long));
+        assert!(brief.chars().count() < 120, "длинная строка сокращается: {brief}");
+        let list = Value::List(vec![Value::Str("a".into()), Value::Str("b".into())]);
+        assert_eq!(value_brief(&list), "список[2] (строка \"a\", строка \"b\")");
     }
 }
