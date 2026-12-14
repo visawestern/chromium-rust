@@ -217,10 +217,34 @@ pub fn resolve_label(current_dir: &str, label: &str) -> String {
             None => (joined, None),
         }
     };
+    let path = normalize_path(&path);
     let name = name.unwrap_or_else(|| {
         path.rsplit('/').next().unwrap_or(&path).to_string()
     });
     format!("//{path}:{name}")
+}
+
+/// Приводит путь метки к обычному виду: без `.`, без `..` и без пустых частей.
+///
+/// Вход: `path` — путь через косую черту, возможно с хвостами `../`.
+/// Выход: нормализованный путь. Переход выше корня сохраняется как есть,
+/// чтобы не менять смысл молча.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub fn normalize_path(path: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for component in path.split('/') {
+        match component {
+            "" | "." => {}
+            ".." => match parts.last() {
+                Some(last) if *last != ".." => {
+                    parts.pop();
+                }
+                _ => parts.push(".."),
+            },
+            other => parts.push(other),
+        }
+    }
+    parts.join("/")
 }
 
 /// Печатает выражение обратно в вид условия-стража.
@@ -328,6 +352,22 @@ source_set("t2") { deps = mode }
         assert_eq!(deps_of("//:t1"), vec!["//on:on"]);
         assert_eq!(deps_of("//:t2"), vec!["//off:off"], "изменённый контекст обязан исполниться заново");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn paths_are_normalized() {
+        use super::normalize_path;
+        assert_eq!(normalize_path("a/b/../c"), "a/c");
+        assert_eq!(normalize_path("a/./b"), "a/b");
+        assert_eq!(normalize_path("a//b"), "a/b");
+        assert_eq!(normalize_path("a/../.."), "..");
+        assert_eq!(
+            resolve_label(
+                "third_party/pdfium",
+                "testing/pdfium_test/../png_codec/../../core/fxcrt"
+            ),
+            "//third_party/pdfium/core/fxcrt:fxcrt"
+        );
     }
 
     #[test]
