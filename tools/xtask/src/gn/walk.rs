@@ -90,6 +90,8 @@ pub struct Evaluator<'a> {
     declared_deps: BTreeMap<String, Vec<(String, String)>>,
     /// Нужные цели: достижимые от корневой.
     needed: BTreeSet<String>,
+    /// Объявленные выходы целей: метка -> пути.
+    target_outputs: BTreeMap<String, Vec<String>>,
     /// Итоги исполнения импортов по (путь, отпечаток контекста).
     import_effects: BTreeMap<(String, String), ImportEffects>,
     /// Свободные переменные каждого импортируемого файла.
@@ -123,6 +125,7 @@ impl<'a> Evaluator<'a> {
             dep_items: BTreeMap::new(),
             declared_deps: BTreeMap::new(),
             needed: BTreeSet::new(),
+            target_outputs: BTreeMap::new(),
             import_effects: BTreeMap::new(),
             free_vars: BTreeMap::new(),
             recordings: Vec::new(),
@@ -144,6 +147,16 @@ impl<'a> Evaluator<'a> {
         // сгенерированную конфигурацию получения: они задают глобальные
         // значения (например, build_with_chromium) до всех целей.
         let mut base = args.clone();
+        // Корневые каталоги генерации: первый каталог сборки проекта.
+        for (name, value) in [
+            ("root_build_dir", "//out/ref"),
+            ("root_out_dir", "//out/ref"),
+            ("root_gen_dir", "//out/ref/gen"),
+        ] {
+            if !base.contains(name) {
+                base.set(name, Value::Str(value.to_string()));
+            }
+        }
         self.exec_gn_file(&mut base, "build/config/gclient_args.gni")?;
         self.exec_buildconfig(&mut base)?;
         let args = &base;
@@ -424,6 +437,8 @@ impl<'a> Evaluator<'a> {
         for stmt in stmts {
             match stmt {
                 Stmt::Assign(name, op, expr) => {
+                    let expr =
+                        &substitute_outputs(expr, &self.target_outputs, dir);
                     // Внутри declare_args значение по умолчанию не перекрывает
                     // уже заданное владельцем.
                     if self.declare_args > 0 && op == "=" && env.contains(name) {
@@ -783,12 +798,73 @@ impl Evaluator<'_> {
         self.target_stack.pop();
         env.pop_scope();
         exec?;
+        if let Value::List(items) = env.get("outputs") {
+            let outputs: Vec<String> = items
+                .into_iter()
+                .filter_map(|v| if let Value::Str(s) = v { Some(s) } else { None })
+                .collect();
+            if !outputs.is_empty() {
+                self.target_outputs.insert(label.clone(), outputs);
+            }
+        }
         if let Some(items) = self.dep_items.remove(&label) {
             // Цель объявлена, но нужной ещё не стала: зависимости хранятся и
             // раскрываются, когда на цель действительно сошлётся граф.
             self.declared_deps.entry(label).or_default().extend(items);
         }
         Ok(())
+    }
+}
+
+/// Заменяет вызовы `get_target_outputs(<метка>)` на их значения из карты выходов.
+///
+/// Вход: `expr`; `outputs` — объявленные выходы целей; `dir` — каталог файла для
+/// разрешения относительных меток.
+/// Выход: выражение с подставленными списками; неизвестные вызовы остаются как есть.
+/// Зависимости: [`resolve_label`]. Побочные эффекты: нет.
+fn substitute_outputs(
+    expr: &Expr,
+    outputs: &BTreeMap<String, Vec<String>>,
+    dir: &str,
+) -> Expr {
+    match expr {
+        Expr::Call(name, args) if name == "get_target_outputs" && args.len() == 1 => {
+            if let Expr::Str(label) = &args[0] {
+                let full = resolve_label(dir, label);
+                if let Some(list) = outputs.get(&full) {
+                    return Expr::List(list.iter().map(|s| Expr::Str(s.clone())).collect());
+                }
+            }
+            expr.clone()
+        }
+        Expr::Call(name, args) => Expr::Call(
+            name.clone(),
+            args.iter().map(|a| substitute_outputs(a, outputs, dir)).collect(),
+        ),
+        Expr::List(items) => {
+            Expr::List(items.iter().map(|a| substitute_outputs(a, outputs, dir)).collect())
+        }
+        Expr::Binary(op, l, r) => Expr::Binary(
+            op.clone(),
+            Box::new(substitute_outputs(l, outputs, dir)),
+            Box::new(substitute_outputs(r, outputs, dir)),
+        ),
+        Expr::Unary(op, inner) => Expr::Unary(
+            op.clone(),
+            Box::new(substitute_outputs(inner, outputs, dir)),
+        ),
+        Expr::Scope(stmts) => Expr::Scope(
+            stmts
+                .iter()
+                .map(|s| match s {
+                    Stmt::Assign(n, o, e) => {
+                        Stmt::Assign(n.clone(), o.clone(), substitute_outputs(e, outputs, dir))
+                    }
+                    other => other.clone(),
+                })
+                .collect(),
+        ),
+        other => other.clone(),
     }
 }
 
@@ -981,4 +1057,36 @@ fn mentions_deps(stmts: &[Stmt]) -> bool {
         Stmt::Foreach { body, .. } => mentions_deps(body),
         _ => false,
     })
+}
+
+#[cfg(test)]
+mod substitute_tests {
+    use super::substitute_outputs;
+    use crate::gn::parser::Expr;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn replaces_known_target_outputs() {
+        let mut map = BTreeMap::new();
+        map.insert("//x:gen".to_string(), vec!["a.cc".to_string(), "b.h".to_string()]);
+        let expr = Expr::Call(
+            "get_target_outputs".into(),
+            vec![Expr::Str(":gen".into())],
+        );
+        let out = substitute_outputs(&expr, &map, "x");
+        assert_eq!(
+            out,
+            Expr::List(vec![Expr::Str("a.cc".into()), Expr::Str("b.h".into())])
+        );
+    }
+
+    #[test]
+    fn keeps_unknown_calls() {
+        let map = BTreeMap::new();
+        let expr = Expr::Call(
+            "get_target_outputs".into(),
+            vec![Expr::Str(":unknown".into())],
+        );
+        assert_eq!(substitute_outputs(&expr, &map, "x"), expr);
+    }
 }
