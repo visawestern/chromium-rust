@@ -61,6 +61,8 @@ pub struct Graph {
     pub import_hits: usize,
     /// Промахов кэша импортов.
     pub import_misses: usize,
+    /// Импортов без кэша из-за большого контекста.
+    pub import_uncached: usize,
 }
 
 impl Graph {

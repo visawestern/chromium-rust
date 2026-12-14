@@ -97,6 +97,8 @@ pub struct Evaluator<'a> {
     import_hits: usize,
     /// Промахов кэша импортов.
     import_misses: usize,
+    /// Импортов без кэша из-за большого контекста.
+    import_uncached: usize,
 }
 
 impl<'a> Evaluator<'a> {
@@ -120,6 +122,7 @@ impl<'a> Evaluator<'a> {
             recordings: Vec::new(),
             import_hits: 0,
             import_misses: 0,
+            import_uncached: 0,
         }
     }
 
@@ -201,6 +204,7 @@ impl<'a> Evaluator<'a> {
             files_parsed: self.files_parsed,
             import_hits: self.import_hits,
             import_misses: self.import_misses,
+            import_uncached: self.import_uncached,
         };
         for e in &mut graph.edges {
             e.declared = graph.targets.contains(&e.to);
@@ -258,16 +262,17 @@ impl<'a> Evaluator<'a> {
     /// Отпечаток контекста импорта: значения свободных переменных файла.
     ///
     /// Вход: `key`; `stmts`; `env`.
-    /// Выход: sha256 строк «имя\tзначение».
+    /// Выход: sha256 строк «имя\tзначение» либо отсутствие, если значение
+    /// хотя бы одной свободной переменной слишком велико для дешёвого отпечатка.
     /// Ошибки: нет.
-    /// Зависимости: [`free_vars`], [`value_fingerprint`], [`crate::hash::sha256_hex`].
+    /// Зависимости: [`free_vars`], [`value_fingerprint`], [`is_small`], [`crate::hash::sha256_hex`].
     /// Побочные эффекты: пополняет кэш свободных переменных.
     fn context_fingerprint(
         &mut self,
         key: &str,
         stmts: &[Stmt],
         env: &Env,
-    ) -> Result<String, String> {
+    ) -> Result<Option<String>, String> {
         let free = match self.free_vars.get(key) {
             Some(list) => list.clone(),
             None => {
@@ -278,16 +283,22 @@ impl<'a> Evaluator<'a> {
         };
         let mut text = String::new();
         for name in &free {
-            text.push_str(name);
-            text.push('\t');
             let value_text = match env.get_ref(name) {
-                Some(value) => value_fingerprint(value),
+                Some(value) => {
+                    let mut budget = 64usize;
+                    if !is_small(value, &mut budget) {
+                        return Ok(None);
+                    }
+                    value_fingerprint(value)
+                }
                 None => "u".to_string(),
             };
+            text.push_str(name);
+            text.push('\t');
             text.push_str(&value_text);
             text.push('\n');
         }
-        Ok(crate::hash::sha256_hex(text.as_bytes()))
+        Ok(Some(crate::hash::sha256_hex(text.as_bytes())))
     }
 
     /// Исполняет список записей в заданном окружении.
@@ -389,29 +400,44 @@ impl<'a> Evaluator<'a> {
                     // заменяется точным повторением записанного итога:
                     // отпечаток контекста считается по свободным переменным.
                     let fingerprint = self.context_fingerprint(&key, &stmts, env)?;
-                    let cache_key = (key.clone(), fingerprint);
-                    if let Some(effects) = self.import_effects.get(&cache_key) {
-                        self.import_hits += 1;
-                        for (name, value) in &effects.vars {
-                            env.set(name, value.clone());
+                    let cache_key = fingerprint.map(|fp| (key.clone(), fp));
+                    if let Some(cache_key) = &cache_key {
+                        if let Some(effects) = self.import_effects.get(cache_key) {
+                            self.import_hits += 1;
+                            for (name, value) in &effects.vars {
+                                env.set(name, value.clone());
+                            }
+                            continue;
                         }
-                        continue;
+                        self.import_misses += 1;
+                    } else {
+                        // Контекст слишком велик для дешёвого отпечатка:
+                        // честно исполняем без кэша, а не кэшируем вслепую.
+                        self.import_uncached += 1;
                     }
-                    self.import_misses += 1;
                     let import_dir = key
                         .strip_prefix("//")
                         .and_then(|p| p.rsplit_once('/'))
                         .map(|(d, _)| d.to_string())
                         .unwrap_or_default();
                     let import_file = key.strip_prefix("//").unwrap_or(&key).to_string();
-                    self.recordings.push(RecordState {
-                        base_depth: env.depth(),
-                        vars: Vec::new(),
-                    });
+                    let recording = cache_key.is_some();
+                    if recording {
+                        self.recordings.push(RecordState {
+                            base_depth: env.depth(),
+                            vars: Vec::new(),
+                        });
+                    }
                     let exec = self.exec_stmts(&stmts, env, &import_dir, guard, &import_file);
-                    let rec = self.recordings.pop().expect("запись добавлена выше");
-                    exec?;
-                    self.import_effects.insert(cache_key, ImportEffects { vars: rec.vars });
+                    if recording {
+                        let rec = self.recordings.pop().expect("запись добавлена выше");
+                        exec?;
+                        if let Some(cache_key) = cache_key {
+                            self.import_effects.insert(cache_key, ImportEffects { vars: rec.vars });
+                        }
+                    } else {
+                        exec?;
+                    }
                 }
                 Stmt::Foreach { var, list, body } => match eval_expr(list, env) {
                     Value::List(items) => {
@@ -602,6 +628,25 @@ fn value_fingerprint(value: &Value) -> String {
             format!("l:[{}]", inner.join(","))
         }
         Value::Unknown => "u".to_string(),
+    }
+}
+
+/// Укладывается ли значение в небольшой предел, чтобы отпечаток был дешёвым.
+///
+/// Вход: `value`; `budget` — оставшееся число элементов.
+/// Выход: да, если строки не длиннее 64 знаков и всего элементов не больше бюджета.
+/// Зависимости: [`Value`]. Побочные эффекты: уменьшает `budget`.
+fn is_small(value: &Value, budget: &mut usize) -> bool {
+    match value {
+        Value::Bool(_) | Value::Unknown => true,
+        Value::Str(s) => s.len() <= 64,
+        Value::List(items) => {
+            if items.len() > *budget {
+                return false;
+            }
+            *budget -= items.len();
+            items.iter().all(|item| is_small(item, budget))
+        }
     }
 }
 
