@@ -391,8 +391,18 @@ impl<'a> Evaluator<'a> {
         scout.contexts = self.contexts.clone();
         let mut pre_env = args.clone();
         scout.exec_stmts(&stmts, &mut pre_env, &rel_dir, "", &file)?;
+        let mut runtime_enabled_seen = false;
         for (label, outputs) in scout.target_outputs {
+            if label.contains("runtime_enabled") {
+                runtime_enabled_seen = true;
+            }
             self.target_outputs.insert(label, outputs);
+        }
+        if std::env::var("XTASK_TRACE_PREPASS").is_ok() {
+            eprintln!(
+                "предварительный проход {file}: выходов {}, runtime_enabled: {runtime_enabled_seen}",
+                self.target_outputs.len()
+            );
         }
         if std::env::var("XTASK_TRACE_PREPASS").is_ok() {
             eprintln!(

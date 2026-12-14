@@ -145,7 +145,10 @@ impl Evaluator<'_> {
                         exec?;
                     }
                 }
-                Stmt::Foreach { var, list, body } => match eval_expr(list, env) {
+                Stmt::Foreach { var, list, body } => match eval_expr(
+                    &substitute_outputs(list, &self.target_outputs, dir),
+                    env,
+                ) {
                     Value::List(items) => {
                         let saved = env.get(var);
                         for item in items {
@@ -158,6 +161,7 @@ impl Evaluator<'_> {
                 },
                 Stmt::If { cond, then_branch, else_branch } => {
                     let text = render(cond);
+                    let cond = &substitute_outputs(cond, &self.target_outputs, dir);
                     let value = truthiness(&eval_expr(cond, env));
                     if let Ok(filter) = std::env::var("XTASK_TRACE_IF") {
                         if file.contains(filter.as_str()) {
