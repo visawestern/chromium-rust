@@ -3,6 +3,7 @@
 //! (64-битная целевая схема эталона).
 
 pub mod heap_object;
+pub mod instance_type;
 pub mod map_word;
 pub mod slots;
 pub mod slots_heap;
