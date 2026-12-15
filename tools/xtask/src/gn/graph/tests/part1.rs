@@ -239,6 +239,42 @@ source_set("x") {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Вложенная цепочка шаблонов цепочек: явные поля toolchain_args
+    /// внутреннего объёма доходят до контекста (как apple rust host toolchain).
+    #[test]
+    fn nested_toolchain_args_reach_context() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-ntc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in ["y", "w", "m"] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        std::fs::write(
+            root.join("tc.gni"),
+            "template(\"single_tc\") {\n  toolchain(target_name) {\n    forward_variables_from(invoker, \"*\", [ \"toolchain_args\" ])\n    toolchain_args = {\n      forward_variables_from(invoker.toolchain_args, \"*\")\n      host_toolchain = \"default\"\n    }\n  }\n}\ntemplate(\"wrapper_tc\") {\n  single_tc(target_name) {\n    forward_variables_from(invoker, \"*\", [ \"toolchain_args\" ])\n    toolchain_args = {\n      forward_variables_from(invoker.toolchain_args, \"*\")\n      host_flag = true\n    }\n  }\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "import(\"//tc.gni\")\nwrapper_tc(\"host\") {\n  toolchain_args = {\n    current_cpu = \"x64\"\n  }\n}\nsource_set(\"x\") {\n  deps = [ \"//y(//:host)\" ]\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("y/BUILD.gn"),
+            "source_set(\"y\") {\n  if (host_flag) {\n    deps = [ \"//w\" ]\n  } else {\n    deps = [ \"//m\" ]\n  }\n}\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("w/BUILD.gn"), "source_set(\"w\") {}\n").unwrap();
+        std::fs::write(root.join("m/BUILD.gn"), "source_set(\"m\") {}\n").unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:x").unwrap();
+        let edges: Vec<(&str, &str)> =
+            graph.edges.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect();
+        assert!(
+            edges.contains(&("//y:y(//:host)", "//w:w(//:host)")),
+            "host_flag из вложенного toolchain_args действует: {edges:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Проверяет разрешение относительного импорта от каталога файла.
     #[test]
     fn template_invocation_scope_has_target_defaults() {

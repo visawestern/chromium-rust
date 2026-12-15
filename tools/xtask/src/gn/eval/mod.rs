@@ -409,6 +409,42 @@ fn exec_simple(stmts: &[Stmt], env: &mut Env) {
                     None => {}
                 }
             }
+            // В области-литерале переносит поля исходной области в текущую,
+            // как forward_variables_from в GN (нужно для toolchain_args).
+            Stmt::Call { name, args, .. } if name == "forward_variables_from" => {
+                if let Some(source) = args.first().and_then(|a| match eval_expr(a, env) {
+                    Value::Scope(fields) => Some(fields),
+                    _ => None,
+                }) {
+                    let mut include_all = false;
+                    let mut names: Vec<String> = Vec::new();
+                    let mut exclude: Vec<String> = Vec::new();
+                    for (index, arg) in args.iter().enumerate().skip(1) {
+                        match eval_expr(arg, env) {
+                            Value::Str(s) if s == "*" => include_all = true,
+                            Value::List(items) => {
+                                let list: Vec<String> = items
+                                    .into_iter()
+                                    .filter_map(|v| {
+                                        if let Value::Str(s) = v { Some(s) } else { None }
+                                    })
+                                    .collect();
+                                if index == 1 {
+                                    names.extend(list);
+                                } else {
+                                    exclude.extend(list);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    for (key, value) in source {
+                        if !exclude.contains(&key) && (include_all || names.contains(&key)) {
+                            env.set(&key, value);
+                        }
+                    }
+                }
+            }
             _ => {}
         }
     }
