@@ -1,6 +1,7 @@
 //! Значения выражений GN и послойное окружение вычисления.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 /// Значение выражения GN.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,13 +21,15 @@ pub enum Value {
 /// большие списки исходников не копируются на каждом вызове шаблона.
 #[derive(Debug, Clone, Default)]
 pub struct Env {
-    layers: Vec<BTreeMap<String, Value>>,
+    // Слои разделяются через Rc: клонирование окружения дёшево, а запись
+    // в верхний слой при общем владении копирует только этот слой.
+    layers: Vec<Rc<BTreeMap<String, Value>>>,
 }
 
 impl Env {
     /// Пустое окружение с одним слоем.
     pub fn new() -> Self {
-        Env { layers: vec![BTreeMap::new()] }
+        Env { layers: vec![Rc::new(BTreeMap::new())] }
     }
 
     /// Окружение из готовых значений.
@@ -62,7 +65,7 @@ impl Env {
     pub fn take_top(&mut self, name: &str) -> Value {
         self.layers
             .last_mut()
-            .and_then(|layer| layer.remove(name))
+            .and_then(|layer| Rc::make_mut(layer).remove(name))
             .unwrap_or(Value::Unknown)
     }
 
@@ -79,7 +82,7 @@ impl Env {
     /// Записывает переменную в верхний слой.
     pub fn set(&mut self, name: &str, value: Value) {
         if let Some(layer) = self.layers.last_mut() {
-            layer.insert(name.to_string(), value);
+            Rc::make_mut(layer).insert(name.to_string(), value);
         }
     }
 
@@ -92,7 +95,7 @@ impl Env {
     pub fn with_prefix(&self, prefix: &str) -> BTreeMap<String, Value> {
         let mut found = BTreeMap::new();
         for layer in &self.layers {
-            for (key, value) in layer {
+            for (key, value) in layer.iter() {
                 if let Some(rest) = key.strip_prefix(prefix) {
                     found.insert(rest.to_string(), value.clone());
                 }
@@ -109,7 +112,7 @@ impl Env {
     pub fn with_prefix_in_layer(&self, prefix: &str, layer: usize) -> BTreeMap<String, Value> {
         let mut found = BTreeMap::new();
         if let Some(layer_map) = self.layers.get(layer) {
-            for (key, value) in layer_map {
+            for (key, value) in layer_map.iter() {
                 if let Some(rest) = key.strip_prefix(prefix) {
                     found.insert(rest.to_string(), value.clone());
                 }
@@ -127,7 +130,7 @@ impl Env {
         for layer in self.layers.iter().rev() {
             if layer.keys().any(|k| k.starts_with(prefix)) {
                 let mut found = BTreeMap::new();
-                for (key, value) in layer {
+                for (key, value) in layer.iter() {
                     if let Some(rest) = key.strip_prefix(prefix) {
                         found.insert(rest.to_string(), value.clone());
                     }
@@ -143,6 +146,7 @@ impl Env {
         self.layers.last().expect("у окружения всегда есть слой")
     }
 
+
     /// Число слоёв окружения.
     pub fn depth(&self) -> usize {
         self.layers.len()
@@ -150,7 +154,7 @@ impl Env {
 
     /// Открывает новый слой без копирования значений.
     pub fn push_scope(&mut self) {
-        self.layers.push(BTreeMap::new());
+        self.layers.push(Rc::new(BTreeMap::new()));
     }
 
     /// Закрывает верхний слой; последний слой не закрывается.
