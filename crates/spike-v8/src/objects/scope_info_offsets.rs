@@ -4,6 +4,7 @@
 
 use super::function_kind::{is_default_constructor, FunctionKind};
 use super::scope_info::*;
+use super::smi::from_int;
 use super::tagged::{HeapObject, Object, ScopeInfo, Smi, Tagged};
 use super::tagged_field::{WriteBarrierHook, WriteBarrierMode};
 
@@ -478,6 +479,21 @@ pub unsafe fn module_variable_count(info: Tagged<ScopeInfo>) -> i32 {
     unsafe {
         debug_assert!(matches!(scope_type(info), ScopeType::Module));
         tail_member_at(info, 0).load().unchecked_cast::<Smi>().value()
+    }
+}
+
+/// Записывает счёт модульных переменных в слот 0 хвоста (set_module_variable_count).
+///
+/// Вход: `info`; `value`. Выход: нет.
+/// Зависимости: [`tail_member_at`]. Побочные эффекты: записывает слот 0.
+///
+/// # Safety
+/// Объект обязан быть валидным изменяемым ScopeInfo; требование безопасности.
+pub unsafe fn set_module_variable_count(info: Tagged<ScopeInfo>, value: i32) {
+    // SAFETY: контракт функции — валидный изменяемый scope info.
+    unsafe {
+        debug_assert!(matches!(scope_type(info), ScopeType::Module));
+        tail_member_at(info, 0).store_no_write_barrier(from_int(value).unchecked_cast());
     }
 }
 

@@ -36,6 +36,7 @@ pub mod name;
 pub mod oddball;
 pub mod seq_one_byte_string;
 pub mod scope_info;
+pub mod scope_info_entries;
 pub mod scope_info_locals;
 pub mod scope_info_offsets;
 pub mod seq_two_byte_string;
