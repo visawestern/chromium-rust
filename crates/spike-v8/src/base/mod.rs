@@ -2,6 +2,7 @@
 
 pub mod bit_field;
 pub mod bits;
+pub mod bounds;
 pub mod hashing;
 pub mod logging;
 pub mod strong_alias;

@@ -226,6 +226,7 @@ mod tests {
     /// Проверяет признак сильного алиаса и совместимость с обёртками из эталона.
     #[test]
     fn alias_trait_recognition() {
+        /// Требует реализацию признака сильного алиаса для типа `T`.
         fn assert_alias<T: IsStrongAlias>() {}
         assert_alias::<StrongAlias<OtherTag, u64>>();
         assert_alias::<StrongAlias<HeapObjectSizeTag, bool>>();
