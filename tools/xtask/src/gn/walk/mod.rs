@@ -55,6 +55,7 @@ struct Site<'a> {
 
 /// Виды вызовов, объявляющих цели GN.
 const TARGET_KINDS: &[&str] = &[
+    "config",
     "executable",
     "static_library",
     "shared_library",
