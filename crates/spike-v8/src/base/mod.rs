@@ -6,5 +6,6 @@ pub mod bounds;
 pub mod enum_set;
 pub mod hashing;
 pub mod logging;
+pub mod memcopy;
 pub mod strong_alias;
 pub mod vector;
