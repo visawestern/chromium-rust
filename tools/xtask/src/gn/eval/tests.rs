@@ -405,6 +405,10 @@
         );
         assert_eq!(call("//media/mojo/mojom", "name"), Value::Str("mojom".into()));
         assert_eq!(
+            call("//a/b:", "label_no_toolchain"),
+            Value::Str("//a/b:b".into())
+        );
+        assert_eq!(
             call("//media/mojo/mojom/", "label_no_toolchain"),
             Value::Str("//media/mojo/mojom:mojom".into())
         );

@@ -38,11 +38,16 @@ fn canonical_label(target: &str, env: &Env) -> String {
         _ => String::new(),
     };
     if let Some(rest) = target.strip_prefix("//") {
-        if rest.contains(':') {
-            target.to_string()
-        } else {
-            let last = rest.rsplit('/').next().unwrap_or(rest);
-            format!("{target}:{last}")
+        match rest.split_once(':') {
+            Some((d, "")) => {
+                let last = d.rsplit('/').next().unwrap_or(d);
+                format!("//{d}:{last}")
+            }
+            Some(_) => target.to_string(),
+            None => {
+                let last = rest.rsplit('/').next().unwrap_or(rest);
+                format!("{target}:{last}")
+            }
         }
     } else if let Some(name) = target.strip_prefix(':') {
         if cur.is_empty() {
@@ -51,6 +56,11 @@ fn canonical_label(target: &str, env: &Env) -> String {
             format!("//{cur}:{name}")
         }
     } else if let Some((d, n)) = target.rsplit_once(':') {
+        let n = if n.is_empty() {
+            d.rsplit('/').next().unwrap_or(d)
+        } else {
+            n
+        };
         if cur.is_empty() {
             format!("//{d}:{n}")
         } else {

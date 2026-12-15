@@ -127,6 +127,18 @@ pub fn dispatch(args: &[String], root: &Path) -> Result<ExitCode, String> {
                 // Достижимые цели: с чем сравнивается замыкание настоящего GN.
                 let mut text = String::new();
                 for label in &graph.reachable {
+                    // Как вывод настоящего GN: без самой корневой цели и без
+                    // определений цепочек инструментов.
+                    let is_toolchain = graph
+                        .target_kinds
+                        .get(label)
+                        .map(|k| k == "toolchain")
+                        .unwrap_or(false);
+                    let is_anchor = label == &anchor
+                        || label.starts_with(&format!("{anchor}("));
+                    if is_toolchain || is_anchor {
+                        continue;
+                    }
                     text.push_str(label);
                     text.push('\n');
                 }

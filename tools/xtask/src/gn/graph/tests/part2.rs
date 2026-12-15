@@ -298,6 +298,28 @@ use crate::gn::graph::build_graph;
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Запись метки с пустым именем (`//x:`) разрешается в имя каталога.
+    #[test]
+    fn empty_name_label_resolves_to_dir_name() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-enl-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("x")).unwrap();
+        std::fs::write(root.join("x/BUILD.gn"), "group(\"x\") {}\n").unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "group(\"g\") {\n  deps = [ \"//x:\" ]\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:g").unwrap();
+        let edges: Vec<(&str, &str)> =
+            graph.edges.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect();
+        assert!(
+            edges.contains(&("//:g", "//x:x")),
+            "пустое имя метки разрешилось: {edges:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Проверяет, что BUILDCONFIG исполняется первым.
     #[test]
     fn buildconfig_is_executed_first() {

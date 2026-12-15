@@ -316,6 +316,9 @@ impl Evaluator<'_> {
                     }
                     tenv.set("current_toolchain", Value::Str(toolchain_label.clone()));
                 }
+                self.target_kinds
+                    .entry(toolchain_label.clone())
+                    .or_insert_with(|| "toolchain".to_string());
                 self.contexts.entry(toolchain_label).or_insert(tenv);
             }
             return Ok(());

@@ -29,7 +29,7 @@ pub fn resolve_label(current_dir: &str, label: &str) -> String {
             };
             let path = normalize_path(&path);
             let name =
-                name.unwrap_or_else(|| path.rsplit('/').next().unwrap_or(&path).to_string());
+                name.filter(|n| !n.is_empty()).unwrap_or_else(|| path.rsplit('/').next().unwrap_or(&path).to_string());
             return format!("//{path}:{name}");
         }
     }
@@ -53,7 +53,7 @@ pub fn resolve_label(current_dir: &str, label: &str) -> String {
         }
     };
     let path = normalize_path(&path);
-    let name = name.unwrap_or_else(|| path.rsplit('/').next().unwrap_or(&path).to_string());
+    let name = name.filter(|n| !n.is_empty()).unwrap_or_else(|| path.rsplit('/').next().unwrap_or(&path).to_string());
     format!("//{path}:{name}")
 }
 

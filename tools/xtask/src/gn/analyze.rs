@@ -128,32 +128,37 @@ pub fn is_test_label(label: &str) -> bool {
 
 /// Цели, достижимые только через тестовые цели.
 ///
-/// Вход: `edges`.
-/// Выход: нетестовые метки, достижимые из тестовых целей, но недостижимые
-/// из продуктовых корней (нетестовые метки без входящих рёбер).
-/// Зависимости: [`reachable_from`], [`is_test_label`]. Побочные эффекты: нет.
+/// Вход: edges.
+/// Выход: нетестовые метки, у которых нет пути от продуктовых корней
+/// (нетестовые метки без входящих рёбер), избегающего тестовых целей.
+/// Зависимости: is_test_label. Побочные эффекты: нет.
 pub fn test_only_targets(edges: &[Edge]) -> BTreeSet<String> {
     let mut nodes: BTreeSet<String> = BTreeSet::new();
     let mut has_incoming: BTreeSet<String> = BTreeSet::new();
+    let mut adjacency: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for e in edges {
         nodes.insert(e.from.clone());
         nodes.insert(e.to.clone());
         has_incoming.insert(e.to.clone());
+        adjacency.entry(e.from.as_str()).or_default().push(e.to.as_str());
     }
-    let test_roots: BTreeSet<String> =
-        nodes.iter().filter(|l| is_test_label(l)).cloned().collect();
-    let product_roots: BTreeSet<String> = nodes
-        .iter()
-        .filter(|l| !is_test_label(l) && !has_incoming.contains(*l))
-        .cloned()
-        .collect();
-    let from_test = reachable_from(edges, &test_roots);
-    let from_product = reachable_from(edges, &product_roots);
-    from_test
-        .difference(&from_product)
-        .filter(|l| !is_test_label(l))
-        .cloned()
-        .collect()
+    let mut product: BTreeSet<String> = BTreeSet::new();
+    let mut queue: VecDeque<String> = VecDeque::new();
+    for node in &nodes {
+        if !is_test_label(node) && !has_incoming.contains(node) && product.insert(node.clone()) {
+            queue.push_back(node.clone());
+        }
+    }
+    while let Some(cur) = queue.pop_front() {
+        if let Some(nexts) = adjacency.get(cur.as_str()) {
+            for next in nexts {
+                if !is_test_label(next) && product.insert((*next).to_string()) {
+                    queue.push_back((*next).to_string());
+                }
+            }
+        }
+    }
+    nodes.difference(&product).filter(|l| !is_test_label(l)).cloned().collect()
 }
 
 /// Сильно связные группы целей размером больше одной.
