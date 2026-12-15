@@ -60,12 +60,12 @@ pub trait RelaxedStore: Copy {
     /// Записывает значение по указателю с расслабленным порядком.
     ///
     /// # Safety
-    /// Указатель обязан быть валидным и выровненным для Self.
+    /// Указатель обязан быть валидным и выровненным для Self; это требование безопасности.
     unsafe fn relaxed_store_at(ptr: *mut Self, value: Self);
     /// Заполняет `count` элементов значением с расслабленным порядком.
     ///
     /// # Safety
-    /// Указатель обязан быть валиден на count элементов Self.
+    /// Указатель обязан быть валиден на count элементов Self; требование безопасности.
     unsafe fn relaxed_memset(destination: *mut Self, value: Self, count: usize) {
         for i in 0..count {
             // SAFETY: вызывающий гарантирует count валидных элементов от destination.
@@ -80,7 +80,7 @@ macro_rules! impl_relaxed_store {
     ($($t:ty => $a:ty),+) => {
         $(
             impl RelaxedStore for $t {
-                /// Записывает значение по указателю с расслабленным порядком.
+                /// Записывает значение; требование безопасности — валидный указатель.
                 unsafe fn relaxed_store_at(ptr: *mut Self, value: Self) {
                     // SAFETY: контракт вызывающего — валидный выровненный указатель на Self.
                     unsafe { &*(ptr as *const $a) }.store(value, std::sync::atomic::Ordering::Relaxed);
@@ -111,7 +111,7 @@ impl_relaxed_store!(
 ///
 /// # Safety
 /// Области валидны на count байтов; записи могут перекрываться внутри
-/// каждого элемента, но не выходить за границы.
+/// каждого элемента, но не выходить за границы; требование безопасности.
 pub unsafe fn overlapping_writes<T: Copy>(dst: *mut u8, src: *const u8, count: usize) {
     // SAFETY: контракт функции — count >= size_of::<T>() и области валидны.
     unsafe {
@@ -131,7 +131,7 @@ pub unsafe fn overlapping_writes<T: Copy>(dst: *mut u8, src: *const u8, count: u
 ///
 /// # Safety
 /// Области dest и src валидны на size байтов и не пересекаются (DCHECK оригинала
-/// переделн в debug_assert включенной проверяемой сборки).
+/// переделн в debug_assert включенной проверяемой сборки); требование безопасности.
 pub unsafe fn mem_copy(dest: *mut u8, src: *const u8, size: usize) {
     debug_assert!(
         (dest as u128) + size as u128 <= src as u128 || (src as u128) + size as u128 <= dest as u128,
@@ -153,7 +153,7 @@ pub unsafe fn mem_copy(dest: *mut u8, src: *const u8, size: usize) {
 /// Зависимости: нет. Побочные эффекты: записывает count байтов источника в dst.
 ///
 /// # Safety
-/// Области валидны на count байтов и не пересекаются.
+/// Области валидны на count байтов и не пересекаются; требование безопасности.
 pub unsafe fn simd_mem_copy(dst: *mut u8, src: *const u8, count: usize) {
     if count == 0 {
         return;
@@ -171,7 +171,7 @@ pub unsafe fn simd_mem_copy(dst: *mut u8, src: *const u8, count: usize) {
 /// Зависимости: нет. Побочные эффекты: записывает size байтов как std::copy.
 ///
 /// # Safety
-/// Области валидны на size байтов; пересечение допустимо.
+/// Области валидны на size байтов; пересечение допустимо; требование безопасности.
 pub unsafe fn mem_move(dest: *mut u8, src: *const u8, size: usize) {
     if size == 0 {
         return;
@@ -191,7 +191,7 @@ pub unsafe fn mem_move(dest: *mut u8, src: *const u8, size: usize) {
 /// Зависимости: [`mem_copy`]. Побочные эффекты: записывает элементы в dst.
 ///
 /// # Safety
-/// Области валидны на num_elements * element_size байтов и не пересекаются.
+/// Области валидны на num_elements * element_size байтов и не пересекаются; требование безопасности.
 pub unsafe fn mem_copy_and_switch_endianness(
     dst: *mut u8,
     src: *const u8,
