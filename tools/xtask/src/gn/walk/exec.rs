@@ -306,7 +306,7 @@ impl Evaluator<'_> {
             // Встроенная функция GN: переносит переменные области (обычно invoker)
             // в текущую. Списо�� "*" переносит всё, кроме перечисленного третьим
             // доводом; список имён переносит только их.
-            if let Some(Expr::Ident(scope)) = args.first() {
+            if let Some(scope_expr) = args.first() {
                 let mut include_all = false;
                 let mut names: Vec<String> = Vec::new();
                 let mut exclude: Vec<String> = Vec::new();
@@ -327,7 +327,25 @@ impl Evaluator<'_> {
                         _ => {}
                     }
                 }
-                for (key, value) in env.with_prefix(&format!("{scope}.")) {
+                // Источник: область со своими полями либо плоские ключи
+                // `имя.поле` только из слоя этого invoker (без протекания
+                // invoker внешних шаблонов через нижние слои).
+                let source: BTreeMap<String, Value> = match eval_expr(scope_expr, env) {
+                    Value::Scope(fields) => fields,
+                    _ => match scope_expr {
+                        Expr::Ident(scope_name) if scope_name == "invoker" => {
+                            match self.invoker_depths.last() {
+                                Some(idx) => env.with_prefix_in_layer("invoker.", *idx),
+                                None => env.with_prefix("invoker."),
+                            }
+                        }
+                        Expr::Ident(scope_name) => {
+                            env.with_prefix_nearest(&format!("{scope_name}."))
+                        }
+                        _ => BTreeMap::new(),
+                    },
+                };
+                for (key, value) in source {
                     if exclude.contains(&key) {
                         continue;
                     }
@@ -464,6 +482,9 @@ impl Evaluator<'_> {
                 env.set(key, value.clone());
             }
             env.push_scope();
+            // Слой invoker этого вызова: forward_variables_from(invoker, ...)
+            // читает только его, без протекания invoker внешних шаблонов.
+            self.invoker_depths.push(env.depth() - 1);
             env.set("target_name", Value::Str(target));
             for (key, value) in invoker_vars {
                 let name = format!("invoker.{key}");
@@ -479,6 +500,7 @@ impl Evaluator<'_> {
             env.pop_scope();
             env.pop_scope();
             env.pop_scope();
+            self.invoker_depths.pop();
             self.template_stack.pop();
             self.instance_name = saved_instance;
             exec?;

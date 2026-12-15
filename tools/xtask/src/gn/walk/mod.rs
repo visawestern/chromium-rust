@@ -158,6 +158,8 @@ pub struct Evaluator<'a> {
     prepass: bool,
     /// Стек исполняемых шаблонов.
     template_stack: Vec<String>,
+    /// Индексы слоёв окружения с invoker каждого активного вызова шаблона.
+    invoker_depths: Vec<usize>,
     /// Имя текущего экземпляра шаблона (значение target_name).
     instance_name: Option<String>,
     /// Остаток записей трассировки значений переменных.
@@ -207,6 +209,7 @@ impl<'a> Evaluator<'a> {
             assigned_stack: Vec::new(),
             prepass: false,
             template_stack: Vec::new(),
+            invoker_depths: Vec::new(),
             instance_name: None,
             trace_limit: 300,
             target_outputs: BTreeMap::new(),

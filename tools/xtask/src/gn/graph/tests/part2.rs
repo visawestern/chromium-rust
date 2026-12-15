@@ -256,6 +256,27 @@ use crate::gn::graph::build_graph;
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Внешний invoker не протекает во внутренний шаблон через forward.
+    #[test]
+    fn outer_invoker_does_not_leak_into_inner() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-leak-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "template(\"inner\") {\n  group(target_name) {\n    forward_variables_from(invoker, \"*\")\n  }\n}\ntemplate(\"outer\") {\n  inner(target_name) {\n  }\n}\nouter(\"x\") {\n  deps = [ \"//d\" ]\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:x").unwrap();
+        let edges: Vec<(&str, &str)> =
+            graph.edges.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect();
+        assert!(
+            !edges.contains(&("//:x", "//d:d")),
+            "внешний invoker.deps не должен попасть во внутренний шаблон: {edges:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Проверяет, что BUILDCONFIG исполняется первым.
     #[test]
     fn buildconfig_is_executed_first() {

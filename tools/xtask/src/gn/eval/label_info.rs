@@ -29,6 +29,10 @@ fn canonical_label(target: &str, env: &Env) -> String {
     if target.is_empty() {
         return String::new();
     }
+    // Запись метки может завершаться косой чертой (`//a/b/`): имя цели при
+    // этом дополняется последним компонентом пути, как без слэша.
+    let trimmed = target.trim_end_matches('/');
+    let target = if trimmed.is_empty() { target } else { trimmed };
     let cur = match env.get("__current_dir") {
         Value::Str(s) => s,
         _ => String::new(),

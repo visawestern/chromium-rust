@@ -101,6 +101,43 @@ impl Env {
         found
     }
 
+    /// Значения с началом имени из одного указанного слоя.
+    ///
+    /// Вход: `prefix`; `layer` — индекс слоя снизу.
+    /// Выход: карта `<имя без начала -> значение>` только из этого слоя.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub fn with_prefix_in_layer(&self, prefix: &str, layer: usize) -> BTreeMap<String, Value> {
+        let mut found = BTreeMap::new();
+        if let Some(layer_map) = self.layers.get(layer) {
+            for (key, value) in layer_map {
+                if let Some(rest) = key.strip_prefix(prefix) {
+                    found.insert(rest.to_string(), value.clone());
+                }
+            }
+        }
+        found
+    }
+
+    /// Значения с началом имени из ближайшего верхнего слоя, где они есть.
+    ///
+    /// Вход: `prefix`.
+    /// Выход: карта `<имя без начала -> значение>` из одного верхнего слоя.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub fn with_prefix_nearest(&self, prefix: &str) -> BTreeMap<String, Value> {
+        for layer in self.layers.iter().rev() {
+            if layer.keys().any(|k| k.starts_with(prefix)) {
+                let mut found = BTreeMap::new();
+                for (key, value) in layer {
+                    if let Some(rest) = key.strip_prefix(prefix) {
+                        found.insert(rest.to_string(), value.clone());
+                    }
+                }
+                return found;
+            }
+        }
+        BTreeMap::new()
+    }
+
     /// Значения верхнего слоя окружения для проверок.
     pub fn vars(&self) -> &BTreeMap<String, Value> {
         self.layers.last().expect("у окружения всегда есть слой")

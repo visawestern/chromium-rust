@@ -404,6 +404,10 @@
             Value::Str("//media/mojo/mojom:mojom".into())
         );
         assert_eq!(call("//media/mojo/mojom", "name"), Value::Str("mojom".into()));
+        assert_eq!(
+            call("//media/mojo/mojom/", "label_no_toolchain"),
+            Value::Str("//media/mojo/mojom:mojom".into())
+        );
         assert_eq!(call("//media/mojo/mojom", "dir"), Value::Str("//media/mojo/mojom".into()));
         // Относительные метки разрешаются от текущего каталога файла,
         // отсутствующая цепочка — текущая из окружения.
