@@ -279,6 +279,7 @@ outer("o") {
     }
 
     #[test]
+    /// Проверяет запасное разрешение invoker из объемлющей области.
     fn invoker_falls_back_to_enclosing_scope() {
         let root = std::env::temp_dir().join(format!("xtask-gn-inv-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -307,6 +308,7 @@ outer("o") {
     }
 
     #[test]
+    /// Проверяет применение set_defaults к целям.
     fn set_defaults_apply_to_targets() {
         let root = std::env::temp_dir().join(format!("xtask-gn-sd-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -345,6 +347,7 @@ outer("o") {
     }
 
     #[test]
+    /// Проверяет разрешение выходов цели, объявленной позже.
     fn prepass_resolves_late_target_outputs() {
         let root = std::env::temp_dir().join(format!("xtask-gn-pre-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -378,6 +381,7 @@ action("gen") {
     }
 
     #[test]
+    /// Проверяет изоляцию контекстов цепочек инструментов.
     fn toolchains_are_separate_contexts() {
         let root = std::env::temp_dir().join(format!("xtask-gn-tc-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -447,6 +451,7 @@ t("x") {
     }
 
     #[test]
+    /// Проверяет начальные configs цели из цепочки.
     fn target_configs_start_from_toolchain_defaults() {
         let root = std::env::temp_dir().join(format!("xtask-gn-cfg-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -468,6 +473,7 @@ t("x") {
     }
 
     #[test]
+    /// Проверяет относительные импорты от каталога файла.
     fn relative_imports_resolve_from_importing_dir() {
         let root = std::env::temp_dir().join(format!("xtask-gn-rel-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);

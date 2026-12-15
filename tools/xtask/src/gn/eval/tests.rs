@@ -339,6 +339,7 @@
     }
 
     #[test]
+    /// Проверяет string_replace в выражениях.
     fn string_replace_works() {
         let e = env();
         let call = Expr::Call(
