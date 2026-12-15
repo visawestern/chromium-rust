@@ -3,8 +3,11 @@
 //! (64-битная целевая схема эталона).
 
 pub mod elements_kind;
+pub mod byte_array;
 pub mod fixed_array;
 pub mod fixed_array_base;
+pub mod fixed_double_array;
+pub mod primitive_array_base;
 pub mod heap_object;
 pub mod instance_type;
 pub mod map;

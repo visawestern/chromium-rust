@@ -103,6 +103,14 @@ pub struct FixedArrayBase;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FixedArray;
 
+/// Маркёр типа FixedDoubleArray: массив double (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FixedDoubleArray;
+
+/// Маркёр типа ByteArray: массив байтов без сканирования GC (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ByteArray;
+
 /// Тегированное значение типа `T` (Tagged<T> в эталоне).
 pub struct Tagged<T> {
     ptr_: Address,
