@@ -9,6 +9,7 @@ pub mod analyze;
 pub mod defaults;
 pub mod eval;
 pub mod graph;
+pub mod idl;
 pub mod labels;
 pub mod lexer;
 pub mod mojom;
