@@ -196,6 +196,10 @@ pub struct AccessorInfo;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AccessorPair;
 
+/// Маркёр типа WeakArrayList: слабый растущий список (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WeakArrayList;
+
 impl FieldTypeKind for String {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = true;
