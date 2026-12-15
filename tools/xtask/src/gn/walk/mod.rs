@@ -241,6 +241,7 @@ impl<'a> Evaluator<'a> {
                 base.set(name, Value::Str(value.to_string()));
             }
         }
+        self.exec_dotfile_defaults(&mut base)?;
         self.exec_gn_file(&mut base, "build/config/gclient_args.gni")?;
         self.exec_buildconfig(&mut base)?;
         // Шаблоны BUILDCONFIG видны в каждом файле; дальше области файлов
@@ -385,6 +386,56 @@ impl<'a> Evaluator<'a> {
         } else {
             format!("{label}({toolchain})")
         }
+    }
+
+    /// Применяет `default_args` из корневого файла `.gn` к базовому окружению.
+    ///
+    /// Как в GN, значения `default_args` главнее умолчаний `declare_args`,
+    /// но ниже явных аргументов сборки; в нашем реестре аргументов
+    /// (`registry/gn-args-mac.tsv`) ключи `default_args` отсутствуют как
+    /// явные аргументы, поэтому они записываются поверх базового слоя.
+    /// Неизвестные значения не записываются и отмечаются в отчёте.
+    ///
+    /// Вход: `env` — базовое окружение.
+    /// Ошибки: файл `.gn` не читается или не разбирается.
+    /// Побочные эффекты: изменяет `env`.
+    fn exec_dotfile_defaults(&mut self, env: &mut Env) -> Result<(), String> {
+        let path = self.root.join(".gn");
+        if !path.exists() {
+            return Ok(());
+        }
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| format!("не читается {}: {e}", path.display()))?;
+        let stmts = parse_file(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        for stmt in &stmts {
+            if let Stmt::Assign(name, op, expr) = stmt {
+                if name == "default_args" && op == "=" {
+                    match eval_expr(expr, env) {
+                        Value::Scope(fields) => {
+                            for (key, value) in fields {
+                                if value == Value::Unknown {
+                                    self.note(
+                                        ".gn",
+                                        "",
+                                        format!("default_args: значение {key} неизвестно"),
+                                    );
+                                } else {
+                                    env.set(&key, value);
+                                }
+                            }
+                        }
+                        other => {
+                            self.note(
+                                ".gn",
+                                "",
+                                format!("default_args: не область ({other:?})"),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Исполняет `//build/config/BUILDCONFIG.gn`, если он есть в дереве.

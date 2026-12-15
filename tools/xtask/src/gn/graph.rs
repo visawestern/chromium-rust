@@ -642,6 +642,32 @@ t("x") {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// default_args из корневого .gn задают значения до declare_args.
+    #[test]
+    fn dotfile_default_args_are_applied() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-dot-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join(".gn"),
+            "default_args = {\n  my_mode = \"chromium\"\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "declare_args() {\n  my_mode = \"standalone\"\n}\nsource_set(\"a\") {\n  if (my_mode == \"chromium\") {\n    deps = [ \"//x\" ]\n  }\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:a").unwrap();
+        let edges: Vec<(&str, &str)> =
+            graph.edges.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect();
+        assert!(
+            edges.contains(&("//:a", "//x:x")),
+            "default_args из .gn применились: {edges:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Проверяет, что BUILDCONFIG исполняется первым.
     #[test]
     fn buildconfig_is_executed_first() {
