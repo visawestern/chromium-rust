@@ -53,6 +53,33 @@ struct Site<'a> {
     file: &'a str,
 }
 
+/// Стандартные переменные цели GN, для которых `+=` начинается с пустого списка.
+const STANDARD_TARGET_VARS: &[&str] = &[
+    "sources",
+    "defines",
+    "include_dirs",
+    "cflags",
+    "cflags_cc",
+    "ldflags",
+    "inputs",
+    "outputs",
+    "data",
+    "data_deps",
+    "public_configs",
+    "configs",
+    "deps",
+    "public_deps",
+];
+
+/// Относится ли имя к стандартным переменным цели.
+///
+/// Вход: `name`.
+/// Выход: да, если имя входит в [`STANDARD_TARGET_VARS`].
+/// Зависимости: нет. Побочные эффекты: нет.
+fn is_standard_target_var(name: &str) -> bool {
+    STANDARD_TARGET_VARS.contains(&name)
+}
+
 /// Виды вызовов, объявляющих цели GN.
 const TARGET_KINDS: &[&str] = &[
     "config",

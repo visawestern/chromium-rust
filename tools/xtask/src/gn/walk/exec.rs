@@ -59,11 +59,17 @@ impl Evaluator<'_> {
                     // Без копии значение забирается только из верхнего слоя:
                     // из нижнего слоя оно читается копией, иначе закрытие области
                     // стерло бы переменную внешней области.
-                    let current = if env.has_in_top(name) {
+                    let mut current = if env.has_in_top(name) {
                         env.take_top(name)
                     } else {
                         env.get(name)
                     };
+                    // Стандартная переменная цели при `+=` начинается с пустого
+                    // списка, если ещё нигде не задана: так GN ведёт себя для
+                    // переменных цели, не загрязняя области вызова.
+                    if current == Value::Unknown && op == "+=" && is_standard_target_var(name) {
+                        current = Value::List(vec![]);
+                    }
                     let combined = match op.as_str() {
                         "=" => value,
                         "+=" => add(current, value),
@@ -356,23 +362,6 @@ impl Evaluator<'_> {
             match env.get("default_compiler_configs") {
                 Value::List(items) => env.set("configs", Value::List(items)),
                 _ => env.set("configs", Value::List(vec![])),
-            }
-            // Стандартные переменные цели: в GN блок вызова видит их из
-            // объемлющей области цели. Здесь они задаются пустыми, чтобы
-            // `+=` в блоке не давал неизвестность; это записано в ограничениях.
-            for name in [
-                "sources",
-                "defines",
-                "include_dirs",
-                "cflags",
-                "ldflags",
-                "inputs",
-                "outputs",
-                "data",
-                "data_deps",
-                "public_configs",
-            ] {
-                env.set(name, Value::List(vec![]));
             }
             self.assigned_stack.push(BTreeSet::new());
             if let Some(block) = block {
