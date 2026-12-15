@@ -9,5 +9,6 @@ pub mod hashing;
 pub mod ieee754;
 pub mod logging;
 pub mod memcopy;
+pub mod memory;
 pub mod strong_alias;
 pub mod vector;
