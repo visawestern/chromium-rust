@@ -246,6 +246,39 @@ my_component("x") {
 
     /// Проверяет умолчания set_defaults для вида цели.
     #[test]
+    fn invoker_has_only_block_assignments() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-inv2-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            r#"
+template("inner") {
+  source_set(target_name) {
+    if (defined(invoker.outputs)) {
+      deps = [ "//bad" ]
+    } else {
+      deps = [ "//good" ]
+    }
+  }
+}
+template("outer") {
+  outputs = [ "x" ]
+  inner("t") {
+  }
+}
+outer("o") {
+}
+"#,
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:t").unwrap();
+        let deps: Vec<&str> = graph.edges.iter().map(|e| e.to.as_str()).collect();
+        assert_eq!(deps, vec!["//good:good"], "стандартные переменные не попадают в invoker: {deps:?}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn invoker_falls_back_to_enclosing_scope() {
         let root = std::env::temp_dir().join(format!("xtask-gn-inv-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);

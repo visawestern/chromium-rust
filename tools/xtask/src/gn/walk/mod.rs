@@ -111,6 +111,8 @@ pub struct Evaluator<'a> {
     declared_deps: BTreeMap<String, Vec<(String, String)>>,
     /// Нужные цели: достижимые от корневой.
     needed: BTreeSet<String>,
+    /// Имена, присвоенные текущим блоком вызова шаблона (стек вложенности).
+    assigned_stack: Vec<BTreeSet<String>>,
     /// Предварительный проход: собираются только объявления и выходы.
     prepass: bool,
     /// Стек исполняемых шаблонов.
@@ -159,6 +161,7 @@ impl<'a> Evaluator<'a> {
             dep_items: BTreeMap::new(),
             declared_deps: BTreeMap::new(),
             needed: BTreeSet::new(),
+            assigned_stack: Vec::new(),
             prepass: false,
             template_stack: Vec::new(),
             instance_name: None,

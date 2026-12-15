@@ -48,6 +48,9 @@ impl Evaluator<'_> {
                         continue;
                     }
                     let value = eval_expr(expr, env);
+                    if let Some(assigned) = self.assigned_stack.last_mut() {
+                        assigned.insert(name.clone());
+                    }
                     let tracks = (name == "deps" || name == "public_deps")
                         && !self.target_stack.is_empty();
                     // Для обычных переменных значение забирается без копии:
@@ -371,10 +374,17 @@ impl Evaluator<'_> {
             ] {
                 env.set(name, Value::List(vec![]));
             }
+            self.assigned_stack.push(BTreeSet::new());
             if let Some(block) = block {
                 self.exec_stmts(block, env, dir, guard, file)?;
             }
-            let invoker_vars = env.vars().clone();
+            let assigned = self.assigned_stack.pop().unwrap_or_default();
+            // invoker содержит только то, что блок вызова присвоил сам:
+            // стандартные переменные цели в него не попадают.
+            let invoker_vars: BTreeMap<String, Value> = assigned
+                .iter()
+                .filter_map(|name| env.vars().get(name).cloned().map(|v| (name.clone(), v)))
+                .collect();
             env.push_scope();
             env.set("target_name", Value::Str(target));
             for (key, value) in invoker_vars {
