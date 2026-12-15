@@ -399,6 +399,7 @@ mod tests {
         assert_eq!(boundary, BTreeSet::from(["//out:w".to_string()]));
     }
 
+
     /// Проверяет test-only множество на малом графе.
     #[test]
     fn test_only_targets_detected() {
