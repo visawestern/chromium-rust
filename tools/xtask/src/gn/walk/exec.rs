@@ -51,7 +51,9 @@ impl Evaluator<'_> {
                     if let Some(assigned) = self.assigned_stack.last_mut() {
                         assigned.insert(name.clone());
                     }
-                    let tracks = (name == "deps" || name == "public_deps")
+                    let tracks = (name == "deps"
+                        || name == "public_deps"
+                        || name == "data_deps")
                         && !self.target_stack.is_empty();
                     // Для обычных переменных значение забирается без копии:
                     // `+=` на больших списках иначе становится квадратичным.
@@ -326,7 +328,7 @@ impl Evaluator<'_> {
                     }
                     if include_all || names.contains(&key) {
                         self.trace_var(file, guard, &key, &value);
-                        if key == "deps" || key == "public_deps" {
+                        if key == "deps" || key == "public_deps" || key == "data_deps" {
                             let before = env.get(&key);
                             self.track_deps(&key, &before, &value, guard, file);
                         }

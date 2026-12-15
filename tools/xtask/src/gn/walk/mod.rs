@@ -498,7 +498,7 @@ impl<'a> Evaluator<'a> {
         for name in &free {
             let value_text = match env.get_ref(name) {
                 Some(value) => {
-                    let mut budget = 64usize;
+                    let mut budget = 8192usize;
                     if !is_small(value, &mut budget) {
                         return Ok(None);
                     }

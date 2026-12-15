@@ -163,6 +163,28 @@ use crate::gn::graph::build_graph;
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Зависимости data_deps входят в замыкание, как в GN (DEPS_ALL).
+    #[test]
+    fn data_deps_are_included() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-dd-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("x")).unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "action(\"checked\") {\n  script = \"//noop.py\"\n  outputs = [ \"$target_gen_dir/out.txt\" ]\n}\ngroup(\"g\") {\n  data_deps = [ \":checked\" ]\n}\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("x/BUILD.gn"), "group(\"x\") {}\n").unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:g").unwrap();
+        let edges: Vec<(&str, &str)> =
+            graph.edges.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect();
+        assert!(
+            edges.contains(&("//:g", "//:checked")),
+            "data_deps запись в графе: {edges:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Проверяет, что BUILDCONFIG исполняется первым.
     #[test]
     fn buildconfig_is_executed_first() {
