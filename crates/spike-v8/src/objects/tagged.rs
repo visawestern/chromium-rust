@@ -95,6 +95,14 @@ pub struct PrototypeValidityCell;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TransitionsOrPrototypeInfo;
 
+/// Маркёр типа FixedArrayBase: абстрактная база фиксированных массивов (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FixedArrayBase;
+
+/// Маркёр типа FixedArray: массив тегированных элементов Object (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FixedArray;
+
 /// Тегированное значение типа `T` (Tagged<T> в эталоне).
 pub struct Tagged<T> {
     ptr_: Address,
