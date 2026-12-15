@@ -2,22 +2,25 @@
 
 Дата аудита: 15.12.2026. Метод: scratch-манифест с `gpui = "=0.3.0"`,
 `cargo metadata` + `cargo tree --target x86_64-apple-darwin --edges normal`.
-Машинно-читаемая таблица: `registry/gpui-transitive.tsv` (227 строк).
+Машинно-читаемая таблица: `registry/gpui-transitive.tsv` (261 строка).
 
 ## 2.5.3. Транзитивный граф
 
-227 крейтов для целевой платформы macOS x86_64 (нормальные зависимости,
-обычные фичи GPUI). Полный список с версиями — в `registry/gpui-transitive.tsv`.
+261 крейт для целевой платформы macOS x86_64 (нормальные зависимости,
+обычные фичи GPUI и платформенного стека gpui_platform 0.3.0 фактической
+сборки спайка A; сверено с `cargo tree -p spike-gpui`).
+Полный список с версиями — в `registry/gpui-transitive.tsv`.
 
 ## 2.5.4. Источники
 
-Все 227 файлов `.crate` присутствуют в кэше реестра crates.io; sha256
+Все 261 файл `.crate` присутствует в кэше реестра crates.io; sha256
 каждого совпадает с контрольной суммой из `Cargo.lock` разрешённой сборки
-(227 из 227). Исходные каталоги всех крейтов распакованы в реестре.
+(261 из 261). Исходные каталоги всех крейтов распакованы в реестре.
 
 ## 2.5.5. Действия при сборке
 
-29 крейтов имеют `build.rs`: anyhow, crc32fast, crossbeam-deque,
+32 крейта имеют `build.rs` (включая gpui_platform_apple, objc-sys и
+objc2 0.6.5 платформенного стека): anyhow, crc32fast, crossbeam-deque,
 crossbeam-epoch, crossbeam-utils, getrandom (0.3.4 и 0.4.4), gpui,
 heapless, icu_locale_fallback_data, icu_normalizer_data,
 icu_properties_data, icu_segmenter_data, libc, libm, num-traits,
@@ -30,7 +33,7 @@ build-скрипты icu_*_data собирают таблицы данных, п
 
 ## 2.5.6. Готовые машинные компоненты
 
-В исходниках 227 крейтов нет ни одного готового машинного файла
+В исходниках 261 крейта нет ни одного готового машинного файла
 (`.a`, `.dylib`, `.so`, `.dll`, `.lib` — поиск по всем каталогам).
 Системные каркасы macOS подключаются атрибутами `#[link]` в стеке
 objc2 (например, CoreVideo в objc2-core-video) и кодом платформы GPUI.
@@ -43,14 +46,14 @@ objc2 (например, CoreVideo в objc2-core-video) и кодом платф
 
 ## 2.5.8. Лицензии
 
-19 различных выражений лицензий, все permissive: MIT, Apache-2.0,
+20 различных выражений лицензий, все permissive: MIT, Apache-2.0,
 BSD-2-Clause, BSD-3-Clause, Zlib, Unlicense, 0BSD, BSL-1.0, Unicode-3.0
 и их комбинации. Копилефта (GPL/LGPL/AGPL/MPL/EPL/CC) нет. Поимённый
 список — колонка `license` в `registry/gpui-transitive.tsv`.
 
 ## 2.5.9. Известные уязвимости
 
-OSV (batch-запрос по всем 227 версиям, 15.12.2026): одна запись —
+OSV (batch-запрос по всем 261 версии, 15.12.2026): одна запись —
 `ttf-parser` 0.25.1, RUSTSEC-2026-0192 «ttf-parser is unmaintained»
 (совет о прекращении сопровождения, исправленной версии нет).
 Кодовых уязвимостей с исправлениями в графе не найдено.

@@ -337,6 +337,7 @@ pub fn report(edges: &[Edge], kinds: &BTreeMap<String, String>) -> String {
 mod tests {
     use super::*;
 
+    /// Собирает тестовое ребро с пустым стражем.
     fn edge(from: &str, to: &str, kind: &str) -> Edge {
         Edge {
             from: from.into(),
