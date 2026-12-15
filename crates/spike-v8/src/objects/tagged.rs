@@ -179,6 +179,51 @@ pub struct NameOrScopeInfo;
 /// Маркёр объединения outer scope/feedback (UnionOf<ScopeInfo, FeedbackMetadata, TheHole> в эталоне).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct OuterScopeInfoOrFeedbackMetadata;
+/// Маркёр типа TemplateInfo: база API-шаблонов с серийным номером (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TemplateInfo;
+/// Маркёр типа TemplateInfoWithProperties: база шаблонов со свойствами (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TemplateInfoWithProperties;
+/// Маркёр типа FunctionTemplateInfo: шаблон функции API (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FunctionTemplateInfo;
+/// Маркёр типа FunctionTemplateRareData: редкие поля шаблона функции (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FunctionTemplateRareData;
+/// Маркёр типа ObjectTemplateInfo: шаблон объекта API (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ObjectTemplateInfo;
+/// Маркёр типа DictionaryTemplateInfo: шаблон словаря API (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DictionaryTemplateInfo;
+/// Маркёр типа ArrayList: список API-коллекций (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ArrayList;
+/// Маркёр объединения ArrayListOrUndefined (UnionOf<ArrayList, Undefined> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ArrayListOrUndefined;
+/// Маркёр объединения StringOrUndefined (UnionOf<String, Undefined> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct StringOrUndefined;
+/// Маркёр объединения UndefinedOrObjectTemplateInfo (UnionOf<Undefined, ObjectTemplateInfo> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct UndefinedOrObjectTemplateInfo;
+/// Маркёр объединения UndefinedOrFunctionTemplateInfo (UnionOf<Undefined, FunctionTemplateInfo> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct UndefinedOrFunctionTemplateInfo;
+/// Маркёр объединения UndefinedOrInterceptorInfo (UnionOf<Undefined, InterceptorInfo> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct UndefinedOrInterceptorInfo;
+/// Маркёр объединения UndefinedOrAccessCheckInfo (UnionOf<Undefined, AccessCheckInfo> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct UndefinedOrAccessCheckInfo;
+/// Маркёр объединения FunctionTemplateRareDataOrUndefined (UnionOf<FunctionTemplateRareData, Undefined> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FunctionTemplateRareDataOrUndefined;
+/// Маркёр объединения SharedFunctionInfoOrUndefined (UnionOf<SharedFunctionInfo, Undefined> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SharedFunctionInfoOrUndefined;
 /// Маркёр типа NameToIndexHashTable: хэш-таблица имён в индекс (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct NameToIndexHashTable;
@@ -205,42 +250,34 @@ impl FieldTypeKind for String {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = true;
 }
-
 impl FieldTypeKind for InternalizedString {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = true;
 }
-
 impl FieldTypeKind for Number {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = false;
 }
-
 impl FieldTypeKind for MaybeObject {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = false;
 }
-
 impl FieldTypeKind for Name {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = true;
 }
-
 impl FieldTypeKind for DependentCode {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = true;
 }
-
 impl FieldTypeKind for AccessCheckCallback {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = false;
 }
-
 impl FieldTypeKind for AccessCheckInterceptor {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = false;
 }
-
 impl FieldTypeKind for NameOrScopeInfo {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = false;
@@ -249,16 +286,29 @@ impl FieldTypeKind for OuterScopeInfoOrFeedbackMetadata {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = false;
 }
+impl FieldTypeKind for TemplateInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for TemplateInfoWithProperties { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for FunctionTemplateInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for FunctionTemplateRareData { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for ObjectTemplateInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for DictionaryTemplateInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for ArrayList { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for ArrayListOrUndefined { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for StringOrUndefined { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for UndefinedOrObjectTemplateInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for UndefinedOrFunctionTemplateInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for UndefinedOrInterceptorInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for UndefinedOrAccessCheckInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for FunctionTemplateRareDataOrUndefined { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for SharedFunctionInfoOrUndefined { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
 impl FieldTypeKind for EnumCache {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = true;
 }
-
 impl FieldTypeKind for FixedArray {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = true;
 }
-
 /// Тегированное значение типа `T` (Tagged<T> в эталоне).
 pub struct Tagged<T> {
     ptr_: Address,
@@ -274,7 +324,6 @@ impl<T> Tagged<T> {
     pub const fn from_raw(ptr_: Address) -> Self {
         Tagged { ptr_, _marker: PhantomData }
     }
-
     /// Сырой адрес с тегом (`ptr()` в эталоне).
     ///
     /// Вход: нет.
@@ -283,7 +332,6 @@ impl<T> Tagged<T> {
     pub const fn ptr(&self) -> Address {
         self.ptr_
     }
-
     /// Создаёт значение из адреса объекта без тега (прибавление `kHeapObjectTag`).
     ///
     /// Вход: `address` — адрес объекта в куче без теговых битов.
@@ -292,7 +340,6 @@ impl<T> Tagged<T> {
     pub const fn from_heap_address(address: Address) -> Self {
         Tagged { ptr_: address.wrapping_add(K_HEAP_OBJECT_TAG), _marker: PhantomData }
     }
-
     /// Переинтерпретирует биты в другой тегированный тип без проверок
     /// (UncheckedCast в эталоне; вызывающий отвечает за корректность типа).
     ///
@@ -356,7 +403,6 @@ impl<T> std::fmt::Debug for Tagged<T> {
         write!(f, "Tagged({:#x})", self.ptr_)
     }
 }
-
 impl Tagged<Object> {
     /// Является ли значение Smi по младшему биту (HAS_SMI_TAG в эталоне).
     ///
@@ -366,7 +412,6 @@ impl Tagged<Object> {
     pub const fn is_smi(&self) -> bool {
         (self.ptr_ & K_SMI_TAG_MASK) == K_SMI_TAG
     }
-
     /// Является ли значение сильным heap object (младшие биты `01`).
     ///
     /// Вход: нет.
@@ -376,7 +421,6 @@ impl Tagged<Object> {
         (self.ptr_ & K_HEAP_OBJECT_TAG_MASK) == K_HEAP_OBJECT_TAG
     }
 }
-
 impl Tagged<HeapObject> {
     /// Поднимает значение до общего Object (неявное преобразование эталона).
     ///
@@ -386,7 +430,6 @@ impl Tagged<HeapObject> {
     pub const fn into_object(self) -> Tagged<Object> {
         Tagged { ptr_: self.ptr_, _marker: PhantomData }
     }
-
     /// Нулевое ли значение (`is_null` эталона: ptr равен `kNullAddress`).
     ///
     /// Вход: нет.
@@ -395,7 +438,6 @@ impl Tagged<HeapObject> {
     pub const fn is_null(&self) -> bool {
         self.ptr_ == K_NULL_ADDRESS
     }
-
     /// Является ли значение heap object: в эталоне это `!is_null()`.
     ///
     /// Вход: нет.
@@ -404,7 +446,6 @@ impl Tagged<HeapObject> {
     pub const fn is_heap_object(&self) -> bool {
         !self.is_null()
     }
-
     /// В эталоне для HeapObject `IsSmi()` возвращает `is_null()`, потому что
     /// null перекрывается с Smi-нулём; особенность повторена как есть.
     ///
@@ -414,7 +455,6 @@ impl Tagged<HeapObject> {
     pub const fn is_smi(&self) -> bool {
         self.is_null()
     }
-
     /// Адрес объекта без тега (`ptr() - kHeapObjectTag` в эталоне).
     ///
     /// Вход: нет.
@@ -424,7 +464,6 @@ impl Tagged<HeapObject> {
         self.ptr_.wrapping_sub(K_HEAP_OBJECT_TAG)
     }
 }
-
 impl Tagged<Smi> {
     /// Поднимает значение до общего Object (неявное преобразование эталона).
     ///
@@ -434,7 +473,6 @@ impl Tagged<Smi> {
     pub const fn into_object(self) -> Tagged<Object> {
         Tagged { ptr_: self.ptr_, _marker: PhantomData }
     }
-
     /// Всегда true: значение по построению является Smi.
     ///
     /// Вход: нет.
@@ -443,7 +481,6 @@ impl Tagged<Smi> {
     pub const fn is_smi(&self) -> bool {
         true
     }
-
     /// Всегда false: значение по построению не является heap object.
     ///
     /// Вход: нет.
@@ -452,7 +489,6 @@ impl Tagged<Smi> {
     pub const fn is_heap_object(&self) -> bool {
         false
     }
-
     /// Целое значение Smi (`Internals::SmiValue` в эталоне).
     ///
     /// Вход: нет.
@@ -462,7 +498,6 @@ impl Tagged<Smi> {
         super::smi::smi_value(self.ptr_)
     }
 }
-
 impl Tagged<TaggedIndex> {
     /// Поднимает значение до общего Object (TaggedIndex — подтип Object).
     ///
@@ -472,7 +507,6 @@ impl Tagged<TaggedIndex> {
     pub const fn into_object(self) -> Tagged<Object> {
         Tagged { ptr_: self.ptr_, _marker: PhantomData }
     }
-
     /// Всегда true: значение по построению является Smi по тегу.
     ///
     /// Вход: нет.
@@ -481,7 +515,6 @@ impl Tagged<TaggedIndex> {
     pub const fn is_smi(&self) -> bool {
         true
     }
-
     /// Всегда false: значение по построению не является heap object.
     ///
     /// Вход: нет.
@@ -490,7 +523,6 @@ impl Tagged<TaggedIndex> {
     pub const fn is_heap_object(&self) -> bool {
         false
     }
-
     /// Целое значение: арифметический сдвиг на `kSmiTagSize` (1).
     ///
     /// Вход: нет.
@@ -500,7 +532,6 @@ impl Tagged<TaggedIndex> {
         (self.ptr_ as i64) >> K_SMI_TAG_SIZE
     }
 }
-
 /// Есть ли у сырого адреса тег Smi (HAS_SMI_TAG в эталоне).
 ///
 /// Вход: `ptr` — адрес с младшими битами.
@@ -509,7 +540,6 @@ impl Tagged<TaggedIndex> {
 pub const fn has_smi_tag(ptr: Address) -> bool {
     (ptr & K_SMI_TAG_MASK) == K_SMI_TAG
 }
-
 /// Есть ли у сырого адреса тег heap object (`Internals::HasHeapObjectTag`
 /// в эталоне: младшие биты `01`, то есть сильная форма).
 ///
@@ -519,7 +549,6 @@ pub const fn has_smi_tag(ptr: Address) -> bool {
 pub const fn has_heap_object_tag(ptr: Address) -> bool {
     (ptr & K_HEAP_OBJECT_TAG_MASK) == K_HEAP_OBJECT_TAG
 }
-
 /// Есть ли у сырого адреса тег сильного heap object (`01`).
 ///
 /// Вход: `ptr` — адрес с младшими битами.
@@ -528,7 +557,6 @@ pub const fn has_heap_object_tag(ptr: Address) -> bool {
 pub const fn has_strong_heap_object_tag(ptr: Address) -> bool {
     (ptr & K_HEAP_OBJECT_TAG_MASK) == K_HEAP_OBJECT_TAG
 }
-
 /// Есть ли у сырого адреса тег слабого heap object (`11`).
 ///
 /// Вход: `ptr` — адрес с младшими битами.
@@ -537,7 +565,6 @@ pub const fn has_strong_heap_object_tag(ptr: Address) -> bool {
 pub const fn has_weak_heap_object_tag(ptr: Address) -> bool {
     (ptr & K_HEAP_OBJECT_TAG_MASK) == K_WEAK_HEAP_OBJECT_TAG
 }
-
 #[cfg(test)]
 mod tests {
     use super::super::tagged::{Address, HeapObject, Object, Tagged, K_HEAP_OBJECT_TAG};
@@ -556,7 +583,6 @@ mod tests {
         assert!(!weak.is_heap_object());
         assert!(!weak.is_smi());
     }
-
     /// Проверяет адрес heap object и особенность null как Smi-нуля.
     #[test]
     fn heap_object_address_and_null() {
