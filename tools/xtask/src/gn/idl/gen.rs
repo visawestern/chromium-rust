@@ -173,10 +173,10 @@ fn gen_interface(out: &mut String, name: &str, parent: &Option<String>, attrs: &
             }
             Member::Attribute { ty, name: aname, readonly, .. } => {
                 let getter = snake_name(aname);
-                out.push_str(&format!("    fn {getter}(&self) -> {};\n", rust_type(ty, locals)));
+                out.push_str(&format!("    /// Геттер атрибута {aname}.\n    fn {getter}(&self) -> {};\n", rust_type(ty, locals)));
                 if !readonly {
                     out.push_str(&format!(
-                        "    fn set_{getter}(&mut self, value: {});\n",
+                        "    /// Сеттер атрибута {aname}.\n    fn set_{getter}(&mut self, value: {});\n",
                         rust_type(ty, locals)
                     ));
                 }
@@ -193,7 +193,8 @@ fn gen_interface(out: &mut String, name: &str, parent: &Option<String>, attrs: &
                     ret_ty
                 };
                 out.push_str(&format!(
-                    "    fn {}(&mut self{}) -> {};\n",
+                    "    /// Метод {} из описания WebIDL.\n    fn {}(&mut self{}) -> {};\n",
+                    mname,
                     snake_name(mname),
                     if params_text.is_empty() {
                         String::new()

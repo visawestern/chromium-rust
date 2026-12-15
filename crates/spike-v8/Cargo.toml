@@ -1,0 +1,7 @@
+[package]
+name = "spike-v8"
+version = "0.0.0"
+edition = "2021"
+license = "BSD-3-Clause"
+description = "Спайк Г (v2.3.4): собственный перенос подграфа V8 (base)"
+publish = false

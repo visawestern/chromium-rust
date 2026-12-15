@@ -4659,6 +4659,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "spike-v8"
+version = "0.0.0"
+
+[[package]]
 name = "spike-wire"
 version = "0.0.0"
 
