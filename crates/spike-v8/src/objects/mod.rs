@@ -12,4 +12,5 @@ pub mod tagged;
 pub mod tagged_field;
 pub mod tagged_index;
 pub mod tagged_member;
+pub mod unaligned_slot;
 pub mod unaligned_member;
