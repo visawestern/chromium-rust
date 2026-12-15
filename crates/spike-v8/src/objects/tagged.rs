@@ -59,6 +59,42 @@ pub struct MaybeObject;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TaggedIndex;
 
+/// Маркёр типа JSPrototype: прототип объектов (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct JSPrototype;
+
+/// Маркёр типа DescriptorArray: массив дескрипторов карты (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DescriptorArray;
+
+/// Маркёр типа DependentCode: зависимый код карты (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DependentCode;
+
+/// Маркёр типа Cell: ячейка контекста (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Cell;
+
+/// Маркёр типа TransitionArray: массив переходов карты (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TransitionArray;
+
+/// Маркёр типа PrototypeInfo: метаданные прототипа (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PrototypeInfo;
+
+/// Маркёр типа PrototypeSharedClosureInfo: общее замыкание прототипа (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PrototypeSharedClosureInfo;
+
+/// Маркёр объединения prototype_validity_cell (UnionOf<Smi, Cell> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PrototypeValidityCell;
+
+/// Маркёр объединения transitions_or_prototype_info оригинала (Smi, MaybeWeak<Map>, TransitionArray, PrototypeInfo, PrototypeSharedClosureInfo).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TransitionsOrPrototypeInfo;
+
 /// Тегированное значение типа `T` (Tagged<T> в эталоне).
 pub struct Tagged<T> {
     ptr_: Address,

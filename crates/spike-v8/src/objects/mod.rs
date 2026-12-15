@@ -7,6 +7,7 @@ pub mod heap_object;
 pub mod instance_type;
 pub mod map;
 pub mod map_bits;
+pub mod map_fields;
 pub mod map_word;
 pub mod slots;
 pub mod slots_heap;

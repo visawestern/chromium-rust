@@ -45,7 +45,7 @@ pub const K_JS_OBJECT_FIELDS_ADDED: i32 = 3;
 /// Адрес объекта карты без тега (ptr минус kHeapObjectTag).
 ///
 /// Вход: `map`. Выход: адрес в куче. Зависимости: нет. Побочные эффекты: нет.
-const fn map_address(map: Tagged<Map>) -> usize {
+pub(super) const fn map_address(map: Tagged<Map>) -> usize {
     map.ptr().wrapping_sub(K_HEAP_OBJECT_TAG)
 }
 
@@ -393,6 +393,7 @@ pub unsafe fn set_bit_field3(map: Tagged<Map>, value: u32) {
 
 /// Реэкспорт битовых полей карты (предел строк файла map.rs).
 pub use super::map_bits::*;
+pub use super::map_fields::*;
 
 #[cfg(test)]
 mod tests {
