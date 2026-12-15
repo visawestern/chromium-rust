@@ -446,7 +446,15 @@ fn eval_binary(op: &str, left: &Expr, right: &Expr, env: &Env) -> Value {
                     return value.clone();
                 }
             }
-            return env.get(&format!("{obj}.{member}"));
+            let dotted = format!("{obj}.{member}");
+            if env.contains(&dotted) {
+                return env.get(&dotted);
+            }
+            // Как в GN: invoker находит и переменные объемлющих областей.
+            if obj == "invoker" {
+                return env.get(member);
+            }
+            return Value::Unknown;
         }
         return Value::Unknown;
     }

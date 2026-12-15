@@ -246,6 +246,34 @@ my_component("x") {
 
     /// Проверяет умолчания set_defaults для вида цели.
     #[test]
+    fn invoker_falls_back_to_enclosing_scope() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-inv-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            r#"
+template("inner") {
+  source_set(target_name) {
+    deps = invoker.x
+  }
+}
+template("outer") {
+  x = [ "//a" ]
+  inner("t") {
+  }
+}
+outer("o") {
+}
+"#,
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:o").unwrap();
+        assert!(graph.targets.contains("//:t"), "цель объявлена: {:?}", graph.targets);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn set_defaults_apply_to_targets() {
         let root = std::env::temp_dir().join(format!("xtask-gn-sd-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
