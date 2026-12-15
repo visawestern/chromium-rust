@@ -4640,6 +4640,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "spike-blink"
+version = "0.0.0"
+
+[[package]]
 name = "spike-gpui"
 version = "0.0.0"
 dependencies = [

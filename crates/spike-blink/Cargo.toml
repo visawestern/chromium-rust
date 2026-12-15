@@ -1,0 +1,7 @@
+[package]
+name = "spike-blink"
+version = "0.0.0"
+edition = "2021"
+license = "BSD-3-Clause"
+description = "Спайк Д (v2.3.5): порт SVGTransform со связкой генератора WebIDL"
+publish = false
