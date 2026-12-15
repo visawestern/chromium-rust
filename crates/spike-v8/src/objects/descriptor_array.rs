@@ -26,6 +26,7 @@ use super::tagged_field::{WriteBarrierHook, WriteBarrierMode};
 use super::tagged_member::TaggedMember;
 
 pub use super::descriptor_array_header::*;
+pub use super::descriptor_array_sort::*;
 
 /// Смещение number_of_all_descriptors в DescriptorArray.
 pub const K_DESCRIPTOR_ARRAY_ALL_COUNT_OFFSET: usize = 8;

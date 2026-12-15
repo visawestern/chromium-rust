@@ -8,6 +8,7 @@ pub mod cell;
 pub mod cons_string;
 pub mod descriptor_array;
 pub mod descriptor_array_header;
+pub mod descriptor_array_sort;
 pub mod fixed_array;
 pub mod fixed_array_base;
 pub mod fixed_double_array;
