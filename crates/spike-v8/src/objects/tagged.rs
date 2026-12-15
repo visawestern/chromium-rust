@@ -35,23 +35,18 @@ pub const K_FORWARDING_TAG: Address = 0;
 pub const K_FORWARDING_TAG_SIZE: u32 = 2;
 /// Маска forwarding-тега (`kForwardingTagMask` в эталоне).
 pub const K_FORWARDING_TAG_MASK: Address = 0b11;
-
 /// Маркёр типа Object: ещё неизвестно, Smi это или heap object.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Object;
-
 /// Маркёр типа HeapObject: значение обязано быть heap object или null.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct HeapObject;
-
 /// Маркёр типа Map: метаописание объектов кучи (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Map;
-
 /// Маркёр типа Smi: немедленное малое целое.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Smi;
-
 /// Маркёр типа MaybeObject: значение может быть Smi или (weak) heap object.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MaybeObject;
@@ -215,6 +210,10 @@ pub struct ClassPositions;
 /// Маркёр типа TrustedForeign: внешний адрес в доверенном пространстве (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TrustedForeign;
+
+/// Маркёр типа ScopeInfo: информация области видимости (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ScopeInfo;
 /// Маркёр типа Foreign: внешний объект API (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Foreign;
