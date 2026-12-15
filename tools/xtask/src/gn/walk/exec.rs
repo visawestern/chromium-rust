@@ -483,7 +483,17 @@ impl Evaluator<'_> {
             let target = args.get(1).map(|a| eval_expr(a, env)).unwrap_or(Value::Unknown);
             return match (kind, target) {
                 (Value::Str(kind), Value::Str(target)) => {
-                    self.exec_target(&kind, &target, block, env, site)
+                    // Как в GN, target(вид, имя) вызывает шаблон с именем вида,
+                    // если он виден; внутри самого этого шаблона вид означает
+                    // встроенную цель (паттерн BUILDCONFIG).
+                    let in_same_template =
+                        self.template_stack.iter().any(|t| t == &kind);
+                    if !in_same_template && self.templates.contains_key(&kind) {
+                        let synthetic = [Expr::Str(target)];
+                        self.exec_call(&kind, &synthetic, block, env, site)
+                    } else {
+                        self.exec_target(&kind, &target, block, env, site)
+                    }
                 }
                 (kind, target) => {
                     self.note(

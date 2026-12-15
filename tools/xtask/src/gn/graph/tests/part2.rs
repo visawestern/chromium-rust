@@ -212,6 +212,28 @@ use crate::gn::graph::build_graph;
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// target(kind, name) с именем шаблона вызывает шаблон (как в GN),
+    /// кроме случая внутри самого этого шаблона.
+    #[test]
+    fn target_with_template_kind_dispatches() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-tk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "template(\"mykind\") {\n  group(target_name) {\n    deps = invoker.mydeps\n  }\n}\ntarget(\"mykind\", \"x\") {\n  mydeps = [ \"//d\" ]\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:x").unwrap();
+        let edges: Vec<(&str, &str)> =
+            graph.edges.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect();
+        assert!(
+            edges.contains(&("//:x", "//d:d")),
+            "target(kind) вызвал шаблон: {edges:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Проверяет, что BUILDCONFIG исполняется первым.
     #[test]
     fn buildconfig_is_executed_first() {
