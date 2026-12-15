@@ -11,7 +11,7 @@
 //! слоем heap, [`NoWriteBarrier`] соответствует отключённым барьерам, а
 //! [`RecordingBarrier`] — записывающая реализация для проверок.
 
-use super::tagged::{Address, HeapObject, DependentCode, InternalizedString, MaybeObject, Name, Number, Object, Smi, String, Tagged, TaggedIndex};
+use super::tagged::{Address, HeapObject, Object, Smi, Tagged, TaggedIndex};
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -101,36 +101,6 @@ impl FieldTypeKind for HeapObject {
 impl FieldTypeKind for Smi {
     const IS_SMI: bool = true;
     const IS_HEAP_OBJECT: bool = false;
-}
-
-impl FieldTypeKind for Name {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = true;
-}
-
-impl FieldTypeKind for DependentCode {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = true;
-}
-
-impl FieldTypeKind for String {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = true;
-}
-
-impl FieldTypeKind for MaybeObject {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = false;
-}
-
-impl FieldTypeKind for Number {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = false;
-}
-
-impl FieldTypeKind for InternalizedString {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = true;
 }
 
 impl FieldTypeKind for TaggedIndex {

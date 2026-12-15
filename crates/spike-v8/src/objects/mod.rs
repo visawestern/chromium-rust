@@ -6,6 +6,8 @@ pub mod elements_kind;
 pub mod byte_array;
 pub mod cell;
 pub mod cons_string;
+pub mod descriptor_array;
+pub mod descriptor_array_header;
 pub mod fixed_array;
 pub mod fixed_array_base;
 pub mod fixed_double_array;

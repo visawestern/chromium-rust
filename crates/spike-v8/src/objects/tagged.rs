@@ -6,6 +6,7 @@
 //! который одновременно является Smi-нулём (особенность оригинала).
 
 use std::marker::PhantomData;
+use super::tagged_field::FieldTypeKind;
 
 /// Адрес в смысле `typedef uintptr_t Address` эталона.
 pub type Address = usize;
@@ -182,6 +183,50 @@ pub struct False;
 /// Маркёр типа PropertyCell: ячейка глобального свойства (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PropertyCell;
+
+/// Маркёр типа EnumCache: пара кэша перечисления (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct EnumCache;
+
+impl FieldTypeKind for String {
+    const IS_SMI: bool = false;
+    const IS_HEAP_OBJECT: bool = true;
+}
+
+impl FieldTypeKind for InternalizedString {
+    const IS_SMI: bool = false;
+    const IS_HEAP_OBJECT: bool = true;
+}
+
+impl FieldTypeKind for Number {
+    const IS_SMI: bool = false;
+    const IS_HEAP_OBJECT: bool = false;
+}
+
+impl FieldTypeKind for MaybeObject {
+    const IS_SMI: bool = false;
+    const IS_HEAP_OBJECT: bool = false;
+}
+
+impl FieldTypeKind for Name {
+    const IS_SMI: bool = false;
+    const IS_HEAP_OBJECT: bool = true;
+}
+
+impl FieldTypeKind for DependentCode {
+    const IS_SMI: bool = false;
+    const IS_HEAP_OBJECT: bool = true;
+}
+
+impl FieldTypeKind for EnumCache {
+    const IS_SMI: bool = false;
+    const IS_HEAP_OBJECT: bool = true;
+}
+
+impl FieldTypeKind for FixedArray {
+    const IS_SMI: bool = false;
+    const IS_HEAP_OBJECT: bool = true;
+}
 
 /// Тегированное значение типа `T` (Tagged<T> в эталоне).
 pub struct Tagged<T> {
