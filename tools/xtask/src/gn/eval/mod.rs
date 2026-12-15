@@ -7,7 +7,7 @@ mod label_info;
 
 use label_info::{expand_string, label_info};
 
-pub use value::{Env, Value};
+pub use value::{scope_get_field, scope_set_field, Env, Value};
 
 use crate::gn::parser::{Expr, Stmt};
 
@@ -384,9 +384,17 @@ fn exec_simple(stmts: &[Stmt], env: &mut Env) {
         match stmt {
             Stmt::Assign(name, op, expr) => {
                 let value = eval_expr(expr, env);
+                let dotted_current = name.split_once('.').map(|(b, f)| {
+                    let parts: Vec<&str> = f.split('.').collect();
+                    scope_get_field(&env.get(b), &parts)
+                });
+                let current = match dotted_current {
+                    Some(v) if v != Value::Unknown => v,
+                    _ => env.get(name),
+                };
                 let combined = match op.as_str() {
                     "=" => value,
-                    "+=" => match (env.get(name), value) {
+                    "+=" => match (current, value) {
                         (Value::List(mut a), Value::List(b)) => {
                             a.extend(b);
                             Value::List(a)
@@ -396,7 +404,15 @@ fn exec_simple(stmts: &[Stmt], env: &mut Env) {
                     },
                     _ => Value::Unknown,
                 };
-                env.set(name, combined);
+                env.set(name, combined.clone());
+                if let Some((base, field)) = name.split_once('.') {
+                    let mut base_value = env.get(base);
+                    if matches!(base_value, Value::Scope(_)) {
+                        let parts: Vec<&str> = field.split('.').collect();
+                        scope_set_field(&mut base_value, &parts, combined);
+                        env.set(base, base_value);
+                    }
+                }
             }
             Stmt::If { cond, then_branch, else_branch } => {
                 match truthiness(&eval_expr(cond, env)) {

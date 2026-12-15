@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use crate::gn::eval::{eval_expr, truthiness, Env, Value};
+use crate::gn::eval::{eval_expr, scope_get_field, scope_set_field, truthiness, Env, Value};
 use crate::gn::graph::{Edge, Graph, Unresolved};
 use crate::gn::labels::{label_dir, render, resolve_label};
 

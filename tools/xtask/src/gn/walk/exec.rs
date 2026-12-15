@@ -66,6 +66,14 @@ impl Evaluator<'_> {
                     } else {
                         env.get(name)
                     };
+                    // Текущее значение поля области (`область.поле += …`)
+                    // читается из значения области, а не плоского ключа.
+                    if current == Value::Unknown {
+                        if let Some((base, field)) = name.split_once('.') {
+                            let parts: Vec<&str> = field.split('.').collect();
+                            current = scope_get_field(&env.get(base), &parts);
+                        }
+                    }
                     // Стандартная переменная цели при `+=` начинается с пустого
                     // списка, если ещё нигде не задана: так GN ведёт себя для
                     // переменных цели, не загрязняя области вызова.
@@ -90,7 +98,17 @@ impl Evaluator<'_> {
                             rec.vars.push((name.clone(), combined.clone()));
                         }
                     }
-                    env.set(name, combined);
+                    env.set(name, combined.clone());
+                    // Присваивание полю области обновляет и саму область:
+                    // чтение `область.поле` идёт через значение области.
+                    if let Some((base, field)) = name.split_once('.') {
+                        let mut base_value = env.get(base);
+                        if matches!(base_value, Value::Scope(_)) {
+                            let parts: Vec<&str> = field.split('.').collect();
+                            scope_set_field(&mut base_value, &parts, combined);
+                            env.set(base, base_value);
+                        }
+                    }
                 }
                 Stmt::Import(expr) => {
                     let path = match eval_expr(expr, env) {

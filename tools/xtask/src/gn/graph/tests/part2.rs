@@ -277,6 +277,27 @@ use crate::gn::graph::build_graph;
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Присваивание полю области обновляет саму область (`attrs.deps += …`).
+    #[test]
+    fn scope_field_assignment_updates_scope() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-sf-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "action(\"a\") {\n  script = \"//noop.py\"\n  outputs = [ \"$target_gen_dir/out.txt\" ]\n  attrs = {\n    deps = []\n  }\n  attrs.deps += [ \"//x\" ]\n  deps = attrs.deps\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:a").unwrap();
+        let edges: Vec<(&str, &str)> =
+            graph.edges.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect();
+        assert!(
+            edges.contains(&("//:a", "//x:x")),
+            "поле области обновилось: {edges:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Проверяет, что BUILDCONFIG исполняется первым.
     #[test]
     fn buildconfig_is_executed_first() {

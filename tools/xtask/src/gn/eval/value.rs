@@ -14,6 +14,46 @@ pub enum Value {
     Unknown,
 }
 
+/// Записывает значение в поле области по цепочке имён полей.
+///
+/// Вход: `value` — значение области; `parts` — имена полей по порядку;
+/// `new` — новое значение.
+/// Выход: нет. Побочные эффекты: изменяет `value`, если оно область;
+/// отсутствующие промежуточные поля не создаются.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub fn scope_set_field(value: &mut Value, parts: &[&str], new: Value) {
+    if parts.is_empty() {
+        *value = new;
+        return;
+    }
+    if let Value::Scope(fields) = value {
+        if parts.len() == 1 {
+            fields.insert(parts[0].to_string(), new);
+        } else if let Some(child) = fields.get_mut(parts[0]) {
+            scope_set_field(child, &parts[1..], new);
+        }
+    }
+}
+
+/// Читает значение поля области по цепочке имён полей.
+///
+/// Вход: `value`; `parts` — имена полей по порядку.
+/// Выход: значение поля либо [`Value::Unknown`], если поля нет.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub fn scope_get_field(value: &Value, parts: &[&str]) -> Value {
+    let mut cur = value;
+    for part in parts {
+        match cur {
+            Value::Scope(fields) => match fields.get(*part) {
+                Some(next) => cur = next,
+                None => return Value::Unknown,
+            },
+            _ => return Value::Unknown,
+        }
+    }
+    cur.clone()
+}
+
 /// Окружение вычисления: слои значений переменных.
 ///
 /// Чтение идёт от верхнего слоя к нижнему, запись всегда в верхний.
