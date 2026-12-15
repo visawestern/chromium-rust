@@ -536,11 +536,15 @@ impl<'a> Evaluator<'a> {
                         continue;
                     }
                     match item {
-                        Value::Str(s) => self
-                            .dep_items
-                            .entry(target.clone())
-                            .or_default()
-                            .push((s.clone(), guard.to_string())),
+                        Value::Str(s) => {
+                            if std::env::var("XTASK_TRACE_DEPS").is_ok() {
+                                eprintln!("deps {name} в {target}: +{s} [{guard}]");
+                            }
+                            self.dep_items
+                                .entry(target.clone())
+                                .or_default()
+                                .push((s.clone(), guard.to_string()))
+                        }
                         other => self.note(
                             file,
                             guard,

@@ -334,7 +334,14 @@ impl Evaluator<'_> {
                     if include_all || names.contains(&key) {
                         self.trace_var(file, guard, &key, &value);
                         if key == "deps" || key == "public_deps" || key == "data_deps" {
-                            let before = env.get(&key);
+                            // Сравниваем только с верхним слоем: значение из
+                            // объемлющей области вызова ещё не записано рёбрами
+                            // этой цели.
+                            let before = if env.has_in_top(&key) {
+                                env.get(&key)
+                            } else {
+                                Value::List(vec![])
+                            };
                             self.track_deps(&key, &before, &value, guard, file);
                         }
                         env.set(&key, value.clone());

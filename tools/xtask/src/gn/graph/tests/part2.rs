@@ -234,6 +234,28 @@ use crate::gn::graph::build_graph;
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// data_deps, назначенные в блоке вызова, доходят через два шаблона
+    /// вперёд (паттерн component в ui/gl).
+    #[test]
+    fn data_deps_forward_through_templates() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-ddf-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "template(\"component\") {\n  target(\"static_library\", target_name) {\n    forward_variables_from(invoker, \"*\")\n  }\n}\ntemplate(\"static_library\") {\n  target(\"static_library\", target_name) {\n    forward_variables_from(invoker, \"*\")\n  }\n}\ngroup(\"stub\") {}\ncomponent(\"gl\") {\n  data_deps = []\n  if (true) {\n    data_deps += [ \":stub\" ]\n  }\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:gl").unwrap();
+        let edges: Vec<(&str, &str)> =
+            graph.edges.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect();
+        assert!(
+            edges.contains(&("//:gl", "//:stub")),
+            "data_deps дошёл через шаблоны: {edges:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Проверяет, что BUILDCONFIG исполняется первым.
     #[test]
     fn buildconfig_is_executed_first() {
