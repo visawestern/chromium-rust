@@ -99,7 +99,7 @@ impl AffineTransform {
     /// Зависимости: нет. Побочные эффекты: изменяет матрицу.
     pub fn skew_x(&mut self, angle_degrees: f64) {
         let tan = angle_degrees.to_radians().tan();
-        let (a, b, c, d) = (self.a, self.b, self.c, self.d);
+        let (a, b) = (self.a, self.b);
         self.c += a * tan;
         self.d += b * tan;
     }
@@ -111,7 +111,7 @@ impl AffineTransform {
     /// Зависимости: нет. Побочные эффекты: изменяет матрицу.
     pub fn skew_y(&mut self, angle_degrees: f64) {
         let tan = angle_degrees.to_radians().tan();
-        let (a, b, c, d) = (self.a, self.b, self.c, self.d);
+        let (c, d) = (self.c, self.d);
         self.a += c * tan;
         self.b += d * tan;
     }
@@ -447,9 +447,10 @@ mod tests {
         BindingsTrait::set_rotate(&mut tear, 90.0, 10.0, 10.0).unwrap();
         let rotated = tear.target().matrix().apply(10.0, 10.0);
         assert!((rotated.0 - 10.0).abs() < 1e-9 && (rotated.1 - 10.0).abs() < 1e-9);
-        let mut immutable = SvgTransformTearOff::bind_immutable(SvgTransform::default());
-        assert!(BindingsTrait::set_translate(&mut immutable, 1.0, 1.0).is_err());
-        drop(immutable);
+        {
+            let mut immutable = SvgTransformTearOff::bind_immutable(SvgTransform::default());
+            assert!(BindingsTrait::set_translate(&mut immutable, 1.0, 1.0).is_err());
+        }
         let mut recreated = SvgTransformTearOff::create_detached();
         assert_eq!(BindingsTrait::type_(&recreated), 1);
         BindingsTrait::set_skew_x(&mut recreated, 45.0).unwrap();
