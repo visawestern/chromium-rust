@@ -68,166 +68,135 @@ pub struct Cell;
 /// Маркёр типа TransitionArray: массив переходов карты (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TransitionArray;
-
 /// Маркёр типа PrototypeInfo: метаданные прототипа (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PrototypeInfo;
-
 /// Маркёр типа PrototypeSharedClosureInfo: общее замыкание прототипа (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PrototypeSharedClosureInfo;
-
 /// Маркёр объединения prototype_validity_cell (UnionOf<Smi, Cell> в эталоне).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PrototypeValidityCell;
-
 /// Маркёр объединения transitions_or_prototype_info оригинала (Smi, MaybeWeak<Map>, TransitionArray, PrototypeInfo, PrototypeSharedClosureInfo).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TransitionsOrPrototypeInfo;
-
 /// Маркёр типа FixedArrayBase: абстрактная база фиксированных массивов (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FixedArrayBase;
-
 /// Маркёр типа FixedArray: массив тегированных элементов Object (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FixedArray;
-
 /// Маркёр типа FixedDoubleArray: массив double (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FixedDoubleArray;
-
 /// Маркёр типа ByteArray: массив байтов без сканирования GC (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ByteArray;
-
 /// Маркёр типа Name: имя с полем хеша (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Name;
-
 /// Маркёр типа String: строковое значение с длиной (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct String;
-
 /// Маркёр типа SeqString: последовательная строка (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SeqString;
-
 /// Маркёр типа SeqOneByteString: плоская однобайтовая строка (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SeqOneByteString;
-
 /// Маркёр типа SeqTwoByteString: плоская двухбайтовая строка (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SeqTwoByteString;
-
 /// Маркёр типа ConsString: склеенная строка из двух частей (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ConsString;
-
 /// Маркёр типа InternalizedString: интернализованная строка (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct InternalizedString;
-
 /// Маркёр типа ThinString: ссылка на фактическую строку (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ThinString;
-
 /// Маркёр типа SlicedString: подстрока последовательной строки (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SlicedString;
-
 /// Маркёр типа HeapNumber: число в куче (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct HeapNumber;
-
 /// Маркёр объединения Number (Union<Smi, HeapNumber> в эталоне).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Number;
-
 /// Маркёр типа Oddball: примитивный объект с kind (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Oddball;
-
 /// Маркёр типа Null: oddball-значение null (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Null;
-
 /// Маркёр типа Undefined: oddball-значение undefined (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Undefined;
-
 /// Маркёр типа Boolean: oddball-булево значение (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Boolean;
-
 /// Маркёр типа True: oddball-истина (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct True;
-
 /// Маркёр типа False: oddball-ложь (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct False;
-
 /// Маркёр типа PropertyCell: ячейка глобального свойства (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PropertyCell;
-
 /// Маркёр типа EnumCache: пара кэша перечисления (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct EnumCache;
-
 /// Маркёр типа AccessorInfo: API-аксессор с колбэками (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AccessorInfo;
-
 /// Маркёр типа AccessorPair: пара getter/setter (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AccessorPair;
-
 /// Маркёр типа WeakArrayList: слабый растущий список (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WeakArrayList;
-
 /// Маркёр типа Struct: абстрактная база структурных объектов (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Struct;
-
 /// Маркёр типа Tuple2: пара значений (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Tuple2;
-
 /// Маркёр типа ClassPositions: позиции начала и конца класса (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ClassPositions;
-
 /// Маркёр типа TrustedForeign: внешний адрес в доверенном пространстве (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TrustedForeign;
-
+/// Маркёр типа SharedFunctionInfo: общая информация функции (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SharedFunctionInfo;
+/// Маркёр объединения NameOrScopeInfo (UnionOf<Smi, String, ScopeInfo> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct NameOrScopeInfo;
+/// Маркёр объединения outer scope/feedback (UnionOf<ScopeInfo, FeedbackMetadata, TheHole> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct OuterScopeInfoOrFeedbackMetadata;
 /// Маркёр типа NameToIndexHashTable: хэш-таблица имён в индекс (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct NameToIndexHashTable;
-
 /// Маркёр типа ScopeInfo: информация области видимости (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ScopeInfo;
 /// Маркёр типа Foreign: внешний объект API (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Foreign;
-
 /// Маркёр типа AccessCheckInfo: информация проверки доступа API (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AccessCheckInfo;
-
 /// Маркёр типа InterceptorInfo: перехватчик API (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct InterceptorInfo;
-
 /// Маркёр объединения callback поля AccessCheckInfo (UnionOf<Foreign, Smi, Undefined> в эталоне).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AccessCheckCallback;
-
 /// Маркёр объединения interceptor полей AccessCheckInfo (UnionOf<InterceptorInfo, Smi, Undefined> в эталоне).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AccessCheckInterceptor;
@@ -272,6 +241,14 @@ impl FieldTypeKind for AccessCheckInterceptor {
     const IS_HEAP_OBJECT: bool = false;
 }
 
+impl FieldTypeKind for NameOrScopeInfo {
+    const IS_SMI: bool = false;
+    const IS_HEAP_OBJECT: bool = false;
+}
+impl FieldTypeKind for OuterScopeInfoOrFeedbackMetadata {
+    const IS_SMI: bool = false;
+    const IS_HEAP_OBJECT: bool = false;
+}
 impl FieldTypeKind for EnumCache {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = true;
