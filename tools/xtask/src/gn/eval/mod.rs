@@ -74,6 +74,12 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
                     _ => Value::Unknown,
                 }
             }
+            "filter_labels_include" if args.len() == 2 => {
+                filter_labels(eval_expr(&args[0], env), eval_expr(&args[1], env), true)
+            }
+            "filter_labels_exclude" if args.len() == 2 => {
+                filter_labels(eval_expr(&args[0], env), eval_expr(&args[1], env), false)
+            }
             "filter_include" if args.len() == 2 => {
                 let all = eval_expr(&args[0], env);
                 let patterns = eval_expr(&args[1], env);
@@ -146,6 +152,53 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
             _ => Value::Unknown,
         },
     }
+}
+
+/// Отбирает или исключает метки по шаблонам меток GN.
+///
+/// Вход: `labels` - список строк; `patterns` - список шаблонов (точная метка,
+/// `//путь:*`, `//путь/*`, `*`); `include` - отбирать совпавшие или исключать их.
+/// Выход: отфильтрованный список либо [`Value::Unknown`] при неверных видах.
+/// Зависимости: [`matches_label_pattern`]. Побочные эффекты: нет.
+fn filter_labels(labels: Value, patterns: Value, include: bool) -> Value {
+    match (labels, patterns) {
+        (Value::List(labels), Value::List(patterns)) => Value::List(
+            labels
+                .into_iter()
+                .filter(|label| {
+                    let matched = match label {
+                        Value::Str(label) => patterns.iter().any(|p| match p {
+                            Value::Str(pattern) => matches_label_pattern(label, pattern),
+                            _ => false,
+                        }),
+                        _ => false,
+                    };
+                    matched == include
+                })
+                .collect(),
+        ),
+        _ => Value::Unknown,
+    }
+}
+
+/// Совпадает ли метка с шаблоном меток GN (с цепочкой инструментов или без неё).
+///
+/// Вход: `label`; `pattern`.
+/// Выход: совпадение по правилам `gn help label_pattern`.
+/// Зависимости: нет. Побочные эффекты: нет.
+fn matches_label_pattern(label: &str, pattern: &str) -> bool {
+    let label = label.split('(').next().unwrap_or(label);
+    if pattern == "*" {
+        return true;
+    }
+    if let Some(prefix) = pattern.strip_suffix(":*") {
+        return label.rsplit_once(':').map(|(d, _)| d) == Some(prefix);
+    }
+    if let Some(prefix) = pattern.strip_suffix("/*") {
+        let dir = label.rsplit_once(':').map(|(d, _)| d).unwrap_or(label);
+        return dir.starts_with(&format!("{prefix}/"));
+    }
+    label == pattern
 }
 
 /// Отбирает или исключает записи списка по шаблонам с `*`.

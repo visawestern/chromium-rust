@@ -1,5 +1,5 @@
 
-    use super::{eval_expr, truthiness, Env, Value};
+    use super::{eval_expr, matches_label_pattern, truthiness, Env, Value};
     use crate::gn::parser::{Expr, Stmt};
 
     /// Создаёт окружение проверок с известными значениями.
@@ -244,6 +244,41 @@
     }
 
     /// Проверяет замену в строке и неизвестность при неверных видах.
+    #[test]
+    /// Проверяет отбор и исключение меток по шаблонам меток.
+    fn filter_labels_by_patterns() {
+        let e = env();
+        let call = |include: bool| {
+            let name = if include { "filter_labels_include" } else { "filter_labels_exclude" };
+            eval_expr(
+                &Expr::Call(
+                    name.into(),
+                    vec![
+                        Expr::List(vec![
+                            Expr::Str("//foo:baz".into()),
+                            Expr::Str("//foo/bar:baz".into()),
+                            Expr::Str("//bar:baz".into()),
+                        ]),
+                        Expr::List(vec![Expr::Str("//foo:*".into())]),
+                    ],
+                ),
+                &e,
+            )
+        };
+        assert_eq!(call(true), Value::List(vec![Value::Str("//foo:baz".into())]));
+        assert_eq!(
+            call(false),
+            Value::List(vec![
+                Value::Str("//foo/bar:baz".into()),
+                Value::Str("//bar:baz".into())
+            ])
+        );
+        assert!(matches_label_pattern("//foo/bar:x", "//foo/*"));
+        assert!(matches_label_pattern("//foo:x", "//foo:*"));
+        assert!(!matches_label_pattern("//foo/bar:x", "//foo:*"));
+        assert!(matches_label_pattern("//any:thing(//tc:x)", "*"));
+    }
+
     #[test]
     /// Проверяет раскрытие шаблонов имён файлов по каждому исходнику.
     fn process_file_template_expands() {
