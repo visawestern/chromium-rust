@@ -54,6 +54,8 @@ pub mod function_template_info;
 pub mod function_template_info_flags;
 pub mod function_template_rare_data;
 pub mod object_template_info;
+pub mod feedback_cell;
+pub mod js_function;
 pub mod thin_string;
 pub mod slots_heap;
 pub mod slots_mem;

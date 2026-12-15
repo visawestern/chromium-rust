@@ -4,7 +4,6 @@
 //! Схема тегов (`v8/include/v8-internal.h` эталона): Smi — младший бит 0,
 //! сильный heap object — младшие биты `01`, слабый — `11`, null — адрес 0,
 //! который одновременно является Smi-нулём (особенность оригинала).
-
 use std::marker::PhantomData;
 use super::tagged_field::FieldTypeKind;
 
@@ -224,6 +223,42 @@ pub struct FunctionTemplateRareDataOrUndefined;
 /// Маркёр объединения SharedFunctionInfoOrUndefined (UnionOf<SharedFunctionInfo, Undefined> в эталоне).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SharedFunctionInfoOrUndefined;
+/// Маркёр типа JSFunction: функция JS с SFI и FeedbackCell (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct JSFunction;
+/// Маркёр типа JSFunctionWithPrototype: JSFunction с prototype_or_initial_map (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct JSFunctionWithPrototype;
+/// Маркёр типа JSBoundFunction: связанная функция JS (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct JSBoundFunction;
+/// Маркёр типа JSWrappedFunction: обёрнутая функция (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct JSWrappedFunction;
+/// Маркёр типа FeedbackCell: ячейка обратной связи функции (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FeedbackCell;
+/// Маркёр типа FeedbackVector: вектор обратной связи (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FeedbackVector;
+/// Маркёр типа ClosureFeedbackCellArray: массив ячеек замыкания (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ClosureFeedbackCellArray;
+/// Маркёр типа Context: контекст выполнения (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Context;
+/// Маркёр типа NativeContext: нативный контекст (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct NativeContext;
+/// Маркёр объединения JSCallable (Union<JSBoundFunction, JSFunction, JSObject, JSProxy, JSWrappedFunction> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct JSCallable;
+/// Маркёр объединения FeedbackCellValue (Union<Undefined, FeedbackVector, ClosureFeedbackCellArray> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FeedbackCellValue;
+/// Маркёр объединения PrototypeOrInitialMap (UnionOf<JSReceiver, Map, Tuple2, TheHole> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PrototypeOrInitialMap;
 /// Маркёр типа NameToIndexHashTable: хэш-таблица имён в индекс (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct NameToIndexHashTable;
@@ -245,47 +280,16 @@ pub struct AccessCheckCallback;
 /// Маркёр объединения interceptor полей AccessCheckInfo (UnionOf<InterceptorInfo, Smi, Undefined> в эталоне).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AccessCheckInterceptor;
-
-impl FieldTypeKind for String {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = true;
-}
-impl FieldTypeKind for InternalizedString {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = true;
-}
-impl FieldTypeKind for Number {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = false;
-}
-impl FieldTypeKind for MaybeObject {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = false;
-}
-impl FieldTypeKind for Name {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = true;
-}
-impl FieldTypeKind for DependentCode {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = true;
-}
-impl FieldTypeKind for AccessCheckCallback {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = false;
-}
-impl FieldTypeKind for AccessCheckInterceptor {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = false;
-}
-impl FieldTypeKind for NameOrScopeInfo {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = false;
-}
-impl FieldTypeKind for OuterScopeInfoOrFeedbackMetadata {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = false;
-}
+impl FieldTypeKind for String { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for InternalizedString { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for Number { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for MaybeObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for Name { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for DependentCode { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for AccessCheckCallback { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for AccessCheckInterceptor { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for NameOrScopeInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for OuterScopeInfoOrFeedbackMetadata { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
 impl FieldTypeKind for TemplateInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for TemplateInfoWithProperties { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for FunctionTemplateInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
@@ -301,20 +305,26 @@ impl FieldTypeKind for UndefinedOrInterceptorInfo { const IS_SMI: bool = false; 
 impl FieldTypeKind for UndefinedOrAccessCheckInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
 impl FieldTypeKind for FunctionTemplateRareDataOrUndefined { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
 impl FieldTypeKind for SharedFunctionInfoOrUndefined { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
-impl FieldTypeKind for EnumCache {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = true;
-}
-impl FieldTypeKind for FixedArray {
-    const IS_SMI: bool = false;
-    const IS_HEAP_OBJECT: bool = true;
-}
+impl FieldTypeKind for SharedFunctionInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for JSFunction { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for JSFunctionWithPrototype { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for JSBoundFunction { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for JSWrappedFunction { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for FeedbackCell { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for FeedbackVector { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for ClosureFeedbackCellArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for Context { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for NativeContext { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for JSCallable { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for FeedbackCellValue { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for PrototypeOrInitialMap { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for EnumCache { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for FixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 /// Тегированное значение типа `T` (Tagged<T> в эталоне).
 pub struct Tagged<T> {
     ptr_: Address,
     _marker: PhantomData<T>,
 }
-
 impl<T> Tagged<T> {
     /// Создаёт значение из сырого адреса с тегом.
     ///
@@ -350,53 +360,44 @@ impl<T> Tagged<T> {
         Tagged { ptr_: self.ptr_, _marker: PhantomData }
     }
 }
-
 impl<T> Default for Tagged<T> {
     /// Нулевой адрес, как `TaggedImpl() : ptr_{}` в эталоне.
     fn default() -> Self {
         Tagged { ptr_: K_NULL_ADDRESS, _marker: PhantomData }
     }
 }
-
 impl<T> Clone for Tagged<T> {
     /// Копирует биты тегированного значения.
     fn clone(&self) -> Self {
         *self
     }
 }
-
 impl<T> Copy for Tagged<T> {}
-
 impl<T> PartialEq for Tagged<T> {
     /// Сравнивает только биты адреса, как `operator==` TaggedImpl в эталоне.
     fn eq(&self, other: &Self) -> bool {
         self.ptr_ == other.ptr_
     }
 }
-
 impl<T> Eq for Tagged<T> {}
-
 impl<T> PartialOrd for Tagged<T> {
     /// Упорядочивает по битам сырого адреса.
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
-
 impl<T> Ord for Tagged<T> {
     /// Упорядочивает по битам сырого адреса, как `operator<` в эталоне.
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.ptr_.cmp(&other.ptr_)
     }
 }
-
 impl<T> std::hash::Hash for Tagged<T> {
     /// Хеширует биты сырого адреса.
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         self.ptr_.hash(state);
     }
 }
-
 impl<T> std::fmt::Debug for Tagged<T> {
     /// Форматирует сырой адрес с тегом.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -568,7 +569,6 @@ pub const fn has_weak_heap_object_tag(ptr: Address) -> bool {
 #[cfg(test)]
 mod tests {
     use super::super::tagged::{Address, HeapObject, Object, Tagged, K_HEAP_OBJECT_TAG};
-
     /// Проверяет распознавание Smi и heap object по младшим битам.
     #[test]
     fn object_tag_predicates() {
