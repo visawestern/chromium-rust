@@ -11,7 +11,7 @@
 //! слоем heap, [`NoWriteBarrier`] соответствует отключённым барьерам, а
 //! [`RecordingBarrier`] — записывающая реализация для проверок.
 
-use super::tagged::{Address, HeapObject, InternalizedString, Number, Object, Smi, String, Tagged, TaggedIndex};
+use super::tagged::{Address, HeapObject, DependentCode, InternalizedString, MaybeObject, Name, Number, Object, Smi, String, Tagged, TaggedIndex};
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -89,51 +89,52 @@ pub trait FieldTypeKind {
 }
 
 impl FieldTypeKind for Object {
-    /// Object неизвестен до проверки тега.
     const IS_SMI: bool = false;
-    /// Object сам не является подтипом HeapObject.
     const IS_HEAP_OBJECT: bool = false;
 }
 
 impl FieldTypeKind for HeapObject {
-    /// HeapObject не Smi.
     const IS_SMI: bool = false;
-    /// HeapObject по определению heap object.
     const IS_HEAP_OBJECT: bool = true;
 }
 
 impl FieldTypeKind for Smi {
-    /// Smi по определению Smi-поле.
     const IS_SMI: bool = true;
-    /// Smi не heap object.
     const IS_HEAP_OBJECT: bool = false;
 }
 
-impl FieldTypeKind for String {
-    /// String — подтип HeapObject, не Smi.
+impl FieldTypeKind for Name {
     const IS_SMI: bool = false;
-    /// String по наследству heap object.
     const IS_HEAP_OBJECT: bool = true;
 }
 
-impl FieldTypeKind for Number {
-    /// Number — объединение Smi и HeapNumber, не чистый Smi.
+impl FieldTypeKind for DependentCode {
     const IS_SMI: bool = false;
-    /// Number не является чистым heap object полем.
+    const IS_HEAP_OBJECT: bool = true;
+}
+
+impl FieldTypeKind for String {
+    const IS_SMI: bool = false;
+    const IS_HEAP_OBJECT: bool = true;
+}
+
+impl FieldTypeKind for MaybeObject {
+    const IS_SMI: bool = false;
+    const IS_HEAP_OBJECT: bool = false;
+}
+
+impl FieldTypeKind for Number {
+    const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = false;
 }
 
 impl FieldTypeKind for InternalizedString {
-    /// InternalizedString — подтип String, не Smi.
     const IS_SMI: bool = false;
-    /// InternalizedString по наследству heap object.
     const IS_HEAP_OBJECT: bool = true;
 }
 
 impl FieldTypeKind for TaggedIndex {
-    /// TaggedIndex выглядит как Smi, но полем Smi не является.
     const IS_SMI: bool = false;
-    /// TaggedIndex не heap object.
     const IS_HEAP_OBJECT: bool = false;
 }
 

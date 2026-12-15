@@ -179,6 +179,10 @@ pub struct True;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct False;
 
+/// Маркёр типа PropertyCell: ячейка глобального свойства (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PropertyCell;
+
 /// Тегированное значение типа `T` (Tagged<T> в эталоне).
 pub struct Tagged<T> {
     ptr_: Address,
