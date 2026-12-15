@@ -306,6 +306,7 @@ mod tests {
 
     static DCHECK_RECORDED: AtomicBool = AtomicBool::new(false);
 
+    /// Записывает факт вызова перехватчика DCHECK для проверки.
     fn recording_hook(_file: &str, _line: u32, _message: &str) {
         DCHECK_RECORDED.store(true, Ordering::Relaxed);
     }

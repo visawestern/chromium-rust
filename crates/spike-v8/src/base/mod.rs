@@ -1,4 +1,5 @@
 //! Перенос слоя `v8/src/base` эталона.
 
+pub mod bit_field;
 pub mod bits;
 pub mod logging;
