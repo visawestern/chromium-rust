@@ -6,6 +6,7 @@ pub mod bits;
 pub mod bounds;
 pub mod enum_set;
 pub mod hashing;
+pub mod ieee754;
 pub mod logging;
 pub mod memcopy;
 pub mod strong_alias;

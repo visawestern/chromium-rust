@@ -31,8 +31,7 @@ pub fn copy<T: MemcpyElement>(src: &[T], dest: &mut [T]) -> usize {
     if src.is_empty() {
         return 0;
     }
-    // SAFETY: оба среза живы на время вызова и валидны на src.len() элементов
-    // типа T; побайтовые области непересекаются из-за заимствований.
+    // SAFETY: оба среза живы и валидны; заимствования исключают пересечение областей.
     let (src_bytes, dest_bytes) = unsafe {
         (
             std::slice::from_raw_parts(src.as_ptr() as *const u8, std::mem::size_of_val(src)),
