@@ -427,6 +427,23 @@ pub fn dispatch(args: &[String], root: &Path) -> Result<ExitCode, String> {
                 Ok(ExitCode::FAILURE)
             }
         }
+        Some("gn-analyze") => {
+            let graph_path = flag_value(args, "--graph")?;
+            let kinds_path = flag_value(args, "--kinds")?;
+            let out = flag_value(args, "--out")?;
+            let edges = gn::graph::parse_edges(&read_text(&graph_path)?)?;
+            let mut kinds: std::collections::BTreeMap<String, String> =
+                std::collections::BTreeMap::new();
+            for line in read_text(&kinds_path)?.lines() {
+                if let Some((label, kind)) = line.split_once('\t') {
+                    kinds.insert(label.to_string(), kind.to_string());
+                }
+            }
+            let text = gn::analyze::report(&edges, &kinds);
+            std::fs::write(&out, &text).map_err(|e| format!("не записывается {out}: {e}"))?;
+            print!("{text}");
+            Ok(ExitCode::SUCCESS)
+        }
         Some("gn-summary") => {
             let graph_path = flag_value(args, "--graph")?;
             let out = flag_value(args, "--out")?;
