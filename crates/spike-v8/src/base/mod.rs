@@ -1,6 +1,8 @@
 //! Перенос слоя `v8/src/base` эталона.
 
 pub mod algorithm;
+pub mod atomicops;
+pub mod atomicops_mem;
 pub mod bit_field;
 pub mod bits;
 pub mod bounds;
