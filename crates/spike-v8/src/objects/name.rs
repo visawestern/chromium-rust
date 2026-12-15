@@ -219,6 +219,133 @@ pub unsafe fn has_hash_code(name: Tagged<Name>) -> bool {
     }
 }
 
+/// Биты значения хеша (HashBits: сдвиг 2 размер 30).
+pub type HashBits = BitField<u32, u32, 2, 30>;
+/// Биты значения array index (сдвиг 2 размер 24).
+pub type ArrayIndexValueBits = BitField<u32, u32, 2, 24>;
+/// Биты длины array index строки (сдвиг 26 размер 6).
+pub type ArrayIndexLengthBits = BitField<u32, u32, 26, 6>;
+/// Биты forwarding-индекса (сдвиг 4 размер 28).
+pub type ForwardingIndexValueBits = BitField<u32, u32, 4, 28>;
+/// Максимальная длина кэшируемого array index в символах.
+pub const K_MAX_CACHED_ARRAY_INDEX_LENGTH: i32 = 7;
+/// Максимальный array index (kMaxUInt32 - 1).
+pub const K_MAX_ARRAY_INDEX: u32 = u32::MAX - 1;
+/// Максимум символов для разбора array index.
+pub const K_MAX_ARRAY_INDEX_SIZE: u32 = 10;
+/// Максимум символов для разбора integer index на 64-битной цели (min(16, 20)).
+pub const K_MAX_INTEGER_INDEX_SIZE: u32 = 16;
+/// Битов значения array index.
+pub const K_ARRAY_INDEX_VALUE_BITS: u32 = 24;
+/// Маска значения array index.
+pub const K_ARRAY_INDEX_VALUE_MASK: u32 = (1u32 << 24) - 1;
+/// Битов длины array index строки.
+pub const K_ARRAY_INDEX_LENGTH_BITS: u32 = 6;
+/// Маска «не кэшированный array index»: старшие биты длины и тип поля.
+pub const K_DOES_NOT_CONTAIN_CACHED_ARRAY_INDEX_MASK: u32 = (!7u32 << 26) | 0b11;
+
+/// Создаёт поле хеша из значения и типа (CreateHashFieldValue эталона).
+///
+/// Вход: `hash`; `ty` не forwarding. Выход: упакованное поле.
+/// Зависимости: [`HashBits`]. Побочные эффекты: нет.
+pub fn create_hash_field_value(hash: u32, ty: HashFieldType) -> u32 {
+    assert!(!matches!(ty, HashFieldType::ForwardingIndex), "CreateHashFieldValue запрещает forwarding-тип");
+    HashBits::encode(hash & HashBits::MAX) | HashFieldTypeBits::encode(ty)
+}
+
+/// Декодирует значение хеша из сырого поля (HashBits::decode).
+///
+/// Вход: `raw_hash_field`. Выход: 30-битное значение хеша.
+/// Зависимости: [`HashBits`]. Побочные эффекты: нет.
+pub fn hash_bits_decode(raw_hash_field: u32) -> u32 {
+    HashBits::decode(raw_hash_field)
+}
+
+/// Тип поля равен kHash (IsHash в эталоне).
+///
+/// Вход: `raw_hash_field`. Выход: сравнение типа.
+/// Зависимости: [`hash_field_type_of`]. Побочные эффекты: нет.
+pub fn is_hash(raw_hash_field: u32) -> bool {
+    matches!(hash_field_type_of(raw_hash_field), HashFieldType::Hash)
+}
+
+/// Тип поля равен kIntegerIndex (IsIntegerIndex в эталоне).
+///
+/// Вход: `raw_hash_field`. Выход: сравнение типа.
+/// Зависимости: [`hash_field_type_of`]. Побочные эффекты: нет.
+pub fn is_integer_index(raw_hash_field: u32) -> bool {
+    matches!(hash_field_type_of(raw_hash_field), HashFieldType::IntegerIndex)
+}
+
+/// Содержит ли поле кэшированный array index (ContainsCachedArrayIndex).
+///
+/// Вход: `raw_hash_field`. Выход: сравнение с маской-отрицанием.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub const fn contains_cached_array_index(raw_hash_field: u32) -> bool {
+    (raw_hash_field & K_DOES_NOT_CONTAIN_CACHED_ARRAY_INDEX_MASK) == 0
+}
+
+/// Создаёт поле internalized forwarding-индекса (CreateInternalizedForwardingIndex).
+///
+/// Вход: `index`. Выход: упакованное поле.
+/// Зависимости: [`ForwardingIndexValueBits`]. Побочные эффекты: нет.
+pub fn create_internalized_forwarding_index(index: u32) -> u32 {
+    ForwardingIndexValueBits::encode(index)
+        | IsExternalForwardingIndexBit::encode(false)
+        | IsInternalizedForwardingIndexBit::encode(true)
+        | HashFieldTypeBits::encode(HashFieldType::ForwardingIndex)
+}
+
+/// Создаёт поле external forwarding-индекса (CreateExternalForwardingIndex).
+///
+/// Вход: `index`. Выход: упакованное поле.
+/// Зависимости: [`ForwardingIndexValueBits`]. Побочные эффекты: нет.
+pub fn create_external_forwarding_index(index: u32) -> u32 {
+    ForwardingIndexValueBits::encode(index)
+        | IsExternalForwardingIndexBit::encode(true)
+        | IsInternalizedForwardingIndexBit::encode(false)
+        | HashFieldTypeBits::encode(HashFieldType::ForwardingIndex)
+}
+
+/// Хеш имени по полю (Name::hash без forwarding-таблицы: невычисленное
+/// поле паникует с указанием слоя forwarding-таблицы).
+///
+/// Вход: `name`. Выход: 30-битное значение хеша.
+/// Зависимости: [`raw_hash_field_acquire`], [`hash_bits_decode`]. Побочные эффекты: нет.
+///
+/// # Safety
+/// Имя обязано быть валидным объектом Name; требование безопасности.
+pub unsafe fn hash_of(name: Tagged<Name>) -> u32 {
+    // SAFETY: контракт функции — валидное имя.
+    unsafe {
+        let field = raw_hash_field_acquire(name);
+        assert!(
+            is_hash_field_computed(field),
+            "Name::hash: поле не вычислено (forwarding-таблица — слой строковой таблицы)"
+        );
+        hash_bits_decode(field)
+    }
+}
+
+/// Опциональный хеш имени: None при невычисленном или forwarding поле.
+///
+/// Вход: `name`. Выход: Some(hash) только при computed-поле.
+/// Зависимости: [`raw_hash_field_acquire`], [`hash_bits_decode`]. Побочные эффекты: нет.
+///
+/// # Safety
+/// Имя обязано быть валидным объектом Name; требование безопасности.
+pub unsafe fn try_get_hash(name: Tagged<Name>) -> Option<u32> {
+    // SAFETY: контракт функции — валидное имя.
+    unsafe {
+        let field = raw_hash_field_acquire(name);
+        if is_hash_field_computed(field) {
+            Some(hash_bits_decode(field))
+        } else {
+            None
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::name::*;
@@ -256,6 +383,50 @@ mod tests {
             assert_eq!(hash_field_type_of(2), HashFieldType::Hash);
             assert_eq!(hash_field_type_of(0), HashFieldType::IntegerIndex);
             assert_eq!(hash_field_type_of(3), HashFieldType::Empty);
+        }
+    }
+
+    /// Проверяет упаковку hash-поля, cached array index и forwarding-индексы.
+    #[test]
+    fn hash_field_packing() {
+        use super::super::name::*;
+        assert_eq!(K_MAX_CACHED_ARRAY_INDEX_LENGTH, 7);
+        assert_eq!(K_MAX_ARRAY_INDEX, u32::MAX - 1);
+        assert_eq!(K_MAX_ARRAY_INDEX_SIZE, 10);
+        assert_eq!(K_MAX_INTEGER_INDEX_SIZE, 16);
+        assert_eq!(K_ARRAY_INDEX_VALUE_BITS, 24);
+        assert_eq!(K_ARRAY_INDEX_VALUE_MASK, (1u32 << 24) - 1);
+        assert_eq!(K_ARRAY_INDEX_LENGTH_BITS, 6);
+        assert_eq!(hash_bits_decode(0x1234_5679), 0x1234_5679 >> 2);
+        let packed = create_hash_field_value(0x3fff_ffff, HashFieldType::Hash);
+        assert_eq!(packed, (0x3fff_ffffu32 << 2) | 2);
+        assert_eq!(create_hash_field_value(0x7fff_ffff, HashFieldType::Hash), packed);
+        assert!(is_hash(packed));
+        assert!(is_integer_index(0));
+        assert!(contains_cached_array_index((42u32 << 2) | (2u32 << 26)));
+        assert!(!contains_cached_array_index((42u32 << 2) | (8u32 << 26)));
+        assert!(!contains_cached_array_index(packed));
+        let internalized = create_internalized_forwarding_index(1000);
+        assert!(is_forwarding_index(internalized));
+        assert!(is_internalized_forwarding_index(internalized));
+        assert!(!is_external_forwarding_index(internalized));
+        let external = create_external_forwarding_index(1000);
+        assert!(is_external_forwarding_index(external));
+        assert!(!is_internalized_forwarding_index(external));
+    }
+
+    /// Проверяет hash() и try_get_hash по вычисленному полю.
+    #[test]
+    fn name_hash_accessors() {
+        let mut buf = NameBuffer([0u8; 16]);
+        let name = Tagged::<Name>::from_heap_address(std::ptr::addr_of_mut!(buf.0) as usize);
+        // SAFETY: имя внутри валидного выровненного буфера.
+        unsafe {
+            set_raw_hash_field(name, create_hash_field_value(12345, HashFieldType::Hash));
+            assert_eq!(hash_of(name), 12345);
+            assert_eq!(try_get_hash(name), Some(12345));
+            set_raw_hash_field(name, K_EMPTY_HASH_FIELD);
+            assert_eq!(try_get_hash(name), None);
         }
     }
 }

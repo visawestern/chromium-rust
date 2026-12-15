@@ -15,9 +15,8 @@
 //! [`descriptor_slot_address`]. Раскладка: счётчики u16 @8/@10, flags
 //! u32 @12, enum_cache @16, записи (key/details/value по 8) с @24,
 //! запись 24 байта. InternalIndex оригинала выражен i32-номером
-//! (-1 = not found). Бинарный поиск требует Name::hash по содержимому —
-//! честно паникует до слоя хеширования строк; Append/Sort/Generalize и
-//! FieldType-развёртка — следующие слои поверх этих доступов.
+//! (-1 = not found). Бинарный поиск поверх Name::hash (слой string_hasher);
+//! Append/Sort/Generalize и FieldType-развёртка — следующие слои.
 
 use super::property_details::{PropertyDetails, PropertyLocation};
 use super::tagged::{
@@ -359,11 +358,12 @@ pub unsafe fn linear_search(descriptors: Tagged<DescriptorArray>, name: Tagged<N
     }
 }
 
-/// Поиск имени: линейный для малых/конкурентных, иначе паника до хеш-слоя.
+/// Поиск имени: линейный для малых/конкурентных, бинарный по хешам
+/// отсортированных ключей иначе (ключи обязаны иметь вычисленный хеш).
 ///
 /// Вход: `descriptors`; `name`; `valid_descriptors`; `concurrent_search`.
-/// Выход: номер записи или K_NOT_FOUND_INDEX на линейном пути.
-/// Зависимости: [`linear_search`]. Побочные эффекты: паника на бинарном пути.
+/// Выход: номер записи или K_NOT_FOUND_INDEX.
+/// Зависимости: [`linear_search`], [`super::name::hash_of`]. Побочные эффекты: нет.
 ///
 /// # Safety
 /// Массив обязан быть валидным DescriptorArray; требование безопасности.
@@ -381,7 +381,33 @@ pub unsafe fn search(
         if valid_descriptors <= K_MAX_ELEMENTS_FOR_LINEAR_SEARCH || concurrent_search {
             return linear_search(descriptors, name, valid_descriptors);
         }
-        panic!("DescriptorArray::Search бинарный путь требует Name::hash по содержимому (слой хеширования строк)");
+        // Бинарный путь оригинала: поиск по отсортированным хешам ключей,
+        // затем проход коллизий до первого несовпавшего хеша.
+        let end = i32::from(number_of_descriptors(descriptors));
+        debug_assert!(valid_descriptors <= end);
+        let hash = super::name::hash_of(name);
+        let (mut low, mut high) = (0i32, end);
+        while low < high {
+            let mid = low + (high - low) / 2;
+            if super::name::hash_of(get_sorted_key(descriptors, mid)) < hash {
+                low = mid + 1;
+            } else {
+                high = mid;
+            }
+        }
+        let mut number = low;
+        while number < end {
+            let index = get_sorted_key_index(descriptors, number);
+            let entry = get_key(descriptors, index);
+            if entry == name {
+                return if index >= valid_descriptors { K_NOT_FOUND_INDEX } else { index };
+            }
+            if super::name::hash_of(entry) != hash {
+                break;
+            }
+            number += 1;
+        }
+        K_NOT_FOUND_INDEX
     }
 }
 
@@ -468,6 +494,63 @@ mod tests {
             assert_eq!(descriptor_slot_address(descriptors, 1), base + 48);
             assert_eq!(first_pointer_slot_address(descriptors), base + 16);
             let _ = NONE;
+        }
+    }
+
+    /// Проверяет бинарный поиск по 33 записям, отсортированным по хешу ключа.
+    #[test]
+    fn binary_search_sorted_descriptors() {
+        use super::super::hash_seed::HashSeed;
+        use super::super::property_details::{PropertyConstness, PropertyKind};
+        use super::super::string_hasher::hash_sequential_u8;
+        let seed = HashSeed::default();
+        let mut name_bufs: Vec<Box<[u8; 16]>> = (0..33).map(|_| Box::new([0u8; 16])).collect();
+        let mut tags: Vec<Tagged<Name>> = Vec::new();
+        let mut hashes: Vec<u32> = Vec::new();
+        for (i, buf) in name_bufs.iter_mut().enumerate() {
+            let text = format!("n{i:02}");
+            let raw = hash_sequential_u8(text.as_bytes(), &seed, None);
+            buf[8..12].copy_from_slice(&raw.to_le_bytes());
+            tags.push(Tagged::<Name>::from_heap_address(buf.as_mut_ptr() as usize));
+            hashes.push(super::super::name::hash_bits_decode(raw));
+        }
+        let mut order: Vec<usize> = (0..33).collect();
+        order.sort_by_key(|&i| hashes[i]);
+        let mut words = vec![0u64; 102];
+        let base = words.as_mut_ptr() as usize;
+        let descriptors = Tagged::<DescriptorArray>::from_heap_address(base);
+        let mut barrier = RecordingBarrier::default();
+        // SAFETY: буферы валидны и выровнены; записи отсортированы по хешу в деталях.
+        unsafe {
+            set_number_of_all_descriptors(descriptors, 33);
+            set_number_of_descriptors(descriptors, 33);
+            for (slot, &sorted_original) in order.iter().enumerate() {
+                let details = PropertyDetails::for_dictionary(
+                    PropertyKind::Data,
+                    NONE,
+                    PropertyConstness::Mutable,
+                    0,
+                )
+                .set_pointer(sorted_original as i32);
+                set(
+                    descriptors,
+                    slot as i32,
+                    tags[slot],
+                    Tagged::<MaybeObject>::from_raw(0x1001),
+                    details,
+                    WriteBarrierMode::SkipWriteBarrier,
+                    &mut barrier,
+                );
+            }
+            for &original in order.iter() {
+                assert_eq!(search(descriptors, tags[original], 33, false), original as i32);
+            }
+            let mut absent_buf = Box::new([0u8; 16]);
+            let absent_raw = hash_sequential_u8(b"zz", &seed, None);
+            absent_buf[8..12].copy_from_slice(&absent_raw.to_le_bytes());
+            let absent = Tagged::<Name>::from_heap_address(absent_buf.as_mut_ptr() as usize);
+            assert_eq!(search(descriptors, absent, 33, false), K_NOT_FOUND_INDEX);
+            assert_eq!(search(descriptors, tags[order[0]], 0, false), K_NOT_FOUND_INDEX);
         }
     }
 }
