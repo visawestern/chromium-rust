@@ -107,8 +107,7 @@ impl<'a, T> Vector<'a, T> {
     /// Выход: слайс на том же хранилище.
     /// Зависимости: нет. Побочные эффекты: нет.
     pub fn as_slice(&self) -> &[T] {
-        // SAFETY: вид создан из живого слайса или владеющего вектора на время 'a;
-        // пустой вид использует dangling-указатель с длиной 0.
+        // SAFETY: вид создан из живого слайса на время 'a; пустой — dangling с длиной 0.
         unsafe { std::slice::from_raw_parts(self.start, self.len) }
     }
 
@@ -219,13 +218,13 @@ impl<'a, T> Vector<'a, T> {
     ///
     /// # Safety
     /// Вид обязан происходить из [`Vector::new_owned`]±преобразований
-    /// с тем же размером элемента; иначе освобождение небезопасно.
+    /// с тем же размером элемента; SAFETY: иначе освобождение небезопасно.
     pub unsafe fn dispose(self) {
         let ptr = self.start;
         let len = self.len;
         if len > 0 && !ptr.is_null() {
-            // SAFETY: контракт безопасности функции — хранилище из new_owned.
             let slice = std::ptr::slice_from_raw_parts_mut(ptr, len);
+            // SAFETY: контракт безопасности функции — хранилище из new_owned.
             drop(unsafe { Box::from_raw(slice) });
         }
     }

@@ -1,0 +1,360 @@
+//! Порт `v8/src/objects/tagged.h` и ядра `tagged-impl.h` эталона R0:
+//! тегированные значения без сжатия указателей на 64-битной цели.
+//!
+//! Схема тегов (`v8/include/v8-internal.h` эталона): Smi — младший бит 0,
+//! сильный heap object — младшие биты `01`, слабый — `11`, null — адрес 0,
+//! который одновременно является Smi-нулём (особенность оригинала).
+
+use std::marker::PhantomData;
+
+/// Адрес в смысле `typedef uintptr_t Address` эталона.
+pub type Address = usize;
+
+/// Нулевой адрес (`kNullAddress` эталона).
+pub const K_NULL_ADDRESS: Address = 0;
+/// Тег Smi (`kSmiTag`): значение 0.
+pub const K_SMI_TAG: Address = 0;
+/// Ширина тега Smi в битах (`kSmiTagSize`).
+pub const K_SMI_TAG_SIZE: u32 = 1;
+/// Маска тега Smi (`kSmiTagMask`).
+pub const K_SMI_TAG_MASK: Address = 0b1;
+/// Тег heap object (`kHeapObjectTag`).
+pub const K_HEAP_OBJECT_TAG: Address = 0b01;
+/// Тег слабого heap object (`kWeakHeapObjectTag`).
+pub const K_WEAK_HEAP_OBJECT_TAG: Address = 0b11;
+/// Ширина тега heap object в битах (`kHeapObjectTagSize`).
+pub const K_HEAP_OBJECT_TAG_SIZE: u32 = 2;
+/// Маска тега heap object (`kHeapObjectTagMask`).
+pub const K_HEAP_OBJECT_TAG_MASK: Address = 0b11;
+/// Бит различия сильной и слабой ссылок (`kHeapObjectReferenceTagMask`).
+pub const K_HEAP_OBJECT_REFERENCE_TAG_MASK: Address = 0b10;
+
+/// Маркёр типа Object: ещё неизвестно, Smi это или heap object.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Object;
+
+/// Маркёр типа HeapObject: значение обязано быть heap object или null.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct HeapObject;
+
+/// Маркёр типа Smi: немедленное малое целое.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Smi;
+
+/// Маркёр типа TaggedIndex: целое со сдвигом тега Smi (см. tagged_index).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TaggedIndex;
+
+/// Тегированное значение типа `T` (Tagged<T> в эталоне).
+pub struct Tagged<T> {
+    ptr_: Address,
+    _marker: PhantomData<T>,
+}
+
+impl<T> Tagged<T> {
+    /// Создаёт значение из сырого адреса с тегом.
+    ///
+    /// Вход: `ptr` — адрес вместе с младшими теговыми битами.
+    /// Выход: тегированное значение.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn from_raw(ptr_: Address) -> Self {
+        Tagged { ptr_, _marker: PhantomData }
+    }
+
+    /// Сырой адрес с тегом (`ptr()` в эталоне).
+    ///
+    /// Вход: нет.
+    /// Выход: адрес с младшими теговыми битами.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn ptr(&self) -> Address {
+        self.ptr_
+    }
+
+    /// Переинтерпретирует биты в другой тегированный тип без проверок
+    /// (UncheckedCast в эталоне; вызывающий отвечает за корректность типа).
+    ///
+    /// Вход: нет.
+    /// Выход: значение типа `U` с теми же битами.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn unchecked_cast<U>(self) -> Tagged<U> {
+        Tagged { ptr_: self.ptr_, _marker: PhantomData }
+    }
+}
+
+impl<T> Default for Tagged<T> {
+    /// Нулевой адрес, как `TaggedImpl() : ptr_{}` в эталоне.
+    fn default() -> Self {
+        Tagged { ptr_: K_NULL_ADDRESS, _marker: PhantomData }
+    }
+}
+
+impl<T> Clone for Tagged<T> {
+    /// Копирует биты тегированного значения.
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for Tagged<T> {}
+
+impl<T> PartialEq for Tagged<T> {
+    /// Сравнивает только биты адреса, как `operator==` TaggedImpl в эталоне.
+    fn eq(&self, other: &Self) -> bool {
+        self.ptr_ == other.ptr_
+    }
+}
+
+impl<T> Eq for Tagged<T> {}
+
+impl<T> PartialOrd for Tagged<T> {
+    /// Упорядочивает по битам сырого адреса.
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl<T> Ord for Tagged<T> {
+    /// Упорядочивает по битам сырого адреса, как `operator<` в эталоне.
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.ptr_.cmp(&other.ptr_)
+    }
+}
+
+impl<T> std::hash::Hash for Tagged<T> {
+    /// Хеширует биты сырого адреса.
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.ptr_.hash(state);
+    }
+}
+
+impl<T> std::fmt::Debug for Tagged<T> {
+    /// Форматирует сырой адрес с тегом.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Tagged({:#x})", self.ptr_)
+    }
+}
+
+impl Tagged<Object> {
+    /// Является ли значение Smi по младшему биту (HAS_SMI_TAG в эталоне).
+    ///
+    /// Вход: нет.
+    /// Выход: true, когда младший бит равен `kSmiTag`.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn is_smi(&self) -> bool {
+        (self.ptr_ & K_SMI_TAG_MASK) == K_SMI_TAG
+    }
+
+    /// Является ли значение сильным heap object (младшие биты `01`).
+    ///
+    /// Вход: нет.
+    /// Выход: true для сильного heap object; слабый и Smi дают false.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn is_heap_object(&self) -> bool {
+        (self.ptr_ & K_HEAP_OBJECT_TAG_MASK) == K_HEAP_OBJECT_TAG
+    }
+}
+
+impl Tagged<HeapObject> {
+    /// Создаёт значение из адреса объекта без тега (прибавление `kHeapObjectTag`).
+    ///
+    /// Вход: `address` — адрес объекта в куче без теговых битов.
+    /// Выход: тегированное значение heap object.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn from_heap_address(address: Address) -> Self {
+        Tagged { ptr_: address.wrapping_add(K_HEAP_OBJECT_TAG), _marker: PhantomData }
+    }
+
+    /// Поднимает значение до общего Object (неявное преобразование эталона).
+    ///
+    /// Вход: нет.
+    /// Выход: то же значение как Object.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn into_object(self) -> Tagged<Object> {
+        Tagged { ptr_: self.ptr_, _marker: PhantomData }
+    }
+
+    /// Нулевое ли значение (`is_null` эталона: ptr равен `kNullAddress`).
+    ///
+    /// Вход: нет.
+    /// Выход: true при нулевом адресе.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn is_null(&self) -> bool {
+        self.ptr_ == K_NULL_ADDRESS
+    }
+
+    /// Является ли значение heap object: в эталоне это `!is_null()`.
+    ///
+    /// Вход: нет.
+    /// Выход: true для ненулевого значения.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn is_heap_object(&self) -> bool {
+        !self.is_null()
+    }
+
+    /// В эталоне для HeapObject `IsSmi()` возвращает `is_null()`, потому что
+    /// null перекрывается с Smi-нулём; особенность повторена как есть.
+    ///
+    /// Вход: нет.
+    /// Выход: true только для null.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn is_smi(&self) -> bool {
+        self.is_null()
+    }
+
+    /// Адрес объекта без тега (`ptr() - kHeapObjectTag` в эталоне).
+    ///
+    /// Вход: нет.
+    /// Выход: адрес в куче без младших теговых битов.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn address(&self) -> Address {
+        self.ptr_.wrapping_sub(K_HEAP_OBJECT_TAG)
+    }
+}
+
+impl Tagged<Smi> {
+    /// Поднимает значение до общего Object (неявное преобразование эталона).
+    ///
+    /// Вход: нет.
+    /// Выход: то же значение как Object.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn into_object(self) -> Tagged<Object> {
+        Tagged { ptr_: self.ptr_, _marker: PhantomData }
+    }
+
+    /// Всегда true: значение по построению является Smi.
+    ///
+    /// Вход: нет.
+    /// Выход: true.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn is_smi(&self) -> bool {
+        true
+    }
+
+    /// Всегда false: значение по построению не является heap object.
+    ///
+    /// Вход: нет.
+    /// Выход: false.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn is_heap_object(&self) -> bool {
+        false
+    }
+
+    /// Целое значение Smi (`Internals::SmiValue` в эталоне).
+    ///
+    /// Вход: нет.
+    /// Выход: знаковое 32-битное значение.
+    /// Зависимости: `super::smi::smi_value`. Побочные эффекты: нет.
+    pub const fn value(&self) -> i32 {
+        super::smi::smi_value(self.ptr_)
+    }
+}
+
+impl Tagged<TaggedIndex> {
+    /// Поднимает значение до общего Object (TaggedIndex — подтип Object).
+    ///
+    /// Вход: нет.
+    /// Выход: то же значение как Object.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn into_object(self) -> Tagged<Object> {
+        Tagged { ptr_: self.ptr_, _marker: PhantomData }
+    }
+
+    /// Всегда true: значение по построению является Smi по тегу.
+    ///
+    /// Вход: нет.
+    /// Выход: true.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn is_smi(&self) -> bool {
+        true
+    }
+
+    /// Всегда false: значение по построению не является heap object.
+    ///
+    /// Вход: нет.
+    /// Выход: false.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn is_heap_object(&self) -> bool {
+        false
+    }
+
+    /// Целое значение: арифметический сдвиг на `kSmiTagSize` (1).
+    ///
+    /// Вход: нет.
+    /// Выход: знаковое значение TaggedIndex.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn value(&self) -> i64 {
+        (self.ptr_ as i64) >> K_SMI_TAG_SIZE
+    }
+}
+
+/// Есть ли у сырого адреса тег Smi (HAS_SMI_TAG в эталоне).
+///
+/// Вход: `ptr` — адрес с младшими битами.
+/// Выход: true при младшем бите 0.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub const fn has_smi_tag(ptr: Address) -> bool {
+    (ptr & K_SMI_TAG_MASK) == K_SMI_TAG
+}
+
+/// Есть ли у сырого адреса тег heap object (`Internals::HasHeapObjectTag`
+/// в эталоне: младшие биты `01`, то есть сильная форма).
+///
+/// Вход: `ptr` — адрес с младшими битами.
+/// Выход: true при младших битах `01`.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub const fn has_heap_object_tag(ptr: Address) -> bool {
+    (ptr & K_HEAP_OBJECT_TAG_MASK) == K_HEAP_OBJECT_TAG
+}
+
+/// Есть ли у сырого адреса тег сильного heap object (`01`).
+///
+/// Вход: `ptr` — адрес с младшими битами.
+/// Выход: true при младших битах `01`.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub const fn has_strong_heap_object_tag(ptr: Address) -> bool {
+    (ptr & K_HEAP_OBJECT_TAG_MASK) == K_HEAP_OBJECT_TAG
+}
+
+/// Есть ли у сырого адреса тег слабого heap object (`11`).
+///
+/// Вход: `ptr` — адрес с младшими битами.
+/// Выход: true при младших битах `11`.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub const fn has_weak_heap_object_tag(ptr: Address) -> bool {
+    (ptr & K_HEAP_OBJECT_TAG_MASK) == K_WEAK_HEAP_OBJECT_TAG
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tagged::{Address, HeapObject, Object, Tagged, K_HEAP_OBJECT_TAG};
+
+    /// Проверяет распознавание Smi и heap object по младшим битам.
+    #[test]
+    fn object_tag_predicates() {
+        let zero = Tagged::<Object>::default();
+        assert_eq!(zero.ptr(), 0);
+        assert!(zero.is_smi());
+        assert!(!zero.is_heap_object());
+        let heap = Tagged::<Object>::from_raw(0x1000 + K_HEAP_OBJECT_TAG as Address);
+        assert!(heap.is_heap_object());
+        assert!(!heap.is_smi());
+        let weak = Tagged::<Object>::from_raw(0x1003);
+        assert!(!weak.is_heap_object());
+        assert!(!weak.is_smi());
+    }
+
+    /// Проверяет адрес heap object и особенность null как Smi-нуля.
+    #[test]
+    fn heap_object_address_and_null() {
+        let obj = Tagged::<HeapObject>::from_heap_address(0x1000);
+        assert_eq!(obj.address(), 0x1000);
+        assert_eq!(obj.ptr(), 0x1001);
+        assert!(!obj.is_null());
+        assert!(obj.is_heap_object());
+        assert!(!obj.is_smi());
+        let null = Tagged::<HeapObject>::default();
+        assert!(null.is_null());
+        assert!(!null.is_heap_object());
+        assert!(null.is_smi());
+    }
+}
