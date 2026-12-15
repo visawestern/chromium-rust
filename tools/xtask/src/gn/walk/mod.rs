@@ -112,7 +112,7 @@ const TARGET_KINDS: &[&str] = &[
 
 /// Определение шаблона: тело и захваченные при объявлении значения
 /// свободных переменных (замыкание GN).
-type TemplateDef = (Vec<Stmt>, BTreeMap<String, Value>);
+type TemplateDef = std::rc::Rc<(Vec<Stmt>, BTreeMap<String, Value>)>;
 
 /// Исполнитель дерева GN, собирающий граф.
 pub struct Evaluator<'a> {

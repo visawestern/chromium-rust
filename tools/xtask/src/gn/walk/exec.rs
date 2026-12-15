@@ -389,7 +389,7 @@ impl Evaluator<'_> {
                             })
                             .filter_map(|n| env.get_ref(&n).map(|v| (n.clone(), v.clone())))
                             .collect();
-                        let def = (body.to_vec(), captured);
+                        let def: TemplateDef = std::rc::Rc::new((body.to_vec(), captured));
                         self.templates.insert(template_name.clone(), def.clone());
                         if let Some(rec) = self.recordings.last_mut() {
                             rec.templates.push((template_name, def));
@@ -400,7 +400,9 @@ impl Evaluator<'_> {
             }
             return Ok(());
         }
-        if let Some((body, captured)) = self.templates.get(name).cloned() {
+        if let Some(def) = self.templates.get(name).cloned() {
+            let body: &[Stmt] = &def.0;
+            let captured: &BTreeMap<String, Value> = &def.1;
             if std::env::var("XTASK_TRACE_TEMPLATES").is_ok() {
                 let target = match args.first() {
                     Some(a) => format!("{:?}", eval_expr(a, env)),
@@ -444,8 +446,8 @@ impl Evaluator<'_> {
             // Слой замыкания под телом: значения объявления главнее
             // переменных вызывающего файла, прочее даёт вызывающий слой ниже.
             env.push_scope();
-            for (key, value) in captured {
-                env.set(&key, value);
+            for (key, value) in captured.iter() {
+                env.set(key, value.clone());
             }
             env.push_scope();
             env.set("target_name", Value::Str(target));
@@ -457,8 +459,8 @@ impl Evaluator<'_> {
             let exec = match self.defaults.get(name).cloned() {
                 Some(defaults) => self
                     .exec_stmts(&defaults, env, dir, guard, file)
-                    .and_then(|()| self.exec_stmts(&body, env, dir, guard, file)),
-                None => self.exec_stmts(&body, env, dir, guard, file),
+                    .and_then(|()| self.exec_stmts(body, env, dir, guard, file)),
+                None => self.exec_stmts(body, env, dir, guard, file),
             };
             env.pop_scope();
             env.pop_scope();
