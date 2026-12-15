@@ -386,6 +386,39 @@
             Value::Str("//a/b:c(//t:default)".into())
         );
         assert_eq!(call("//a/b:c", "root_out_dir"), Value::Unknown);
+        // Метка без имени цели дополняется последним компонентом пути.
+        assert_eq!(
+            call("//media/mojo/mojom", "label_no_toolchain"),
+            Value::Str("//media/mojo/mojom:mojom".into())
+        );
+        assert_eq!(call("//media/mojo/mojom", "name"), Value::Str("mojom".into()));
+        assert_eq!(call("//media/mojo/mojom", "dir"), Value::Str("//media/mojo/mojom".into()));
+        // Относительные метки разрешаются от текущего каталога файла,
+        // отсутствующая цепочка — текущая из окружения.
+        let mut local = env();
+        local.set("__current_dir", Value::Str("a/b".into()));
+        local.set("current_toolchain", Value::Str("//tc:default".into()));
+        let call_local = |label: &str, what: &str| {
+            eval_expr(
+                &Expr::Call(
+                    "get_label_info".into(),
+                    vec![Expr::Str(label.into()), Expr::Str(what.into())],
+                ),
+                &local,
+            )
+        };
+        assert_eq!(
+            call_local(":foo", "label_no_toolchain"),
+            Value::Str("//a/b:foo".into())
+        );
+        assert_eq!(
+            call_local("sub", "label_no_toolchain"),
+            Value::Str("//a/b/sub:sub".into())
+        );
+        assert_eq!(
+            call_local("//x/y:z", "toolchain"),
+            Value::Str("//tc:default".into())
+        );
         let mut with_roots = env();
         with_roots.set("root_out_dir", Value::Str("//out/ref".into()));
         with_roots.set("root_gen_dir", Value::Str("//out/ref/gen".into()));

@@ -376,8 +376,14 @@ impl Evaluator<'_> {
                             .filter(|n| {
                                 !matches!(
                                     n.as_str(),
-                                    "target_name" | "deps" | "public_deps" | "configs" | "invoker"
+                                    "target_name"
+                                        | "deps"
+                                        | "public_deps"
+                                        | "configs"
+                                        | "invoker"
+                                        | "current_toolchain"
                                 ) && !n.starts_with("invoker.")
+                                    && !n.starts_with("__")
                             })
                             .filter_map(|n| env.get_ref(&n).map(|v| (n.clone(), v.clone())))
                             .collect();

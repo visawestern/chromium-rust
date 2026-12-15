@@ -457,6 +457,13 @@ impl<'a> Evaluator<'a> {
         scout.templates = self.base_templates.clone();
         scout.base_templates = self.base_templates.clone();
         let mut pre_env = args.clone();
+        pre_env.set("__current_dir", Value::Str(rel_dir.clone()));
+        if !scout.current_toolchain.is_empty() {
+            pre_env.set(
+                "current_toolchain",
+                Value::Str(scout.current_toolchain.clone()),
+            );
+        }
         scout.exec_stmts(&stmts, &mut pre_env, &rel_dir, "", &file)?;
         let mut runtime_enabled_seen = false;
         for (label, outputs) in scout.target_outputs {
@@ -482,6 +489,12 @@ impl<'a> Evaluator<'a> {
             .insert((rel_dir.clone(), self.current_toolchain.clone()));
         let mut env = args.clone();
         env.set("__current_dir", Value::Str(rel_dir.clone()));
+        if !self.current_toolchain.is_empty() {
+            env.set(
+                "current_toolchain",
+                Value::Str(self.current_toolchain.clone()),
+            );
+        }
         // Область шаблонов этого файла: только базовые из BUILDCONFIG плюс
         // его импорты; после файла область восстанавливается.
         let saved_templates = std::mem::replace(&mut self.templates, self.base_templates.clone());

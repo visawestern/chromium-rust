@@ -449,6 +449,51 @@ fn split_label(label: &str) -> (String, Option<String>) {
     }
 }
 
+/// Приводит метку без цепочки к полному виду `//каталог:цель`.
+///
+/// Вход: `target` — метка без суффикса цепочки; `env` — окружение
+/// (`__current_dir` — каталог текущего файла).
+/// Выход: каноническая метка. Как в GN, отсутствующее имя цели дополняется
+/// последним компонентом каталога, относительные формы разрешаются от
+/// текущего каталога файла.
+/// Зависимости: нет. Побочные эффекты: нет.
+fn canonical_label(target: &str, env: &Env) -> String {
+    if target.is_empty() {
+        return String::new();
+    }
+    let cur = match env.get("__current_dir") {
+        Value::Str(s) => s,
+        _ => String::new(),
+    };
+    if let Some(rest) = target.strip_prefix("//") {
+        if rest.contains(':') {
+            target.to_string()
+        } else {
+            let last = rest.rsplit('/').next().unwrap_or(rest);
+            format!("{target}:{last}")
+        }
+    } else if let Some(name) = target.strip_prefix(':') {
+        if cur.is_empty() {
+            format!("//:{name}")
+        } else {
+            format!("//{cur}:{name}")
+        }
+    } else if let Some((d, n)) = target.rsplit_once(':') {
+        if cur.is_empty() {
+            format!("//{d}:{n}")
+        } else {
+            format!("//{cur}/{d}:{n}")
+        }
+    } else {
+        let last = target.rsplit('/').next().unwrap_or(target);
+        if cur.is_empty() {
+            format!("//{target}:{last}")
+        } else {
+            format!("//{cur}/{target}:{last}")
+        }
+    }
+}
+
 /// Вычисляет `get_label_info(метка, свойство)`.
 ///
 /// Вход: `label`; `what` — имя свойства.
@@ -457,22 +502,24 @@ fn split_label(label: &str) -> (String, Option<String>) {
 /// Зависимости: [`split_label`]. Побочные эффекты: нет.
 fn label_info(label: &str, what: &str, env: &Env) -> Value {
     let (target, toolchain) = split_label(label);
+    let target = canonical_label(&target, env);
     let (dir, name) = match target.rsplit_once(':') {
         Some((d, n)) => (d.to_string(), n.to_string()),
-        None => match target.rsplit_once('/') {
-            Some((d, n)) => (d.to_string(), n.to_string()),
-            None => (String::new(), target.clone()),
-        },
+        None => (String::new(), target.clone()),
+    };
+    let current_toolchain = match env.get("current_toolchain") {
+        Value::Str(s) => Some(s),
+        _ => None,
     };
     match what {
         "name" => Value::Str(name),
         "dir" => Value::Str(dir),
         "target_label" | "label_no_toolchain" => Value::Str(target),
-        "toolchain" => match toolchain {
+        "toolchain" => match toolchain.or(current_toolchain) {
             Some(tc) => Value::Str(tc),
             None => Value::Unknown,
         },
-        "label_with_toolchain" => match toolchain {
+        "label_with_toolchain" => match toolchain.or(current_toolchain) {
             Some(tc) => Value::Str(format!("{target}({tc})")),
             None => Value::Str(target),
         },
