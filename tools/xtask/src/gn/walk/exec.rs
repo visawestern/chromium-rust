@@ -340,14 +340,27 @@ impl Evaluator<'_> {
                                 body.len()
                             );
                         }
-                        self.templates.insert(template_name, body.to_vec());
+                        // Замыкание GN: свободные переменные тела берут
+                        // значения на момент объявления шаблона. Служебные
+                        // имена вызова не захватываются.
+                        let captured: BTreeMap<String, Value> = free_vars(body)
+                            .into_iter()
+                            .filter(|n| {
+                                !matches!(
+                                    n.as_str(),
+                                    "target_name" | "deps" | "public_deps" | "configs" | "invoker"
+                                ) && !n.starts_with("invoker.")
+                            })
+                            .filter_map(|n| env.get_ref(&n).map(|v| (n.clone(), v.clone())))
+                            .collect();
+                        self.templates.insert(template_name, (body.to_vec(), captured));
                     }
                 }
                 _ => self.note(file, guard, "template без имени".to_string()),
             }
             return Ok(());
         }
-        if let Some(body) = self.templates.get(name).cloned() {
+        if let Some((body, captured)) = self.templates.get(name).cloned() {
             if std::env::var("XTASK_TRACE_TEMPLATES").is_ok() {
                 let target = match args.first() {
                     Some(a) => format!("{:?}", eval_expr(a, env)),
@@ -388,6 +401,12 @@ impl Evaluator<'_> {
                 .iter()
                 .filter_map(|name| env.vars().get(name).cloned().map(|v| (name.clone(), v)))
                 .collect();
+            // Слой замыкания под телом: значения объявления главнее
+            // переменных вызывающего файла, прочее даёт вызывающий слой ниже.
+            env.push_scope();
+            for (key, value) in captured {
+                env.set(&key, value);
+            }
             env.push_scope();
             env.set("target_name", Value::Str(target));
             for (key, value) in invoker_vars {
@@ -401,6 +420,7 @@ impl Evaluator<'_> {
                     .and_then(|()| self.exec_stmts(&body, env, dir, guard, file)),
                 None => self.exec_stmts(&body, env, dir, guard, file),
             };
+            env.pop_scope();
             env.pop_scope();
             env.pop_scope();
             self.template_stack.pop();

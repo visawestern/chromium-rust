@@ -117,7 +117,9 @@ pub struct Evaluator<'a> {
     /// Уже отмеченные отсутствующие файлы импорта.
     missing_imports: BTreeSet<String>,
     /// Разобранные шаблоны по имени.
-    templates: BTreeMap<String, Vec<Stmt>>,
+    /// Шаблоны: тело и захваченные при объявлении значения свободных
+    /// переменных (замыкание GN).
+    templates: BTreeMap<String, (Vec<Stmt>, BTreeMap<String, Value>)>,
     /// Разобранные GNI по пути `//...`.
     imports: BTreeMap<String, Vec<Stmt>>,
     /// Число разобранных файлов.

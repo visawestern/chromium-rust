@@ -160,7 +160,8 @@ pub(super) fn scan_expr(expr: &Expr, assigned: &BTreeSet<String>, free: &mut Vec
                 take_read(name, assigned, free);
             }
         }
-        Expr::Bool(_) | Expr::Str(_) | Expr::Num(_) => {}
+        Expr::Str(text) => scan_string_interp(text, assigned, free),
+        Expr::Bool(_) | Expr::Num(_) => {}
         Expr::List(items) => {
             for item in items {
                 scan_expr(item, assigned, free);
@@ -179,6 +180,50 @@ pub(super) fn scan_expr(expr: &Expr, assigned: &BTreeSet<String>, free: &mut Vec
         Expr::Scope(stmts) => {
             let mut inner = assigned.clone();
             scan_stmts(stmts, &mut inner, free);
+        }
+    }
+}
+
+/// Читает имена подстановок `$имя` и `${выражение}` в строке.
+///
+/// Вход: `text`; `assigned`; `free`.
+/// Выход: нет. Побочные эффекты: пополняет `free`.
+fn scan_string_interp(text: &str, assigned: &BTreeSet<String>, free: &mut Vec<String>) {
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '$' {
+            continue;
+        }
+        match chars.peek().copied() {
+            Some('$') => {
+                chars.next();
+            }
+            Some('{') => {
+                chars.next();
+                let mut inner = String::new();
+                for ch in chars.by_ref() {
+                    if ch == '}' {
+                        break;
+                    }
+                    inner.push(ch);
+                }
+                if let Ok(expr) = crate::gn::parser::parse_expression(&inner) {
+                    scan_expr(&expr, assigned, free);
+                }
+            }
+            Some(ch) if ch.is_alphanumeric() || ch == '_' => {
+                let mut name = String::new();
+                while let Some(ch) = chars.peek().copied() {
+                    if ch.is_alphanumeric() || ch == '_' {
+                        name.push(ch);
+                        chars.next();
+                    } else {
+                        break;
+                    }
+                }
+                take_read(&name, assigned, free);
+            }
+            _ => {}
         }
     }
 }

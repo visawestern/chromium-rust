@@ -506,6 +506,37 @@ t("x") {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Шаблон, объявленный в цикле, захватывает значение переменной цикла
+    /// из места определения (как в BUILDCONFIG для executable/shared_library).
+    #[test]
+    fn loop_defined_template_captures_loop_variable() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-ltc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("build/config")).unwrap();
+        std::fs::write(
+            root.join("build/config/BUILDCONFIG.gn"),
+            "foreach(_target_type, [ \"executable\", \"shared_library\" ]) {\n  template(_target_type) {\n    target(_target_type, target_name) {\n      forward_variables_from(invoker, \"*\")\n      deps += [ \"//build/config:${_target_type}_deps\" ]\n    }\n  }\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "executable(\"e1\") {}\nshared_library(\"s1\") {}\ngroup(\"g\") {\n  deps = [ \":e1\", \":s1\" ]\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:g").unwrap();
+        let edges: Vec<(&str, &str)> =
+            graph.edges.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect();
+        assert!(
+            edges.contains(&("//:e1", "//build/config:executable_deps")),
+            "executable получает свой _deps: {edges:?}"
+        );
+        assert!(
+            edges.contains(&("//:s1", "//build/config:shared_library_deps")),
+            "shared_library получает свой _deps: {edges:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Проверяет, что BUILDCONFIG исполняется первым.
     #[test]
     fn buildconfig_is_executed_first() {
