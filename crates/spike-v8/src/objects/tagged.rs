@@ -188,6 +188,14 @@ pub struct PropertyCell;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct EnumCache;
 
+/// Маркёр типа AccessorInfo: API-аксессор с колбэками (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct AccessorInfo;
+
+/// Маркёр типа AccessorPair: пара getter/setter (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct AccessorPair;
+
 impl FieldTypeKind for String {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = true;

@@ -3,6 +3,8 @@
 //! (64-битная целевая схема эталона).
 
 pub mod elements_kind;
+pub mod accessor_info;
+pub mod accessor_pair;
 pub mod byte_array;
 pub mod cell;
 pub mod cons_string;
