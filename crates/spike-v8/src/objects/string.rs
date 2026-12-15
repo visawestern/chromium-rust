@@ -1,0 +1,196 @@
+//! Порт базы `String` из `v8/src/objects/string.h` и `string-inl.h`
+//! эталона R0: длина строк и размеры данных с padding последовательных
+//! строк.
+//!
+//! Соответствие имён: `String::length()` → [`length`],
+//! `length(AcquireLoadTag)` → [`length_acquire`], прямая запись
+//! публичного поля length_ → [`set_length`], `Encoding` → [`Encoding`],
+//! `SeqString::DataAndPaddingSizes` → [`DataAndPaddingSizes`],
+//! `GetDataAndPaddingSizes()` формулы → [`data_and_padding_sizes_for`],
+//! `ClearPadding()` → [`clear_padding_at`]. Раскладка (наследуется от
+//! Name): map @0, raw_hash_field @8, length_ u32 @12, данные с @16 —
+//! смещения сверены структурной репликой классов на том же clang
+//! (sizeof(String)=16, offsetof length_=12), поскольку сгенерированный
+//! Torque/metagen заголовок в дереве эталона отсутствует. Чтение/запись
+//! плоского содержимого не-последовательных строк (Cons/Sliced/Thin) —
+//! отдельные слои поверх этого ядра.
+
+use super::primitive_array_base::object_pointer_align;
+use super::tagged::{String, Tagged, K_HEAP_OBJECT_TAG};
+use std::sync::atomic::{AtomicU32, Ordering};
+
+/// Смещение length_ в объекте String.
+pub const K_STRING_LENGTH_OFFSET: usize = 12;
+/// Размер заголовка String (sizeof(String) на целевой схеме).
+pub const K_STRING_HEADER_SIZE: usize = 16;
+/// Максимальная длина строки API (64-бит: (1<<29)-24, v8-primitive.h).
+pub const K_STRING_MAX_LENGTH: u32 = (1 << 29) - 24;
+
+/// Кодировка внутренней строки (String::Encoding в эталоне).
+#[repr(u32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Encoding {
+    /// Однобайтовая кодировка.
+    OneByte = 0,
+    /// Двухбайтовая кодировка.
+    TwoByte = 1,
+}
+
+impl Encoding {
+    /// Числовое значение кодировки.
+    pub const fn value(self) -> u32 {
+        self as u32
+    }
+}
+
+/// Размеры данных и хвостового padding последовательной строки.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DataAndPaddingSizes {
+    /// Размер данных с заголовком (DataSizeFor).
+    pub data_size: i32,
+    /// Размер хвостового выравнивания до SizeFor.
+    pub padding_size: i32,
+}
+
+/// Адрес объекта строки без тега.
+///
+/// Вход: `string`. Выход: адрес в куче. Зависимости: нет. Побочные эффекты: нет.
+const fn string_address(string: Tagged<String>) -> usize {
+    string.ptr().wrapping_sub(K_HEAP_OBJECT_TAG)
+}
+
+/// Сырой указатель на поле length_.
+///
+/// Вход: `string`. Выход: указатель на u32 длины.
+/// Зависимости: [`string_address`]. Побочные эффекты: нет.
+///
+/// # Safety
+/// Строка обязана быть валидным объектом String; требование безопасности.
+unsafe fn length_ptr(string: Tagged<String>) -> *mut u32 {
+    (string_address(string) + K_STRING_LENGTH_OFFSET) as *mut u32
+}
+
+/// Атомарное представление поля length_.
+///
+/// Вход: `string`. Выход: ссылка на AtomicU32 длины.
+/// Зависимости: [`length_ptr`]. Побочные эффекты: нет.
+///
+/// # Safety
+/// Строка обязана быть валидным объектом String; требование безопасности.
+unsafe fn length_atomic<'a>(string: Tagged<String>) -> &'a AtomicU32 {
+    // SAFETY: контракт помощника — валидное поле длины строки.
+    unsafe {
+        &*(length_ptr(string) as *const AtomicU32)
+    }
+}
+
+/// Обычная загрузка длины строки.
+///
+/// Вход: `string`. Выход: длина в единицах кода.
+/// Зависимости: [`length_ptr`]. Побочные эффекты: нет.
+///
+/// # Safety
+/// Строка обязана быть валидным объектом String; требование безопасности.
+pub unsafe fn length(string: Tagged<String>) -> u32 {
+    // SAFETY: контракт функции — валидная строка.
+    unsafe {
+        std::ptr::read(length_ptr(string))
+    }
+}
+
+/// Загрузка длины с acquire (вариант с AcquireLoadTag в эталоне).
+///
+/// Вход: `string`. Выход: длина в единицах кода.
+/// Зависимости: [`length_atomic`]. Побочные эффекты: нет.
+///
+/// # Safety
+/// Строка обязана быть валидным объектом String; требование безопасности.
+pub unsafe fn length_acquire(string: Tagged<String>) -> u32 {
+    // SAFETY: контракт функции — валидная строка.
+    unsafe {
+        length_atomic(string).load(Ordering::Acquire)
+    }
+}
+
+/// Обычная запись поля длины (публичное поле length_ в эталоне).
+///
+/// Вход: `string`; `value`. Выход: нет.
+/// Зависимости: [`length_ptr`]. Побочные эффекты: записывает поле длины.
+///
+/// # Safety
+/// Строка обязана быть валидным изменяемым объектом String; требование безопасности.
+pub unsafe fn set_length(string: Tagged<String>, value: u32) {
+    // SAFETY: контракт функции — валидная изменяемая строка.
+    unsafe {
+        std::ptr::write(length_ptr(string), value);
+    }
+}
+
+/// Размеры данных и padding для длины и размера элемента (формулы эталона).
+///
+/// Вход: `len`; `element_size`. Выход: data_size = header + len*size (wrap),
+/// padding_size = align8(data_size) - data_size.
+/// Зависимости: [`object_pointer_align`]. Побочные эффекты: нет.
+pub const fn data_and_padding_sizes_for(len: i32, element_size: i32) -> DataAndPaddingSizes {
+    let data_size = (K_STRING_HEADER_SIZE as i32).wrapping_add(len.wrapping_mul(element_size));
+    DataAndPaddingSizes { data_size, padding_size: object_pointer_align(data_size) - data_size }
+}
+
+/// Обнуляет только padding-байты по размерам (ClearPadding в эталоне).
+///
+/// Вход: `address` объекта; `sizes`. Выход: нет.
+/// Зависимости: нет. Побочные эффекты: записывает нули в padding.
+///
+/// # Safety
+/// Область от address валидна на data_size + padding_size байтов; требование безопасности.
+pub unsafe fn clear_padding_at(address: usize, sizes: DataAndPaddingSizes) {
+    if sizes.padding_size == 0 {
+        return;
+    }
+    // SAFETY: контракт функции — валидная область строки.
+    unsafe {
+        std::ptr::write_bytes(
+            (address + sizes.data_size as usize) as *mut u8,
+            0,
+            sizes.padding_size as usize,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::string::*;
+    use super::super::tagged::{String, Tagged};
+
+    /// Выровненный буфер строки на 32 байта.
+    #[repr(align(8))]
+    struct StringBuffer([u8; 48]);
+
+    /// Проверяет раскладку String, длину и размеры данных с padding.
+    #[test]
+    fn string_layout_and_padding() {
+        assert_eq!(K_STRING_LENGTH_OFFSET, 12);
+        assert_eq!(K_STRING_HEADER_SIZE, 16);
+        assert_eq!(K_STRING_MAX_LENGTH, (1u32 << 29) - 24);
+        assert_eq!(Encoding::OneByte.value(), 0);
+        assert_eq!(Encoding::TwoByte.value(), 1);
+        let mut buf = StringBuffer([0xffu8; 48]);
+        let base = std::ptr::addr_of_mut!(buf.0) as usize;
+        let string = Tagged::<String>::from_heap_address(base);
+        // SAFETY: строка внутри валидного выровненного буфера.
+        unsafe {
+            set_length(string, 5);
+            assert_eq!(length(string), 5);
+            assert_eq!(length_acquire(string), 5);
+            assert_eq!(buf.0[12], 5);
+            let sizes = data_and_padding_sizes_for(5, 1);
+            assert_eq!(sizes, DataAndPaddingSizes { data_size: 21, padding_size: 3 });
+            let sizes2 = data_and_padding_sizes_for(3, 2);
+            assert_eq!(sizes2, DataAndPaddingSizes { data_size: 22, padding_size: 2 });
+            clear_padding_at(base, sizes);
+            assert_eq!(buf.0[21], 0);
+            assert_eq!(buf.0[23], 0);
+            assert_eq!(buf.0[20], 0xff);
+        }
+    }
+}

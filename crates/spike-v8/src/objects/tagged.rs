@@ -111,6 +111,26 @@ pub struct FixedDoubleArray;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ByteArray;
 
+/// Маркёр типа Name: имя с полем хеша (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Name;
+
+/// Маркёр типа String: строковое значение с длиной (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct String;
+
+/// Маркёр типа SeqString: последовательная строка (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SeqString;
+
+/// Маркёр типа SeqOneByteString: плоская однобайтовая строка (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SeqOneByteString;
+
+/// Маркёр типа SeqTwoByteString: плоская двухбайтовая строка (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SeqTwoByteString;
+
 /// Тегированное значение типа `T` (Tagged<T> в эталоне).
 pub struct Tagged<T> {
     ptr_: Address,
