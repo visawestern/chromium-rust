@@ -62,8 +62,8 @@ pub(super) fn value_fingerprint(value: &Value) -> String {
 
 /// Укладывается ли значение в небольшой предел, чтобы отпечаток был дешёвым.
 ///
-/// Вход: `value`; `budget` — оставшееся число элементов.
-/// Выход: да, если строки не длиннее 64 знаков и всего элементов не больше бюджета.
+/// Вход: `value`; `budget` — оставшийся запас знаков и элементов.
+/// Выход: да, если суммарный размер строк и число элементов укладываются в бюджет.
 /// Зависимости: [`Value`]. Побочные эффекты: уменьшает `budget`.
 pub(super) fn is_small(value: &Value, budget: &mut usize) -> bool {
     match value {
@@ -75,7 +75,14 @@ pub(super) fn is_small(value: &Value, budget: &mut usize) -> bool {
             *budget -= fields.len();
             fields.values().all(|item| is_small(item, budget))
         }
-        Value::Str(s) => s.len() <= 64,
+        Value::Str(s) => {
+            if s.len() > *budget {
+                false
+            } else {
+                *budget -= s.len();
+                true
+            }
+        }
         Value::List(items) => {
             if items.len() > *budget {
                 return false;
