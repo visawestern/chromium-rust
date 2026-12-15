@@ -621,6 +621,27 @@ t("x") {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// get_target_outputs с меткой из переменной разрешается по известным выходам.
+    #[test]
+    fn target_outputs_with_variable_label() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-tov-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "action(\"gen\") {\n  script = \"//noop.py\"\n  outputs = [ \"$target_gen_dir/out.txt\" ]\n}\nlbl = \":gen\"\nsource_set(\"a\") {\n  if (get_target_outputs(lbl) != []) {\n    deps = [ \"//x\" ]\n  }\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:a").unwrap();
+        let edges: Vec<(&str, &str)> =
+            graph.edges.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect();
+        assert!(
+            edges.contains(&("//:a", "//x:x")),
+            "выходы по переменной-метке найдены: {edges:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Проверяет, что BUILDCONFIG исполняется первым.
     #[test]
     fn buildconfig_is_executed_first() {

@@ -443,6 +443,27 @@ impl<'a> Evaluator<'a> {
     /// Вход: `path`; `args` — настройки целевой сборки.
     /// Ошибки: файл не читается или не разбирается.
     /// Побочные эффекты: пополняет граф.
+    /// Дополняет окружение файла встроенными переменными каталога цели.
+    ///
+    /// Вход: `env`; `rel_dir` — каталог файла относительно корня.
+    /// Выход: нет. Побочные эффекты: ставит `target_out_dir` и
+    /// `target_gen_dir` от корневых каталогов сборки, как в GN.
+    fn augment_dir_vars(env: &mut Env, rel_dir: &str) {
+        for (root_name, target_name) in [
+            ("root_out_dir", "target_out_dir"),
+            ("root_gen_dir", "target_gen_dir"),
+        ] {
+            if let Value::Str(root) = env.get(root_name) {
+                let value = if rel_dir.is_empty() {
+                    root.clone()
+                } else {
+                    format!("{root}/{rel_dir}")
+                };
+                env.set(target_name, Value::Str(value));
+            }
+        }
+    }
+
     pub fn eval_build_file(&mut self, path: &Path, args: &Env) -> Result<(), String> {
         let (stmts, rel_dir, file) = self.load_file_parts(path)?;
         // Предварительный проход: как GN при разрешении get_target_outputs,
@@ -464,6 +485,7 @@ impl<'a> Evaluator<'a> {
                 Value::Str(scout.current_toolchain.clone()),
             );
         }
+        Self::augment_dir_vars(&mut pre_env, &rel_dir);
         scout.exec_stmts(&stmts, &mut pre_env, &rel_dir, "", &file)?;
         let mut runtime_enabled_seen = false;
         for (label, outputs) in scout.target_outputs {
@@ -495,6 +517,7 @@ impl<'a> Evaluator<'a> {
                 Value::Str(self.current_toolchain.clone()),
             );
         }
+        Self::augment_dir_vars(&mut env, &rel_dir);
         // Область шаблонов этого файла: только базовые из BUILDCONFIG плюс
         // его импорты; после файла область восстанавливается.
         let saved_templates = std::mem::replace(&mut self.templates, self.base_templates.clone());

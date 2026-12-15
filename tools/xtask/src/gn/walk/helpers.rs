@@ -275,19 +275,36 @@ pub(super) fn mentions_deps(stmts: &[Stmt]) -> bool {
 /// Заменяет вызовы `get_target_outputs(<метка>)` на их значения из карты выходов.
 ///
 /// Вход: `expr`; `outputs` — объявленные выходы целей; `dir` — каталог файла для
-/// разрешения относительных меток.
+/// разрешения относительных меток; `env` — окружение для вычисления метки
+/// из переменной или выражения.
 /// Выход: выражение с подставленными списками; неизвестные вызовы остаются как есть.
-/// Зависимости: [`resolve_label`]. Побочные эффекты: нет.
+/// Зависимости: [`resolve_label`], [`eval_expr`]. Побочные эффекты: нет.
 pub(super) fn substitute_outputs(
     expr: &Expr,
     outputs: &BTreeMap<String, Vec<String>>,
     dir: &str,
+    env: &Env,
 ) -> Expr {
     match expr {
         Expr::Call(name, args) if name == "get_target_outputs" && args.len() == 1 => {
-            if let Expr::Str(label) = &args[0] {
-                let full = resolve_label(dir, label);
-                if let Some(list) = outputs.get(&full) {
+            let label = match &substitute_outputs(&args[0], outputs, dir, env) {
+                Expr::Str(s) => Some(s.clone()),
+                other => match eval_expr(other, env) {
+                    Value::Str(s) => Some(s),
+                    _ => None,
+                },
+            };
+            if let Some(label) = label {
+                let full = resolve_label(dir, &label);
+                let found = outputs.get(&full).or_else(|| {
+                    // Выходы хранятся с суффиксом цепочки для нестандартных
+                    // цепочек: тот же ярлык без цепочки — запасной ключ.
+                    outputs
+                        .iter()
+                        .find(|(key, _)| split_toolchain(key).0 == full || **key == full)
+                        .map(|(_, list)| list)
+                });
+                if let Some(list) = found {
                     return Expr::List(list.iter().map(|s| Expr::Str(s.clone())).collect());
                 }
             }
@@ -295,27 +312,29 @@ pub(super) fn substitute_outputs(
         }
         Expr::Call(name, args) => Expr::Call(
             name.clone(),
-            args.iter().map(|a| substitute_outputs(a, outputs, dir)).collect(),
+            args.iter().map(|a| substitute_outputs(a, outputs, dir, env)).collect(),
         ),
-        Expr::List(items) => {
-            Expr::List(items.iter().map(|a| substitute_outputs(a, outputs, dir)).collect())
-        }
+        Expr::List(items) => Expr::List(
+            items.iter().map(|a| substitute_outputs(a, outputs, dir, env)).collect(),
+        ),
         Expr::Binary(op, l, r) => Expr::Binary(
             op.clone(),
-            Box::new(substitute_outputs(l, outputs, dir)),
-            Box::new(substitute_outputs(r, outputs, dir)),
+            Box::new(substitute_outputs(l, outputs, dir, env)),
+            Box::new(substitute_outputs(r, outputs, dir, env)),
         ),
         Expr::Unary(op, inner) => Expr::Unary(
             op.clone(),
-            Box::new(substitute_outputs(inner, outputs, dir)),
+            Box::new(substitute_outputs(inner, outputs, dir, env)),
         ),
         Expr::Scope(stmts) => Expr::Scope(
             stmts
                 .iter()
                 .map(|s| match s {
-                    Stmt::Assign(n, o, e) => {
-                        Stmt::Assign(n.clone(), o.clone(), substitute_outputs(e, outputs, dir))
-                    }
+                    Stmt::Assign(n, o, e) => Stmt::Assign(
+                        n.clone(),
+                        o.clone(),
+                        substitute_outputs(e, outputs, dir, env),
+                    ),
                     other => other.clone(),
                 })
                 .collect(),

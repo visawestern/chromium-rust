@@ -41,7 +41,7 @@ impl Evaluator<'_> {
             match stmt {
                 Stmt::Assign(name, op, expr) => {
                     let expr =
-                        &substitute_outputs(expr, &self.target_outputs, dir);
+                        &substitute_outputs(expr, &self.target_outputs, dir, env);
                     // Внутри declare_args значение по умолчанию не перекрывает
                     // уже заданное владельцем.
                     if self.declare_args > 0 && op == "=" && env.contains(name) {
@@ -178,7 +178,7 @@ impl Evaluator<'_> {
                     }
                 }
                 Stmt::Foreach { var, list, body } => match eval_expr(
-                    &substitute_outputs(list, &self.target_outputs, dir),
+                    &substitute_outputs(list, &self.target_outputs, dir, env),
                     env,
                 ) {
                     Value::List(items) => {
@@ -193,7 +193,7 @@ impl Evaluator<'_> {
                 },
                 Stmt::If { cond, then_branch, else_branch } => {
                     let text = render(cond);
-                    let cond = &substitute_outputs(cond, &self.target_outputs, dir);
+                    let cond = &substitute_outputs(cond, &self.target_outputs, dir, env);
                     let value = truthiness(&eval_expr(cond, env));
                     if let Ok(filter) = std::env::var("XTASK_TRACE_IF") {
                         if file.contains(filter.as_str()) {
@@ -382,6 +382,8 @@ impl Evaluator<'_> {
                                         | "configs"
                                         | "invoker"
                                         | "current_toolchain"
+                                        | "target_gen_dir"
+                                        | "target_out_dir"
                                 ) && !n.starts_with("invoker.")
                                     && !n.starts_with("__")
                             })
