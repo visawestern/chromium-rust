@@ -138,6 +138,8 @@ pub struct Evaluator<'a> {
     declared_deps: BTreeMap<String, Vec<(String, String)>>,
     /// Нужные цели: достижимые от корневой.
     needed: BTreeSet<String>,
+    /// Уже поставленные в очередь метки цепочек инструментов.
+    queued_toolchains: BTreeSet<String>,
     /// Имена, присвоенные текущим блоком вызова шаблона (стек вложенности).
     assigned_stack: Vec<BTreeSet<String>>,
     /// Предварительный проход: собираются только объявления и выходы.
@@ -188,6 +190,7 @@ impl<'a> Evaluator<'a> {
             dep_items: BTreeMap::new(),
             declared_deps: BTreeMap::new(),
             needed: BTreeSet::new(),
+            queued_toolchains: BTreeSet::new(),
             assigned_stack: Vec::new(),
             prepass: false,
             template_stack: Vec::new(),
@@ -240,6 +243,10 @@ impl<'a> Evaluator<'a> {
             .ok()
             .and_then(|v| v.parse().ok());
         while let Some((label, toolchain)) = queue.pop() {
+            // Зависимости самой цепочки инструментов входят в граф, как в GN.
+            if self.queued_toolchains.insert(toolchain.clone()) {
+                queue.push((toolchain.clone(), self.default_toolchain.clone()));
+            }
             if let Some(limit) = limit {
                 if started.elapsed().as_secs() >= limit {
                     eprintln!(

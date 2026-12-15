@@ -252,6 +252,20 @@ impl Evaluator<'_> {
                             tenv.set(&key, value);
                         }
                     }
+                    // У самой цели цепочки инструментов тоже есть зависимости
+                    // (например, libc++): они записываются рёбрами её метки.
+                    for list_name in ["deps", "public_deps"] {
+                        if let Value::List(items) = scope.get(list_name) {
+                            for item in items {
+                                if let Value::Str(s) = item {
+                                    self.declared_deps
+                                        .entry(toolchain_label.clone())
+                                        .or_default()
+                                        .push((s, guard.to_string()));
+                                }
+                            }
+                        }
+                    }
                     tenv.set("current_toolchain", Value::Str(toolchain_label.clone()));
                 }
                 self.contexts.entry(toolchain_label).or_insert(tenv);
