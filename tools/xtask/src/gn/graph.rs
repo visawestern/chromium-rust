@@ -537,6 +537,90 @@ t("x") {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Вложенный шаблон получает invoker через forward_variables_from
+    /// во внешнем шаблоне (паттерн devtools_module -> ts_library).
+    #[test]
+    fn nested_template_sees_forwarded_invoker_vars() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-nfv-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "template(\"inner\") {\n  group(target_name) {\n    deps = invoker.mydeps\n  }\n}\ntemplate(\"outer\") {\n  inner(target_name) {\n    forward_variables_from(invoker, \"*\")\n  }\n}\nouter(\"x\") {\n  mydeps = [ \"//d\" ]\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:x").unwrap();
+        let edges: Vec<(&str, &str)> =
+            graph.edges.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect();
+        assert!(
+            edges.contains(&("//:x", "//d:d")),
+            "вложенный шаблон видит перенесённые переменные: {edges:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Одноимённые шаблоны из разных импортов не перезаписывают друг друга
+    /// в разных файлах BUILD.gn (паттерн двух ts_library).
+    #[test]
+    fn templates_are_scoped_per_file() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-tsc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in ["a", "b", "c"] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        std::fs::write(
+            root.join("defs1.gni"),
+            "template(\"t\") {\n  group(target_name) {\n    deps = invoker.mydep + [ \"//only1\" ]\n  }\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("defs2.gni"),
+            "template(\"t\") {\n  group(target_name) {\n    deps = invoker.mydep + [ \"//only2\" ]\n  }\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("a/BUILD.gn"),
+            "import(\"//defs1.gni\")\nt(\"x\") {\n  mydep = [ \"//da\" ]\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("b/BUILD.gn"),
+            "import(\"//defs2.gni\")\nt(\"y\") {\n  mydep = [ \"//db\" ]\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("c/BUILD.gn"),
+            "import(\"//defs1.gni\")\nt(\"z\") {\n  mydep = [ \"//dc\" ]\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "group(\"g\") {\n  deps = [ \"//a:x\", \"//b:y\", \"//c:z\" ]\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:g").unwrap();
+        let edges: Vec<(&str, &str)> =
+            graph.edges.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect();
+        for want in [
+            ("//a:x", "//only1:only1"),
+            ("//a:x", "//da:da"),
+            ("//b:y", "//only2:only2"),
+            ("//b:y", "//db:db"),
+            ("//c:z", "//only1:only1"),
+            ("//c:z", "//dc:dc"),
+        ] {
+            assert!(edges.contains(&want), "есть ребро {want:?}: {edges:?}");
+        }
+        for unwanted in [
+            ("//a:x", "//only2:only2"),
+            ("//b:y", "//only1:only1"),
+            ("//c:z", "//only2:only2"),
+        ] {
+            assert!(!edges.contains(&unwanted), "нет чужого ребра {unwanted:?}: {edges:?}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Проверяет, что BUILDCONFIG исполняется первым.
     #[test]
     fn buildconfig_is_executed_first() {

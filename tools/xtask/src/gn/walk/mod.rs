@@ -34,6 +34,8 @@ use crate::gn::parser::{parse_file, Expr, Stmt};
 struct ImportEffects {
     /// Изменённые переменные в порядке присваивания; только слой верхнего уровня.
     vars: Vec<(String, Value)>,
+    /// Шаблоны, объявленные при исполнении, в порядке объявления.
+    templates: Vec<(String, TemplateDef)>,
 }
 
 /// Запись первого исполнения импорта.
@@ -42,6 +44,8 @@ struct RecordState {
     base_depth: usize,
     /// Изменённые переменные.
     vars: Vec<(String, Value)>,
+    /// Объявленные шаблоны.
+    templates: Vec<(String, TemplateDef)>,
 }
 
 
@@ -105,6 +109,10 @@ const TARGET_KINDS: &[&str] = &[
     "generated_file",
 ];
 
+/// Определение шаблона: тело и захваченные при объявлении значения
+/// свободных переменных (замыкание GN).
+type TemplateDef = (Vec<Stmt>, BTreeMap<String, Value>);
+
 /// Исполнитель дерева GN, собирающий граф.
 pub struct Evaluator<'a> {
     root: &'a Path,
@@ -116,10 +124,11 @@ pub struct Evaluator<'a> {
     unresolved: BTreeMap<Unresolved, usize>,
     /// Уже отмеченные отсутствующие файлы импорта.
     missing_imports: BTreeSet<String>,
-    /// Разобранные шаблоны по имени.
-    /// Шаблоны: тело и захваченные при объявлении значения свободных
-    /// переменных (замыкание GN).
-    templates: BTreeMap<String, (Vec<Stmt>, BTreeMap<String, Value>)>,
+    /// Видимые сейчас шаблоны по имени: область одного файла BUILD.gn
+    /// поверх базовых из BUILDCONFIG.
+    templates: BTreeMap<String, TemplateDef>,
+    /// Базовые шаблоны из BUILDCONFIG, видимые в каждом файле.
+    base_templates: BTreeMap<String, TemplateDef>,
     /// Разобранные GNI по пути `//...`.
     imports: BTreeMap<String, Vec<Stmt>>,
     /// Число разобранных файлов.
@@ -182,6 +191,7 @@ impl<'a> Evaluator<'a> {
             unresolved: BTreeMap::new(),
             missing_imports: BTreeSet::new(),
             templates: BTreeMap::new(),
+            base_templates: BTreeMap::new(),
             imports: BTreeMap::new(),
             files_parsed: 0,
             loaded_dirs: BTreeSet::new(),
@@ -233,6 +243,9 @@ impl<'a> Evaluator<'a> {
         }
         self.exec_gn_file(&mut base, "build/config/gclient_args.gni")?;
         self.exec_buildconfig(&mut base)?;
+        // Шаблоны BUILDCONFIG видны в каждом файле; дальше области файлов
+        // изолированы (как в GN, где импорт определяет видимость шаблона).
+        self.base_templates = self.templates.clone();
         let default_toolchain = match base.get("default_toolchain") {
             Value::Str(s) => s,
             _ => "//build/toolchain/mac:clang_x64".to_string(),
@@ -441,6 +454,8 @@ impl<'a> Evaluator<'a> {
         scout.default_toolchain = self.default_toolchain.clone();
         scout.current_toolchain = self.current_toolchain.clone();
         scout.contexts = self.contexts.clone();
+        scout.templates = self.base_templates.clone();
+        scout.base_templates = self.base_templates.clone();
         let mut pre_env = args.clone();
         scout.exec_stmts(&stmts, &mut pre_env, &rel_dir, "", &file)?;
         let mut runtime_enabled_seen = false;
@@ -467,7 +482,12 @@ impl<'a> Evaluator<'a> {
             .insert((rel_dir.clone(), self.current_toolchain.clone()));
         let mut env = args.clone();
         env.set("__current_dir", Value::Str(rel_dir.clone()));
-        self.exec_stmts(&stmts, &mut env, &rel_dir, "", &file)
+        // Область шаблонов этого файла: только базовые из BUILDCONFIG плюс
+        // его импорты; после файла область восстанавливается.
+        let saved_templates = std::mem::replace(&mut self.templates, self.base_templates.clone());
+        let result = self.exec_stmts(&stmts, &mut env, &rel_dir, "", &file);
+        self.templates = saved_templates;
+        result
     }
 
     /// Читает и разбирает файл, возвращая записи, каталог и имя для отчёта.

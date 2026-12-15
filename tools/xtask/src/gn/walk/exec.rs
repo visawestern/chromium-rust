@@ -117,10 +117,21 @@ impl Evaluator<'_> {
                     let fingerprint = self.context_fingerprint(&key, &stmts, env)?;
                     let cache_key = fingerprint.map(|fp| (key.clone(), fp));
                     if let Some(cache_key) = &cache_key {
-                        if let Some(effects) = self.import_effects.get(cache_key) {
+                        if let Some(effects) = self.import_effects.get(cache_key).cloned() {
                             self.import_hits += 1;
                             for (name, value) in &effects.vars {
                                 env.set(name, value.clone());
+                                if let Some(rec) = self.recordings.last_mut() {
+                                    if env.depth() == rec.base_depth {
+                                        rec.vars.push((name.clone(), value.clone()));
+                                    }
+                                }
+                            }
+                            for (name, def) in &effects.templates {
+                                self.templates.insert(name.clone(), def.clone());
+                                if let Some(rec) = self.recordings.last_mut() {
+                                    rec.templates.push((name.clone(), def.clone()));
+                                }
                             }
                             continue;
                         }
@@ -141,14 +152,26 @@ impl Evaluator<'_> {
                         self.recordings.push(RecordState {
                             base_depth: env.depth(),
                             vars: Vec::new(),
+                            templates: Vec::new(),
                         });
                     }
                     let exec = self.exec_stmts(&stmts, env, &import_dir, guard, &import_file);
                     if recording {
                         let rec = self.recordings.pop().expect("запись добавлена выше");
                         exec?;
-                        if let Some(cache_key) = cache_key {
-                            self.import_effects.insert(cache_key, ImportEffects { vars: rec.vars });
+                        if let Some(cache_key) = cache_key.clone() {
+                            self.import_effects.insert(
+                                cache_key,
+                                ImportEffects {
+                                    vars: rec.vars.clone(),
+                                    templates: rec.templates.clone(),
+                                },
+                            );
+                        }
+                        // Вложенный итог входит и в запись объемлющего импорта.
+                        if let Some(parent) = self.recordings.last_mut() {
+                            parent.vars.extend(rec.vars);
+                            parent.templates.extend(rec.templates);
                         }
                     } else {
                         exec?;
@@ -307,7 +330,12 @@ impl Evaluator<'_> {
                             let before = env.get(&key);
                             self.track_deps(&key, &before, &value, guard, file);
                         }
-                        env.set(&key, value);
+                        env.set(&key, value.clone());
+                        // Перенесённая переменная становится частью блока
+                        // вызова: вложенный шаблон видит её в своём invoker.
+                        if let Some(assigned) = self.assigned_stack.last_mut() {
+                            assigned.insert(key);
+                        }
                     }
                 }
             }
@@ -353,7 +381,11 @@ impl Evaluator<'_> {
                             })
                             .filter_map(|n| env.get_ref(&n).map(|v| (n.clone(), v.clone())))
                             .collect();
-                        self.templates.insert(template_name, (body.to_vec(), captured));
+                        let def = (body.to_vec(), captured);
+                        self.templates.insert(template_name.clone(), def.clone());
+                        if let Some(rec) = self.recordings.last_mut() {
+                            rec.templates.push((template_name, def));
+                        }
                     }
                 }
                 _ => self.note(file, guard, "template без имени".to_string()),
