@@ -133,6 +133,15 @@ pub fn dispatch(args: &[String], root: &Path) -> Result<ExitCode, String> {
                 std::fs::write(&targets_out, text)
                     .map_err(|e| format!("не записывается {targets_out}: {e}"))?;
             }
+            if let Some(kinds_out) = flag_value_optional(args, "--kinds-out") {
+                // Вид каждой объявленной цели: метка и вид через табуляцию.
+                let mut text = String::new();
+                for (label, kind) in &graph.target_kinds {
+                    text.push_str(&format!("{label}\t{kind}\n"));
+                }
+                std::fs::write(&kinds_out, text)
+                    .map_err(|e| format!("не записывается {kinds_out}: {e}"))?;
+            }
             if let Some(declared_out) = flag_value_optional(args, "--declared-out") {
                 // Все объявленные цели в загруженных файлах.
                 let mut text = String::new();

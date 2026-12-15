@@ -7,15 +7,15 @@ use crate::gn::graph::build_graph;
     fn edges_roundtrip_and_summary() {
         use crate::gn::graph::{parse_edges, summarize_edges, Edge};
         let edges = vec![
-            Edge { from: "//:a".into(), to: "//b:b".into(), guard: "".into(), declared: true },
-            Edge { from: "//:a".into(), to: "//c:c".into(), guard: "is_mac".into(), declared: true },
+            Edge { from: "//:a".into(), to: "//b:b".into(), guard: "".into(), declared: true, kind: "deps".into() },
+            Edge { from: "//:a".into(), to: "//c:c".into(), guard: "is_mac".into(), declared: true, kind: "deps".into() },
             Edge {
                 from: "//:a".into(),
                 to: "//d:d".into(),
                 guard: "is_mac && is_debug".into(),
-                declared: false,
+                declared: false, kind: "data_deps".into(),
             },
-            Edge { from: "//:a".into(), to: "//e:e".into(), guard: "enable_x".into(), declared: true },
+            Edge { from: "//:a".into(), to: "//e:e".into(), guard: "enable_x".into(), declared: true, kind: "deps".into() },
         ];
         let text = {
             let mut s = String::new();

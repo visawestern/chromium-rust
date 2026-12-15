@@ -19,6 +19,7 @@ use crate::gn::labels::{label_dir, render, resolve_label};
 
 mod build;
 mod exec;
+mod target;
 mod helpers;
 
 use helpers::*;
@@ -119,8 +120,10 @@ pub struct Evaluator<'a> {
     root: &'a Path,
     /// Объявленные цели.
     targets: BTreeSet<String>,
+    /// Вид каждой объявленной цели по метке.
+    target_kinds: BTreeMap<String, String>,
     /// Рёбра без повторов: (источник, страж, получатель).
-    edges: BTreeSet<(String, String, String)>,
+    edges: BTreeSet<(String, String, String, String)>,
     /// Неизвестные места и число повторов.
     unresolved: BTreeMap<Unresolved, usize>,
     /// Уже отмеченные отсутствующие файлы импорта.
@@ -145,9 +148,9 @@ pub struct Evaluator<'a> {
     /// Стек объявляемых сейчас целей.
     target_stack: Vec<String>,
     /// Добавленные зависимости с условием, по цели: запись и страж.
-    dep_items: BTreeMap<String, Vec<(String, String)>>,
+    dep_items: BTreeMap<String, Vec<(String, String, String)>>,
     /// Записанные зависимости объявленных целей до момента, когда цель нужна.
-    declared_deps: BTreeMap<String, Vec<(String, String)>>,
+    declared_deps: BTreeMap<String, Vec<(String, String, String)>>,
     /// Нужные цели: достижимые от корневой.
     needed: BTreeSet<String>,
     /// Уже поставленные в очередь метки цепочек инструментов.
@@ -190,6 +193,7 @@ impl<'a> Evaluator<'a> {
         Evaluator {
             root,
             targets: BTreeSet::new(),
+            target_kinds: BTreeMap::new(),
             edges: BTreeSet::new(),
             unresolved: BTreeMap::new(),
             missing_imports: BTreeSet::new(),
@@ -343,7 +347,7 @@ impl<'a> Evaluator<'a> {
         let mut edges: Vec<Edge> = self
             .edges
             .into_iter()
-            .map(|(from, guard, to)| Edge { from, to, guard, declared: false })
+            .map(|(from, guard, to, kind)| Edge { from, to, guard, declared: false, kind })
             .collect();
         edges.sort_by(|a, b| (&a.from, &a.guard, &a.to).cmp(&(&b.from, &b.guard, &b.to)));
         let mut graph = Graph {
@@ -355,6 +359,7 @@ impl<'a> Evaluator<'a> {
             import_hits: self.import_hits,
             import_misses: self.import_misses,
             import_uncached: self.import_uncached,
+            target_kinds: self.target_kinds,
         };
         for e in &mut graph.edges {
             e.declared = graph.targets.contains(&e.to);
@@ -546,7 +551,7 @@ impl<'a> Evaluator<'a> {
                             self.dep_items
                                 .entry(target.clone())
                                 .or_default()
-                                .push((s.clone(), guard.to_string()))
+                                .push((s.clone(), guard.to_string(), name.to_string()))
                         }
                         other => self.note(
                             file,

@@ -71,7 +71,7 @@ impl Evaluator<'_> {
                 );
             }
             if let Some(items) = self.declared_deps.remove(&full_label) {
-                    for (item, item_guard) in items {
+                    for (item, item_guard, item_kind) in items {
                         let (to, explicit) = split_toolchain(&item);
                         let to = resolve_label(&dir, to);
                         let next_tc = explicit
@@ -82,6 +82,7 @@ impl Evaluator<'_> {
                             full_label.clone(),
                             item_guard,
                             self.format_label(&to, &next_tc),
+                            item_kind,
                         ));
                     }
                 }
@@ -144,7 +145,7 @@ impl Evaluator<'_> {
                 );
             }
             if let Some(items) = self.declared_deps.remove(&full_label) {
-                for (item, item_guard) in items {
+                for (item, item_guard, item_kind) in items {
                     let (to, explicit) = split_toolchain(&item);
                     let to = resolve_label(&dir, to);
                     let next_tc = explicit
@@ -155,6 +156,7 @@ impl Evaluator<'_> {
                         full_label.clone(),
                         item_guard,
                         self.format_label(&to, &next_tc),
+                        item_kind,
                     ));
                 }
             }

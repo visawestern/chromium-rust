@@ -32,6 +32,8 @@ pub struct Edge {
     pub guard: String,
     /// Цель-получатель объявлена в разобранном дереве.
     pub declared: bool,
+    /// Вид зависимости: `deps`, `public_deps` или `data_deps`.
+    pub kind: String,
 }
 
 /// Неизвестное место, требующее ручного решения.
@@ -64,14 +66,16 @@ pub struct Graph {
     pub import_misses: usize,
     /// Импортов без кэша из-за большого контекста.
     pub import_uncached: usize,
+    /// Вид каждой объявленной цели по метке.
+    pub target_kinds: BTreeMap<String, String>,
 }
 
 impl Graph {
-    /// Записывает рёбра в текстовый вид: `<источник>\t<страж>\t<получатель>`.
+    /// Записывает рёбра: `<источник>\t<страж>\t<получатель>\t<вид>`.
     pub fn edges_tsv(&self) -> String {
         let mut out = String::new();
         for e in &self.edges {
-            out.push_str(&format!("{}\t{}\t{}\n", e.from, e.guard, e.to));
+            out.push_str(&format!("{}\t{}\t{}\t{}\n", e.from, e.guard, e.to, e.kind));
         }
         out
     }
@@ -128,7 +132,7 @@ pub fn parse_edges(text: &str) -> Result<Vec<Edge>, String> {
             continue;
         }
         let fields: Vec<&str> = line.split('\t').collect();
-        if fields.len() != 3 {
+        if fields.len() != 3 && fields.len() != 4 {
             return Err(format!("строка {}: неверное число полей", n + 1));
         }
         out.push(Edge {
@@ -136,6 +140,7 @@ pub fn parse_edges(text: &str) -> Result<Vec<Edge>, String> {
             guard: fields[1].to_string(),
             to: fields[2].to_string(),
             declared: true,
+            kind: fields.get(3).unwrap_or(&"deps").to_string(),
         });
     }
     Ok(out)
