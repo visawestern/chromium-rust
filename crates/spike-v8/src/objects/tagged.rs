@@ -188,6 +188,8 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Code;
 /// Маркёр типа CodeWrapper: обёртка Code внутри песочницы (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct CodeWrapper;
+/// Маркёр типа InstructionStream: поток инструкций с метаданными (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct InstructionStream;
 /// Маркёр типа NameToIndexHashTable: хэш-таблица имён в индекс (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct NameToIndexHashTable;
 /// Маркёр типа ScopeInfo: информация области видимости (класс — отдельный слой).
@@ -242,6 +244,7 @@ impl FieldTypeKind for FeedbackCellValue { const IS_SMI: bool = false; const IS_
 impl FieldTypeKind for PrototypeOrInitialMap { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
 impl FieldTypeKind for Code { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for CodeWrapper { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for InstructionStream { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for EnumCache { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for FixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 /// Тегированное значение типа `T` (Tagged<T> в эталоне).

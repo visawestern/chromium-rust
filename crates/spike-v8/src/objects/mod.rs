@@ -60,6 +60,7 @@ pub mod code;
 pub mod code_flags;
 pub mod code_tables;
 pub mod code_kind;
+pub mod instruction_stream;
 pub mod thin_string;
 pub mod slots_heap;
 pub mod slots_mem;
