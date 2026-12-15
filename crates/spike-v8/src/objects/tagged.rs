@@ -212,6 +212,9 @@ pub struct Tuple2;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ClassPositions;
 
+/// Маркёр типа TrustedForeign: внешний адрес в доверенном пространстве (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TrustedForeign;
 /// Маркёр типа Foreign: внешний объект API (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Foreign;

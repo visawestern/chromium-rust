@@ -16,6 +16,7 @@ pub mod descriptor_array_header;
 pub mod descriptor_array_sort;
 pub mod fixed_array;
 pub mod fixed_array_base;
+pub mod foreign;
 pub mod fixed_double_array;
 pub mod primitive_array_base;
 pub mod property_cell;
