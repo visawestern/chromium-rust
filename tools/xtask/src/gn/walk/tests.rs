@@ -57,6 +57,10 @@
             "get_target_outputs".into(),
             vec![Expr::Str(":gen".into())],
         );
-        let out = substitute_outputs(&expr, &map, "x", &Env::new());
+        let env = Env::from_pairs([(
+            "current_toolchain".to_string(),
+            Value::Str("//tc:default".into()),
+        )]);
+        let out = substitute_outputs(&expr, &map, "x", &env);
         assert_eq!(out, Expr::List(vec![Expr::Str("a.cc".into())]));
     }

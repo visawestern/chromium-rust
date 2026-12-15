@@ -117,7 +117,7 @@ impl Evaluator<'_> {
                     let fingerprint = self.context_fingerprint(&key, &stmts, env)?;
                     let cache_key = fingerprint.map(|fp| (key.clone(), fp));
                     if let Some(cache_key) = &cache_key {
-                        if let Some(effects) = self.import_effects.get(cache_key).cloned() {
+                        if let Some(effects) = self.import_effects.get(cache_key) {
                             self.import_hits += 1;
                             for (name, value) in &effects.vars {
                                 env.set(name, value.clone());

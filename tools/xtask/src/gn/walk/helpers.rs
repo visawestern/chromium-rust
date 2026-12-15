@@ -298,11 +298,13 @@ pub(super) fn substitute_outputs(
                 let full = resolve_label(dir, &label);
                 let found = outputs.get(&full).or_else(|| {
                     // Выходы хранятся с суффиксом цепочки для нестандартных
-                    // цепочек: тот же ярлык без цепочки — запасной ключ.
-                    outputs
-                        .iter()
-                        .find(|(key, _)| split_toolchain(key).0 == full || **key == full)
-                        .map(|(_, list)| list)
+                    // цепочек: тот же ярлык с текущей цепочкой — запасной ключ.
+                    match env.get("current_toolchain") {
+                        Value::Str(tc) if !full.contains('(') => {
+                            outputs.get(&format!("{full}({tc})"))
+                        }
+                        _ => None,
+                    }
                 });
                 if let Some(list) = found {
                     return Expr::List(list.iter().map(|s| Expr::Str(s.clone())).collect());
