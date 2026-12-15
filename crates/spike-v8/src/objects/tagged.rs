@@ -200,6 +200,18 @@ pub struct AccessorPair;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WeakArrayList;
 
+/// Маркёр типа Struct: абстрактная база структурных объектов (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Struct;
+
+/// Маркёр типа Tuple2: пара значений (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Tuple2;
+
+/// Маркёр типа ClassPositions: позиции начала и конца класса (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ClassPositions;
+
 /// Маркёр типа Foreign: внешний объект API (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Foreign;

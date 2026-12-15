@@ -38,6 +38,7 @@ pub mod sliced_string;
 pub mod slots;
 pub mod string;
 pub mod string_hasher;
+pub mod struct_types;
 pub mod thin_string;
 pub mod slots_heap;
 pub mod slots_mem;
