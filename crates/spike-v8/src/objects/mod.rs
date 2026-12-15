@@ -67,6 +67,7 @@ pub mod feedback_vector;
 pub mod feedback_vector_flags;
 pub mod deoptimization_data;
 pub mod interpreter_data;
+pub mod js_object;
 pub mod thin_string;
 pub mod slots_heap;
 pub mod slots_mem;
