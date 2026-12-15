@@ -131,6 +131,22 @@ pub struct SeqOneByteString;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SeqTwoByteString;
 
+/// Маркёр типа ConsString: склеенная строка из двух частей (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ConsString;
+
+/// Маркёр типа InternalizedString: интернализованная строка (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct InternalizedString;
+
+/// Маркёр типа ThinString: ссылка на фактическую строку (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ThinString;
+
+/// Маркёр типа SlicedString: подстрока последовательной строки (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SlicedString;
+
 /// Тегированное значение типа `T` (Tagged<T> в эталоне).
 pub struct Tagged<T> {
     ptr_: Address,

@@ -157,6 +157,56 @@ pub unsafe fn clear_padding_at(address: usize, sizes: DataAndPaddingSizes) {
     }
 }
 
+/// Диспетчер чтения символа по представлению строки (Get-подобная
+/// диспетчеризация оригинала по instance_type карты): плоские строки
+/// читаются напрямую, Cons идёт в левую/правую часть по длине левой,
+/// Sliced прибавляет offset родителя, Thin следует через actual.
+/// External-представления пока не поддерживаются и паникуют.
+///
+/// Вход: `string`; `index` в пределах длины (проверка всегда активна).
+/// Выход: код символа uc16.
+/// Зависимости: [`super::map::instance_type`], предикаты instance_type,
+/// аксессоры cons/thin/sliced и get плоских строк. Побочные эффекты: нет.
+///
+/// # Safety
+/// Строка и все достижимые части обязаны быть валидными объектами String
+/// с корректными картами; требование безопасности.
+pub unsafe fn get_char_at(mut string: Tagged<String>, mut index: u32) -> u16 {
+    // SAFETY: контракт функции — валидная строка и достижимые части.
+    unsafe {
+        loop {
+            assert!(index < length(string), "get_char_at: индекс за пределами строки");
+            let map = super::heap_object::map_word_relaxed(string.unchecked_cast()).to_map();
+            let instance_type = super::map::instance_type(map);
+            if super::instance_type::is_seq_one_byte_string(instance_type) {
+                return u16::from(super::seq_one_byte_string::get(string.unchecked_cast(), index));
+            }
+            if super::instance_type::is_seq_two_byte_string(instance_type) {
+                return super::seq_two_byte_string::get(string.unchecked_cast(), index);
+            }
+            if super::instance_type::is_thin_string(instance_type) {
+                string = super::thin_string::actual(string.unchecked_cast()).unchecked_cast();
+            } else if super::instance_type::is_sliced_string(instance_type) {
+                let sliced = string.unchecked_cast();
+                index += super::sliced_string::offset(sliced) as u32;
+                string = super::sliced_string::parent(sliced);
+            } else if super::instance_type::is_cons_string(instance_type) {
+                let cons = string.unchecked_cast();
+                let left = super::cons_string::first(cons);
+                let left_length = length(left);
+                if index < left_length {
+                    string = left;
+                } else {
+                    index -= left_length;
+                    string = super::cons_string::second(cons);
+                }
+            } else {
+                panic!("get_char_at: неподдерживаемое представление строки (instance_type {instance_type:#x})");
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::string::*;

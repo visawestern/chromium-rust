@@ -99,8 +99,7 @@ pub const fn chars_address(string: Tagged<SeqTwoByteString>) -> usize {
 /// # Safety
 /// Строка обязана быть валидным выровненным объектом String; требование безопасности.
 pub unsafe fn chars_slice(string: Tagged<SeqTwoByteString>) -> &'static [u16] {
-    // SAFETY: контракт функции — валидная выровненная строка; 'static здесь —
-    // вызывающий гарантирует время жизни объекта кучи вне заимствований Rust.
+    // SAFETY: контракт функции — валидная выровненная строка; 'static гарантирует вызывающий.
     unsafe {
         std::slice::from_raw_parts(
             chars_address(string) as *const u16,

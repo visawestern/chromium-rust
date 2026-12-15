@@ -101,8 +101,7 @@ pub const fn chars_address(string: Tagged<SeqOneByteString>) -> usize {
 /// # Safety
 /// Строка обязана быть валидным объектом String; требование безопасности.
 pub unsafe fn chars_slice(string: Tagged<SeqOneByteString>) -> &'static [u8] {
-    // SAFETY: контракт функции — валидная строка; 'static здесь — вызывающий
-    // гарантирует время жизни объекта кучи вне модели заимствований Rust.
+    // SAFETY: контракт функции — валидная строка; 'static гарантирует вызывающий.
     unsafe {
         std::slice::from_raw_parts(
             chars_address(string) as *const u8,

@@ -4,6 +4,7 @@
 
 pub mod elements_kind;
 pub mod byte_array;
+pub mod cons_string;
 pub mod fixed_array;
 pub mod fixed_array_base;
 pub mod fixed_double_array;
@@ -17,8 +18,10 @@ pub mod map_word;
 pub mod name;
 pub mod seq_one_byte_string;
 pub mod seq_two_byte_string;
+pub mod sliced_string;
 pub mod slots;
 pub mod string;
+pub mod thin_string;
 pub mod slots_heap;
 pub mod slots_mem;
 pub mod smi;
