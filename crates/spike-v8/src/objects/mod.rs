@@ -15,6 +15,7 @@ pub mod fixed_double_array;
 pub mod primitive_array_base;
 pub mod property_cell;
 pub mod property_details;
+pub mod roots;
 pub mod representation;
 pub mod hash_seed;
 pub mod heap_number;
