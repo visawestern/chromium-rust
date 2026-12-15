@@ -281,6 +281,11 @@ impl<'a> SourcePositionTableIterator<'a> {
         iterator
     }
 
+    /// Инициализирует итератор первой подходящей записью и при
+    /// необходимости пропускает FunctionEntry (Initialize эталона).
+    ///
+    /// Вход: нет. Выход: нет.
+    /// Зависимости: [`advance`]. Побочные эффекты: продвигает индекс и текущую запись.
     fn initialize(&mut self) {
         self.advance();
         if self.function_entry_filter_ == FunctionEntryFilter::SkipFunctionEntry
