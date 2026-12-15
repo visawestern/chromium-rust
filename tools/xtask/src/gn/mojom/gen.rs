@@ -152,6 +152,7 @@ fn default_literal(value: &DefaultValue, ty: &TypeRef, locals: &BTreeSet<String>
 
 /// Проверяет, что все типы полей объявлены локально, примитивны или импортированы.
 fn validate_types(file: &MojomFile, locals: &BTreeSet<String>) -> Result<(), String> {
+    /// Проверяет один тип рекурсивно по доводам.
     fn check(ty: &TypeRef, locals: &BTreeSet<String>, file: &MojomFile) -> Result<(), String> {
         for arg in &ty.args {
             check(arg, locals, file)?;

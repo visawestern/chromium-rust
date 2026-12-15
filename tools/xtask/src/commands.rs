@@ -450,6 +450,17 @@ pub fn dispatch(args: &[String], root: &Path) -> Result<ExitCode, String> {
             println!("сгенерировано: {out} ({} байт)", code.len());
             Ok(ExitCode::SUCCESS)
         }
+        Some("proto-gen") => {
+            let input = flag_value(args, "--in")?;
+            let out = flag_value(args, "--out")?;
+            let text = read_text(&input)?;
+            let file = gn::proto::parse_proto(&text)?;
+            let source_name = input.rsplit('/').next().unwrap_or(&input).to_string();
+            let code = gn::proto::generate_rust(&file, &source_name)?;
+            std::fs::write(&out, &code).map_err(|e| format!("не записывается {out}: {e}"))?;
+            println!("сгенерировано: {out} ({} байт)", code.len());
+            Ok(ExitCode::SUCCESS)
+        }
         Some("gn-analyze") => {
             let graph_path = flag_value(args, "--graph")?;
             let kinds_path = flag_value(args, "--kinds")?;
