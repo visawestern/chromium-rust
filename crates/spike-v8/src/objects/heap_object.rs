@@ -10,6 +10,7 @@
 //! (ObjectSlot) — со слоем slots.
 
 use super::map_word::MapWord;
+use super::slots::FullObjectSlot;
 use super::tagged::{Address, HeapObject, Tagged};
 use std::sync::atomic::Ordering;
 
@@ -31,6 +32,15 @@ pub const fn from_address(address: Address) -> Tagged<HeapObject> {
 /// Зависимости: нет. Побочные эффекты: нет.
 pub const fn address_of(tagged: Tagged<HeapObject>) -> Address {
     tagged.address()
+}
+
+/// Слот map-слова объекта (map_slot в эталоне): первое слово объекта.
+///
+/// Вход: `tagged` — указатель на объект.
+/// Выход: слот по адресу объекта.
+/// Зависимости: [`FullObjectSlot::from_address`]. Побочные эффекты: нет.
+pub const fn map_slot(tagged: Tagged<HeapObject>) -> FullObjectSlot {
+    FullObjectSlot::from_address(tagged.address())
 }
 
 /// Расслабленно читает map-слово объекта (map_word с kRelaxedLoad в эталоне).

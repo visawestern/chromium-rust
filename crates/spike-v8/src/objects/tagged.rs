@@ -51,6 +51,10 @@ pub struct Map;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Smi;
 
+/// Маркёр типа MaybeObject: значение может быть Smi или (weak) heap object.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct MaybeObject;
+
 /// Маркёр типа TaggedIndex: целое со сдвигом тега Smi (см. tagged_index).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TaggedIndex;

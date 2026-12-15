@@ -4,6 +4,9 @@
 
 pub mod heap_object;
 pub mod map_word;
+pub mod slots;
+pub mod slots_heap;
+pub mod slots_mem;
 pub mod smi;
 pub mod tagged;
 pub mod tagged_field;
