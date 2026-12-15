@@ -5,6 +5,8 @@
 pub mod elements_kind;
 pub mod accessor_info;
 pub mod accessor_pair;
+pub mod access_check_info;
+pub mod interceptor_info;
 pub mod byte_array;
 pub mod cell;
 pub mod cons_string;

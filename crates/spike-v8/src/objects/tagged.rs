@@ -200,6 +200,26 @@ pub struct AccessorPair;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WeakArrayList;
 
+/// Маркёр типа Foreign: внешний объект API (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Foreign;
+
+/// Маркёр типа AccessCheckInfo: информация проверки доступа API (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct AccessCheckInfo;
+
+/// Маркёр типа InterceptorInfo: перехватчик API (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct InterceptorInfo;
+
+/// Маркёр объединения callback поля AccessCheckInfo (UnionOf<Foreign, Smi, Undefined> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct AccessCheckCallback;
+
+/// Маркёр объединения interceptor полей AccessCheckInfo (UnionOf<InterceptorInfo, Smi, Undefined> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct AccessCheckInterceptor;
+
 impl FieldTypeKind for String {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = true;
@@ -228,6 +248,16 @@ impl FieldTypeKind for Name {
 impl FieldTypeKind for DependentCode {
     const IS_SMI: bool = false;
     const IS_HEAP_OBJECT: bool = true;
+}
+
+impl FieldTypeKind for AccessCheckCallback {
+    const IS_SMI: bool = false;
+    const IS_HEAP_OBJECT: bool = false;
+}
+
+impl FieldTypeKind for AccessCheckInterceptor {
+    const IS_SMI: bool = false;
+    const IS_HEAP_OBJECT: bool = false;
 }
 
 impl FieldTypeKind for EnumCache {
