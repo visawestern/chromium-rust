@@ -2,6 +2,8 @@
 //! тегированные указатели, Smi и TaggedIndex без сжатия указателей
 //! (64-битная целевая схема эталона).
 
+pub mod heap_object;
+pub mod map_word;
 pub mod smi;
 pub mod tagged;
 pub mod tagged_field;

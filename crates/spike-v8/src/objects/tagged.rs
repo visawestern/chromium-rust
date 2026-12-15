@@ -28,6 +28,12 @@ pub const K_HEAP_OBJECT_TAG_SIZE: u32 = 2;
 pub const K_HEAP_OBJECT_TAG_MASK: Address = 0b11;
 /// Бит различия сильной и слабой ссылок (`kHeapObjectReferenceTagMask`).
 pub const K_HEAP_OBJECT_REFERENCE_TAG_MASK: Address = 0b10;
+/// Тег forwarding-указателя в заголовке объекта (`kForwardingTag`).
+pub const K_FORWARDING_TAG: Address = 0;
+/// Ширина forwarding-тега (`kForwardingTagSize`).
+pub const K_FORWARDING_TAG_SIZE: u32 = 2;
+/// Маска forwarding-тега (`kForwardingTagMask` в эталоне).
+pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 
 /// Маркёр типа Object: ещё неизвестно, Smi это или heap object.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -36,6 +42,10 @@ pub struct Object;
 /// Маркёр типа HeapObject: значение обязано быть heap object или null.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct HeapObject;
+
+/// Маркёр типа Map: метаописание объектов кучи (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Map;
 
 /// Маркёр типа Smi: немедленное малое целое.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -68,6 +78,15 @@ impl<T> Tagged<T> {
     /// Зависимости: нет. Побочные эффекты: нет.
     pub const fn ptr(&self) -> Address {
         self.ptr_
+    }
+
+    /// Создаёт значение из адреса объекта без тега (прибавление `kHeapObjectTag`).
+    ///
+    /// Вход: `address` — адрес объекта в куче без теговых битов.
+    /// Выход: тегированное значение типа `T`.
+    /// Зависимости: нет. Побочные эффекты: нет.
+    pub const fn from_heap_address(address: Address) -> Self {
+        Tagged { ptr_: address.wrapping_add(K_HEAP_OBJECT_TAG), _marker: PhantomData }
     }
 
     /// Переинтерпретирует биты в другой тегированный тип без проверок
@@ -155,15 +174,6 @@ impl Tagged<Object> {
 }
 
 impl Tagged<HeapObject> {
-    /// Создаёт значение из адреса объекта без тега (прибавление `kHeapObjectTag`).
-    ///
-    /// Вход: `address` — адрес объекта в куче без теговых битов.
-    /// Выход: тегированное значение heap object.
-    /// Зависимости: нет. Побочные эффекты: нет.
-    pub const fn from_heap_address(address: Address) -> Self {
-        Tagged { ptr_: address.wrapping_add(K_HEAP_OBJECT_TAG), _marker: PhantomData }
-    }
-
     /// Поднимает значение до общего Object (неявное преобразование эталона).
     ///
     /// Вход: нет.

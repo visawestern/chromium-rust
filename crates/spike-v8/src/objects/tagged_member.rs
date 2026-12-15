@@ -405,8 +405,7 @@ mod tests {
         }
         let handle_member = JsDispatchHandleMember::new();
         assert_eq!(handle_member.relaxed_load().into_value(), 0);
-        // SAFETY: член — валидная локальная переменная; хост используется
-        // только адресом для барьера no-op режима.
+        // SAFETY: член валиден; хост используется лишь адресом для no-op барьера.
         unsafe {
             let host = Tagged::<HeapObject>::from_raw(0x1001);
             handle_member.relaxed_store(host, super::super::tagged_member::JsDispatchHandle::new(5), WriteBarrierMode::SkipWriteBarrier, &mut NoWriteBarrier);
