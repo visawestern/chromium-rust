@@ -50,27 +50,21 @@ pub struct Smi;
 /// Маркёр типа MaybeObject: значение может быть Smi или (weak) heap object.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MaybeObject;
-
 /// Маркёр типа TaggedIndex: целое со сдвигом тега Smi (см. tagged_index).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TaggedIndex;
-
 /// Маркёр типа JSPrototype: прототип объектов (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct JSPrototype;
-
 /// Маркёр типа DescriptorArray: массив дескрипторов карты (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DescriptorArray;
-
 /// Маркёр типа DependentCode: зависимый код карты (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DependentCode;
-
 /// Маркёр типа Cell: ячейка контекста (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Cell;
-
 /// Маркёр типа TransitionArray: массив переходов карты (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TransitionArray;
@@ -210,6 +204,10 @@ pub struct ClassPositions;
 /// Маркёр типа TrustedForeign: внешний адрес в доверенном пространстве (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TrustedForeign;
+
+/// Маркёр типа NameToIndexHashTable: хэш-таблица имён в индекс (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct NameToIndexHashTable;
 
 /// Маркёр типа ScopeInfo: информация области видимости (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -474,8 +474,7 @@ pub const fn convert_offset_to_index(offset: i32) -> i32 {
 /// # Safety
 /// Объект обязан быть валидным ScopeInfo; требование безопасности.
 pub unsafe fn module_variable_count(info: Tagged<ScopeInfo>) -> i32 {
-    // SAFETY: контракт функции — валидный scope info; слот 0 читается напрямую,
-    // иначе length() через hashtable-смещение зациклится на tail_slot.
+    // SAFETY: контракт функции — валидный scope info; слот 0 читается напрямую без цикла length().
     unsafe {
         debug_assert!(matches!(scope_type(info), ScopeType::Module));
         tail_member_at(info, 0).load().unchecked_cast::<Smi>().value()
