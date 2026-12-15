@@ -74,6 +74,46 @@ pub fn diff_targets(
     list
 }
 
+/// Разделение пропущенных целей по классам причин.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CauseSplit {
+    /// Файл цели вовсе не загружался.
+    pub not_loaded: Vec<String>,
+    /// Файл загружен, но цель не объявлена.
+    pub not_declared: Vec<String>,
+    /// Цель объявлена и достижима, но ребро не найдено.
+    pub edge_gap: Vec<String>,
+}
+
+/// Делит пропущенные цели на классы причин.
+///
+/// Вход: `oracle` и `mine` - множества достижимых меток; `declared` - множество
+/// объявленных меток моего разбора.
+/// Выход: три класса пропущенных целей, внутри отсортированы.
+/// Зависимости: нет. Побочные эффекты: нет.
+pub fn classify_missing(
+    oracle: &BTreeSet<String>,
+    mine: &BTreeSet<String>,
+    declared: &BTreeSet<String>,
+) -> CauseSplit {
+    let declared_dirs: BTreeSet<&str> = declared
+        .iter()
+        .map(|l| l.rsplit_once(':').map(|(d, _)| d).unwrap_or(l.as_str()))
+        .collect();
+    let mut split = CauseSplit::default();
+    for label in oracle.difference(mine) {
+        let dir = label.rsplit_once(':').map(|(d, _)| d).unwrap_or(label.as_str());
+        if !declared_dirs.contains(dir) {
+            split.not_loaded.push(label.clone());
+        } else if !declared.contains(label) {
+            split.not_declared.push(label.clone());
+        } else {
+            split.edge_gap.push(label.clone());
+        }
+    }
+    split
+}
+
 #[cfg(test)]
 mod tests {
     use super::{diff_targets, parse_labels};
@@ -107,6 +147,19 @@ mod tests {
     }
 
     /// Проверяет отсутствие расхождений при одинаковых множествах.
+    #[test]
+    /// Проверяет разделение пропущенного на три класса причин.
+    fn missing_is_classified() {
+        use super::classify_missing;
+        let oracle = set(&["//a:x", "//b:y", "//c:z", "//c:w", "//d:v"]);
+        let mine = set(&["//a:other"]);
+        let declared = set(&["//a:other", "//b:y", "//c:w"]);
+        let split = classify_missing(&oracle, &mine, &declared);
+        assert_eq!(split.not_loaded, vec!["//d:v"]);
+        assert_eq!(split.not_declared, vec!["//a:x", "//c:z"]);
+        assert_eq!(split.edge_gap, vec!["//b:y", "//c:w"]);
+    }
+
     #[test]
     fn identical_sets_have_no_diffs() {
         let s = set(&["//a:x"]);

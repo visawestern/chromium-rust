@@ -174,6 +174,25 @@ pub fn dispatch(args: &[String], root: &Path) -> Result<ExitCode, String> {
                 "файлов с расхождением: {}, пропущено: {missing}, лишних: {extra}",
                 diffs.len()
             );
+            if let Some(declared_path) = flag_value_optional(args, "--declared") {
+                let declared = gncompare::parse_labels(&read_text(&declared_path)?);
+                let split = gncompare::classify_missing(&oracle, &mine, &declared);
+                println!(
+                    "по причинам: файл не загружен {}, цель не объявлена {}, разрыв в рёбрах {}",
+                    split.not_loaded.len(),
+                    split.not_declared.len(),
+                    split.edge_gap.len()
+                );
+                for (title, list) in [
+                    ("файл не загружен", &split.not_loaded),
+                    ("цель не объявлена", &split.not_declared),
+                    ("разрыв в рёбрах", &split.edge_gap),
+                ] {
+                    for label in list.iter().take(2) {
+                        println!("  {title}: {label}");
+                    }
+                }
+            }
             for d in diffs.iter().take(top) {
                 println!(
                     "{}: пропущено {}, лишних {}",
