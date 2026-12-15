@@ -157,7 +157,12 @@ impl Evaluator<'_> {
                             templates: Vec::new(),
                         });
                     }
+                    // Текущий каталог на время импорта — каталог импортируемого
+                    // файла: от него считаются относительные пути (abspath).
+                    let saved_dir = env.take_top("__current_dir");
+                    env.set("__current_dir", Value::Str(import_dir.clone()));
                     let exec = self.exec_stmts(&stmts, env, &import_dir, guard, &import_file);
+                    env.set("__current_dir", saved_dir);
                     if recording {
                         let rec = self.recordings.pop().expect("запись добавлена выше");
                         exec?;

@@ -236,7 +236,11 @@ impl Evaluator<'_> {
         let stmts = parse_file(&text).map_err(|e| format!("{}: {e}", path.display()))?;
         self.files_parsed += 1;
         let dir = rel.rsplit_once('/').map(|(d, _)| d.to_string()).unwrap_or_default();
-        self.exec_stmts(&stmts, env, &dir, "", rel)
+        let saved_dir = env.take_top("__current_dir");
+        env.set("__current_dir", Value::Str(dir.clone()));
+        let result = self.exec_stmts(&stmts, env, &dir, "", rel);
+        env.set("__current_dir", saved_dir);
+        result
     }
 
     /// Исполняет главный строительный конфиг GN в окружении эталона.
@@ -251,6 +255,8 @@ impl Evaluator<'_> {
         let stmts = parse_file(&text)
             .map_err(|e| format!("{}: {e}", path.display()))?;
         self.files_parsed += 1;
+        let saved_dir = env.take_top("__current_dir");
+        env.set("__current_dir", Value::Str("build/config".into()));
         let exec = self.exec_stmts(
             &stmts,
             env,
@@ -258,6 +264,7 @@ impl Evaluator<'_> {
             "",
             "build/config/BUILDCONFIG.gn",
         );
+        env.set("__current_dir", saved_dir);
         if std::env::var("XTASK_TRACE_BUILDCONFIG").is_ok() {
             for (key, value) in env.vars() {
                 if before.get(key) != Some(value) {

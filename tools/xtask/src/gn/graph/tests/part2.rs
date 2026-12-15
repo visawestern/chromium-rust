@@ -185,6 +185,33 @@ use crate::gn::graph::build_graph;
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Импорт через abspath из вложенного GNI считается от его каталога.
+    #[test]
+    fn import_via_abspath_from_nested_gni() {
+        let root = std::env::temp_dir().join(format!("xtask-gn-abs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("sub/inner")).unwrap();
+        std::fs::write(root.join("sub/other.gni"), "myflag = true\n").unwrap();
+        std::fs::write(
+            root.join("sub/inner/defs.gni"),
+            "droot = get_path_info(\"..\", \"abspath\")\nimport(\"${droot}/other.gni\")\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("BUILD.gn"),
+            "import(\"sub/inner/defs.gni\")\nsource_set(\"a\") {\n  if (myflag) {\n    deps = [ \"//x\" ]\n  }\n}\n",
+        )
+        .unwrap();
+        let graph = build_graph(&root, &Env::new(), "//:a").unwrap();
+        let edges: Vec<(&str, &str)> =
+            graph.edges.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect();
+        assert!(
+            edges.contains(&("//:a", "//x:x")),
+            "импорт по abspath из вложенного GNI работает: {edges:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Проверяет, что BUILDCONFIG исполняется первым.
     #[test]
     fn buildconfig_is_executed_first() {

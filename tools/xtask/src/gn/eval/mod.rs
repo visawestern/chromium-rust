@@ -334,24 +334,24 @@ fn path_info(path: &str, what: &str, env: &Env) -> Value {
         "name" => Value::Str(stem.to_string()),
         "extension" => Value::Str(ext.to_string()),
         "file_name" => Value::Str(file.to_string()),
-        // Виртуальный абсолютный путь модели: корень проекта отображается в "/".
-        // Это не путь файловой системы, а согласованное представление для
-        // сравнений внутри разбора; записано в ограничениях.
-        // Виртуальный абсолютный путь модели: корень проекта отображается в "/".
-        // Относительный путь считается от каталога текущего файла.
+        // Как в GN: путь от корня проекта начинается с "//", относительный
+        // путь считается от каталога текущего файла; одиночный "/" в начале
+        // остаётся корневым путём файловой системы.
         "abspath" => {
             let base = match env.get("__current_dir") {
                 Value::Str(s) => s,
                 _ => String::new(),
             };
-            let joined = if path.starts_with('/') {
-                path.trim_start_matches('/').to_string()
+            let (prefix, joined) = if let Some(rest) = path.strip_prefix("//") {
+                ("//", rest.to_string())
+            } else if path.starts_with('/') {
+                ("/", path.trim_start_matches('/').to_string())
             } else if base.is_empty() {
-                path.to_string()
+                ("//", path.to_string())
             } else {
-                format!("{base}/{path}")
+                ("//", format!("{base}/{path}"))
             };
-            Value::Str(format!("/{}", crate::gn::labels::normalize_path(&joined)))
+            Value::Str(format!("{prefix}{}", crate::gn::labels::normalize_path(&joined)))
         }
         _ => Value::Unknown,
     }

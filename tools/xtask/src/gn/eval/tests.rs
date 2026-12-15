@@ -226,7 +226,7 @@
         assert_eq!(info("name"), Value::Str("x".into()));
         assert_eq!(info("extension"), Value::Str("cc".into()));
         assert_eq!(info("file_name"), Value::Str("x.cc".into()));
-        assert_eq!(info("abspath"), Value::Str("/base/strings/x.cc".into()));
+        assert_eq!(info("abspath"), Value::Str("//base/strings/x.cc".into()));
         let list = eval_expr(
             &Expr::Call(
                 "get_path_info".into(),
@@ -239,8 +239,19 @@
         );
         assert_eq!(
             list,
-            Value::List(vec![Value::Str("/a/x.cc".into()), Value::Str("/b/y.h".into())])
+            Value::List(vec![Value::Str("//a/x.cc".into()), Value::Str("//b/y.h".into())])
         );
+        // Относительный путь в abspath считается от каталога текущего файла.
+        let mut deep = env();
+        deep.set("__current_dir", Value::Str("a/b".into()));
+        let up = eval_expr(
+            &Expr::Call(
+                "get_path_info".into(),
+                vec![Expr::Str("..".into()), Expr::Str("abspath".into())],
+            ),
+            &deep,
+        );
+        assert_eq!(up, Value::Str("//a".into()));
     }
 
     /// Проверяет замену в строке и неизвестность при неверных видах.
