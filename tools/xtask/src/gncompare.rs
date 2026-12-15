@@ -30,8 +30,7 @@ pub struct FileDiff {
 pub fn parse_labels(text: &str) -> BTreeSet<String> {
     text.lines()
         .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .filter(|l| !l.starts_with("WARNING") && !l.starts_with("enable_nacl") && !l.starts_with('^'))
+        .filter(|l| l.starts_with("//"))
         .map(|l| l.split('(').next().unwrap_or(l).to_string())
         .collect()
 }
@@ -127,7 +126,7 @@ mod tests {
     /// Проверяет пропуск шума и срезание цепочек инструментов.
     #[test]
     fn parse_skips_noise_and_strips_toolchain() {
-        let text = "WARNING at build arg file\n//a:a\n//b:b(//toolchain:default)\n^----\n\n";
+        let text = "WARNING at build arg file\nThe variable \"enable_nacl\" was set as a build argument\nbut never appeared in a declare_args block in any buildfile.\n//a:a\n//b:b(//toolchain:default)\n^----\n\nThe build continued as if that argument was unspecified.\n";
         assert_eq!(parse_labels(text), set(&["//a:a", "//b:b"]));
     }
 
@@ -161,6 +160,7 @@ mod tests {
     }
 
     #[test]
+    /// Проверяет отсутствие расхождений у одинаковых множеств.
     fn identical_sets_have_no_diffs() {
         let s = set(&["//a:x"]);
         assert!(diff_targets(&s, &s).is_empty());
