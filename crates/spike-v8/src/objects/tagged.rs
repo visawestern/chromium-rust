@@ -194,6 +194,14 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct BytecodeArray;
 /// Маркёр типа BytecodeWrapper: обёртка BytecodeArray внутри песочницы (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct BytecodeWrapper;
+/// Маркёр типа TrustedFixedArrayBase: база доверенных фиксированных массивов (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct TrustedFixedArrayBase;
+/// Маркёр типа TrustedFixedArray: доверенный массив объектов (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct TrustedFixedArray;
+/// Маркёр типа TrustedByteArray: доверенный массив байтов (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct TrustedByteArray;
+/// Маркёр типа ProtectedFixedArray: защищённый массив доверенных объектов (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct ProtectedFixedArray;
 /// Маркёр типа NameToIndexHashTable: хэш-таблица имён в индекс (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct NameToIndexHashTable;
 /// Маркёр типа ScopeInfo: информация области видимости (класс — отдельный слой).
@@ -251,6 +259,10 @@ impl FieldTypeKind for CodeWrapper { const IS_SMI: bool = false; const IS_HEAP_O
 impl FieldTypeKind for InstructionStream { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for BytecodeArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for BytecodeWrapper { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for TrustedFixedArrayBase { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for TrustedFixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for TrustedByteArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for ProtectedFixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for EnumCache { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for FixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 /// Тегированное значение типа `T` (Tagged<T> в эталоне).
