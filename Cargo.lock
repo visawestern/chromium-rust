@@ -4661,6 +4661,9 @@ dependencies = [
 [[package]]
 name = "spike-v8"
 version = "0.0.0"
+dependencies = [
+ "libc",
+]
 
 [[package]]
 name = "spike-wire"

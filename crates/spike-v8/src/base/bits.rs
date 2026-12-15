@@ -34,10 +34,12 @@ macro_rules! impl_unsigned_bits {
         impl UnsignedBits for $t {
             const BITS: u32 = $bits;
 
+            /// Число установленных битов.
             fn count_population(self) -> u32 {
                 self.count_ones()
             }
 
+            /// Реверс порядка битов.
             fn reverse_bits(self) -> Self {
                 let mut result: $t = 0;
                 let mut value = self;
@@ -48,6 +50,7 @@ macro_rules! impl_unsigned_bits {
                 result
             }
 
+            /// Реверс порядка байтов.
             fn reverse_bytes(self) -> Self {
                 let mut result: u64 = 0;
                 let mut value = self as u64;
@@ -58,6 +61,7 @@ macro_rules! impl_unsigned_bits {
                 result as $t
             }
 
+            /// Ведущие нули внутри заданной ширины.
             fn count_leading_zeros_bits(self, bits: u32) -> u32 {
                 assert!(bits > 0);
                 if self == 0 {
@@ -69,22 +73,27 @@ macro_rules! impl_unsigned_bits {
                 bits.wrapping_sub(bit_length)
             }
 
+            /// Хвостовые нули полной ширины.
             fn count_trailing_zeros(self) -> u32 {
                 self.trailing_zeros()
             }
 
+            /// Хвостовые нули ненулевого значения.
             fn count_trailing_zeros_nonzero(self) -> u32 {
                 self.trailing_zeros()
             }
 
+            /// Является ли степенью двойки.
             fn is_power_of_two(self) -> bool {
                 self > 0 && (self & (self - 1)) == 0
             }
 
+            /// Показатель степени двойки.
             fn which_power_of_two(self) -> i32 {
                 self.trailing_zeros() as i32
             }
 
+            /// Сброс младшего установленного бита.
             fn clear_lsb(self) -> Self {
                 self & self.wrapping_sub(1)
             }
