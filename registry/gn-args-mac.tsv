@@ -17,12 +17,12 @@ target_cpu	x64
 host_cpu	x64
 target_arch	x64
 is_debug	false
-dcheck_always_on	false
+dcheck_always_on	true
 is_official_build	false
 is_component_build	false
 symbol_level	0
 enable_nacl	false
-use_aura	true
+use_aura	false
 use_ozone	false
 use_x11	false
 use_wayland	false
@@ -158,7 +158,7 @@ cast_test_extra_flags
 cc_wrapper	
 channel_name_header_name	
 choice_screen_in_chrome	true
-chrome_enable_logging_by_default	true
+chrome_enable_logging_by_default	false
 chrome_pgo_phase_default_toolchain	0
 chrome_public_manifest_package	org.chromium.chrome
 chrome_root_store_cert_management_ui	true
@@ -172,13 +172,13 @@ chromium_short_name	Chromium
 clang_arg_prefix	
 clang_embed_bitcode	false
 clang_emit_debug_info_for_profiling	false
-clang_raw_ptr_plugin_config_file	
+clang_raw_ptr_plugin_config_file	//build/config/raw_ptr_plugin_config.yaml
 clang_sample_profile_path	
-clang_unsafe_buffers_paths	
+clang_unsafe_buffers_paths	//build/config/unsafe_buffers_paths.txt
 clang_use_default_sample_profile	false
-clang_use_unsafe_buffers_plugin	false
+clang_use_unsafe_buffers_plugin	true
 clang_version	24
-clang_warning_suppression_file	
+clang_warning_suppression_file	//build/config/warning_suppression.txt
 com_init_check_hook_disabled	false
 compile_credentials	false
 compile_suid_client	false
@@ -199,7 +199,7 @@ core_generated_target_type	static_library
 coverage_instrumentation_input_file	
 crash_product_name	ChromiumUpdater
 crash_upload_url	https://clients2.google.com/cr/staging_report
-crashpad_dependencies	standalone
+crashpad_dependencies	chromium
 crashpad_use_libfuzzer	false
 cros_board	
 cros_host_extra_cflags	
@@ -246,7 +246,7 @@ enable_backup_ref_ptr_instance_tracer	false
 enable_basic_print_dialog	true
 enable_blink_bindings_tracing	false
 enable_bound_session_credentials	true
-enable_bracketed_proxy_uris	true
+enable_bracketed_proxy_uris	false
 enable_browser_speech_service	true
 enable_call_graph_profile_sort	false
 enable_captive_portal_detection	true
@@ -303,7 +303,7 @@ enable_hls_demuxer	false
 enable_hosted_apps	true
 enable_ipc_logging	false
 enable_iterator_debugging	false
-enable_jni_multiplexing	false
+enable_jni_multiplexing	true
 enable_js_protobuf	true
 enable_jxl_decoder	true
 enable_kythe_annotations	false
@@ -367,7 +367,7 @@ enable_printing_tests	false
 enable_profiling	false
 enable_pseudolocales	true
 enable_qr_print	false
-enable_quic_proxy_support	true
+enable_quic_proxy_support	false
 enable_random_mojo_delays	false
 enable_remoting	true
 enable_reporting	true
@@ -408,12 +408,12 @@ enable_updater	false
 enable_usage_stats	true
 enable_validating_command_decoder	false
 enable_vector_modification_checks	false
-enable_vectorized_html_scanning	false
+enable_vectorized_html_scanning	true
 enable_vulkan	false
 enable_websockets	true
 enable_webui_certificate_viewer	true
 enable_webui_contextual_tasks_composebox	true
-enable_webui_generate_code_cache	false
+enable_webui_generate_code_cache	true
 enable_webui_history	true
 enable_webui_inline_sourcemaps	false
 enable_webui_ntp	true
@@ -570,7 +570,7 @@ is_cuttlefish	false
 is_high_end_android	true
 is_high_end_android_secondary_toolchain	false
 is_hwasan	false
-is_java_debug	true
+is_java_debug	false
 is_linux_without_udev	false
 is_lsan	false
 is_msan	false
@@ -696,7 +696,7 @@ root_include_dir
 running_modularize	false
 runtime_call_stats_count_everything	false
 rust_bindgen_root	//third_party/rust-toolchain
-rust_clippy_conf_file	
+rust_clippy_conf_file	//build/config/clippy.toml
 rust_force_head_revision	false
 rust_macro_toolchain	//build/toolchain/mac:clang_x64_for_rust_host_build_tools
 rust_sysroot_absolute	
@@ -837,7 +837,7 @@ use_gio	false
 use_glib	false
 use_gtk	false
 use_hashed_jni_names	false
-use_icf	false
+use_icf	true
 use_intel_minigbm	false
 use_internal_isolated_origins	false
 use_jacoco_coverage	false
@@ -888,7 +888,7 @@ use_sanitizer_configs_without_instrumentation	false
 use_sized_deallocation	true
 use_static_angle	true
 use_synaptics_minigbm	false
-use_system_freetype	true
+use_system_freetype	false
 use_system_harfbuzz	false
 use_system_libdrm	false
 use_system_libjpeg	false
@@ -965,7 +965,7 @@ crubit_src_dir	//third_party/crubit
 deb_arch	amd64
 default_trichrome_certdigest	32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0
 enable_brp_for_unprotected_in_release_raw_ptr	true
-enable_ipc_fuzzer	false
+enable_ipc_fuzzer	true
 enable_move_metadata_outside_gigacage_trial	true
 enable_openxr	false
 enable_vrp_flags	true
@@ -987,7 +987,7 @@ partition_alloc_dcheck_always_on	true
 partition_alloc_dcheck_always_on_default	true
 partition_alloc_enable_system_free_fallback	false
 partition_alloc_enable_system_free_fallback_default	false
-partition_alloc_is_debug	true
+partition_alloc_is_debug	false
 partition_alloc_is_debug_default	true
 partition_alloc_is_official_build	false
 partition_alloc_is_official_build_default	false
@@ -1057,3 +1057,566 @@ toolchain_has_rust	true
 use_lld	true
 use_partition_alloc	true
 use_sanitizer_coverage	false
+absl_build_tests	true
+angle_64bit_current_cpu	true
+angle_always_log_info	false
+angle_assert_always_on	true
+angle_build_all	false
+angle_build_capture_replay_tests	false
+angle_build_mesa	false
+angle_build_tests	true
+angle_build_vulkan_system_info	true
+angle_capture_replay_test_trace_dir	traces
+angle_debug_layers_enabled	true
+angle_delegate_workers	true
+angle_dump_pipeline_cache_graph	false
+angle_egl_extension	
+angle_enable_abseil	true
+angle_enable_annotator_run_time_checks	false
+angle_enable_cgl	true
+angle_enable_cl	false
+angle_enable_cl_compute_only_pipe	true
+angle_enable_cl_passthrough	false
+angle_enable_cl_testing	false
+angle_enable_commit_id	true
+angle_enable_context_mutex	true
+angle_enable_context_mutex_recursion	false
+angle_enable_crc_for_pipeline_cache	true
+angle_enable_custom_vulkan_cmd_buffers	true
+angle_enable_custom_vulkan_outside_render_pass_cmd_buffers	true
+angle_enable_custom_vulkan_render_pass_cmd_buffers	true
+angle_enable_d3d11	false
+angle_enable_d3d11_compositor_native_window	false
+angle_enable_essl	true
+angle_enable_explicit_context	true
+angle_enable_gl	true
+angle_enable_gl_desktop_backend	true
+angle_enable_global_mutex_load_time_allocate	false
+angle_enable_global_mutex_recursion	false
+angle_enable_glsl	true
+angle_enable_hlsl	false
+angle_enable_memory_alloc_logging	false
+angle_enable_metal	true
+angle_enable_msl	true
+angle_enable_null	true
+angle_enable_perf_counter_output	false
+angle_enable_perfetto	true
+angle_enable_renderdoc	true
+angle_enable_share_context_lock	false
+angle_enable_swiftshader	true
+angle_enable_trace	false
+angle_enable_trace_android_logcat	false
+angle_enable_trace_events	false
+angle_enable_tracegz	false
+angle_enable_unwind_backtrace_support	false
+angle_enable_vulkan	true
+angle_enable_vulkan_api_dump_layer	false
+angle_enable_vulkan_system_info	false
+angle_enable_vulkan_validation_layers	true
+angle_enable_wgpu	true
+angle_expose_non_conformant_extensions_and_versions	false
+angle_extract_native_libs	false
+angle_force_context_check_every_call	false
+angle_glesv2_extension	
+angle_has_astc_encoder	false
+angle_has_frame_capture	true
+angle_has_histograms	true
+angle_has_rapidjson	true
+angle_ir	false
+angle_is_msvc	false
+angle_is_winappsdk	false
+angle_is_winuwp	false
+angle_link_glx	false
+angle_lunarg_vulkantools_dir	//third_party/angle/third_party/lunarg-vulkantools/src
+angle_metal_toolchain_dir	
+angle_shared_libvulkan	true
+angle_standalone	false
+angle_standalone_benchmark	false
+angle_standalone_benchmark_goldens_dir	
+angle_test_enable_system_egl	false
+angle_trace_events_ignore_timestamp	false
+angle_use_crypto_hasher	true
+angle_use_custom_libvulkan	true
+angle_use_gbm	false
+angle_use_vulkan_display	false
+angle_use_vulkan_null_display	false
+angle_use_wayland	false
+angle_use_x11	false
+angle_vulkan_display_mode	simple
+angle_vulkan_headers_dir	//third_party/vulkan-headers/src
+angle_vulkan_loader_dir	//third_party/vulkan-loader/src
+angle_vulkan_tools_dir	//third_party/vulkan-tools/src
+angle_vulkan_validation_layers_dir	//third_party/vulkan-validation-layers/src
+angle_with_capture_by_default	false
+apm_debug_dump	false
+backup_ref_ptr_extra_oob_checks	true
+build_angle_deqp_tests	false
+build_angle_end2end_tests_library	false
+build_angle_gles1_conform_tests	false
+build_angle_perftests	true
+build_angle_trace_perf_tests	false
+build_angle_trace_tests	false
+build_libsrtp_tests	false
+build_python_bindings	false
+build_with_mozilla	false
+clang_diagnostic_dir	../clang-crashreports
+cppgc_allow_allocations_in_prefinalizers	false
+cppgc_enable_api_checks	true
+cppgc_enable_caged_heap	true
+cppgc_enable_larger_cage	true
+cppgc_enable_object_names	true
+cppgc_enable_object_section_gcinfo	true
+cppgc_enable_pointer_compression	false
+cppgc_enable_slim_write_barrier	true
+cppgc_enable_slow_api_checks	false
+cppgc_enable_verify_heap	
+cppgc_enable_young_generation	false
+cppgc_is_standalone	false
+crashpad_http_transport_impl	
+crashpad_use_boringssl_for_http_transport_socket	false
+current_cpu	
+current_os	
+custom_vulkan_loader_library_name	
+dawn_always_assert	false
+dawn_build_emdawnwebgpu	false
+dawn_build_node_bindings	false
+dawn_complete_static_libs	false
+dawn_enable_d3d11	false
+dawn_enable_d3d12	false
+dawn_enable_desktop_gl	false
+dawn_enable_error_injection	false
+dawn_enable_metal	true
+dawn_enable_null	true
+dawn_enable_opengles	false
+dawn_enable_perfetto	true
+dawn_enable_spirv_validation	true
+dawn_enable_vulkan	true
+dawn_enable_vulkan_loader	true
+dawn_enable_vulkan_validation_layers	true
+dawn_enable_webgpu_on_webgpu	false
+dawn_force_system_component_load	false
+dawn_maximal	false
+dawn_tests_use_angle	true
+dawn_use_agility_sdk	false
+dawn_use_built_dxc	false
+dawn_use_swiftshader	true
+dawn_weverything	false
+deprecate_plan_b	true
+devtools_bundle	true
+devtools_grd_location	third_party/devtools-frontend/src/front_end/devtools_resources.grd
+devtools_location	third_party/devtools-frontend/src/
+devtools_root_location	third_party/devtools-frontend/src
+enable_backup_ref_ptr_feature_flag	true
+enable_backup_ref_ptr_slow_checks	false
+enable_backup_ref_ptr_support	true
+enable_callgrind	false
+enable_check_container_fields	true
+enable_check_raw_ptr_fields	true
+enable_check_raw_ref_fields	true
+enable_chromium_prelude	true
+enable_dangling_raw_ptr_checks	true
+enable_dangling_raw_ptr_feature_flag	true
+enable_dsyms	false
+enable_gwp_asan_malloc	true
+enable_hangout_services_extension	false
+enable_perfetto_android_java_sdk	false
+enable_perfetto_benchmarks	false
+enable_perfetto_etm_importer	false
+enable_perfetto_fuzzers	false
+enable_perfetto_grpc	false
+enable_perfetto_heapprofd	false
+enable_perfetto_integration_tests	false
+enable_perfetto_ipc	true
+enable_perfetto_llvm_demangle	false
+enable_perfetto_llvm_symbolizer	false
+enable_perfetto_lockfree_taskrunner	true
+enable_perfetto_merged_protos_check	false
+enable_perfetto_pcre2	false
+enable_perfetto_platform_services	false
+enable_perfetto_protovm_compiler	false
+enable_perfetto_re2	true
+enable_perfetto_rt_mutex	false
+enable_perfetto_sock_inotify	false
+enable_perfetto_stderr_crash_dump	false
+enable_perfetto_system_consumer	true
+enable_perfetto_tools	false
+enable_perfetto_trace_processor	true
+enable_perfetto_trace_processor_httpd	true
+enable_perfetto_trace_processor_json	true
+enable_perfetto_trace_processor_linenoise	false
+enable_perfetto_trace_processor_mac_instruments	false
+enable_perfetto_trace_processor_percentile	false
+enable_perfetto_trace_processor_sqlite	true
+enable_perfetto_traceconv	false
+enable_perfetto_traced_perf	false
+enable_perfetto_traced_probes	false
+enable_perfetto_traced_relay	false
+enable_perfetto_ui	false
+enable_perfetto_unittests	true
+enable_perfetto_version_gen	false
+enable_perfetto_watchdog	false
+enable_perfetto_winscope	false
+enable_perfetto_x64_cpu_opt	false
+enable_perfetto_zlib	true
+enable_perfetto_zstd	false
+enable_precompiled_headers	false
+enable_src_internal	false
+enable_trace_logging	true
+enable_user_space_zero_segment	true
+ffmpeg_branding	Chromium
+ffmpeg_use_unsafe_atomics	false
+forbid_non_component_debug_builds	true
+glslang_enable_hlsl	true
+have_ffmpeg	false
+have_libaom	false
+have_libopus	false
+have_libsdl2	false
+have_libvpx	false
+icu_copy_icudata_to_root_build_dir	true
+icu_disable_thin_archive	false
+icu_fuchsia_override_data_dir	
+icu_use_data_file	true
+icu_use_stub_data	true
+install_prefix	
+is_component_ffmpeg	false
+is_perfetto_build_generator	false
+is_perfetto_embedder	false
+is_wexit_time_destructors_default	true
+is_win_arm64	false
+jdk_include_path	
+libsrtp_build_boringssl	true
+libsrtp_ssl_root	
+libyuv_disable_jpeg	false
+libyuv_disable_rvv	false
+libyuv_enable_rowwin	false
+libyuv_include_tests	false
+libyuv_symbols_visible	false
+libyuv_use_absl_flags	true
+libyuv_use_lasx	false
+libyuv_use_lsx	false
+libyuv_use_mmi	false
+libyuv_use_msa	false
+libyuv_use_neon	false
+libyuv_use_sme	false
+libyuv_use_sve	false
+monolithic_binaries	true
+ndk_api_level_at_least_26	false
+openscreen_monolithic	false
+openscreen_static_library	false
+pdf_bundle_freetype	false
+pdf_enable_brotli	true
+pdf_enable_click_logging	false
+pdf_enable_fontations	false
+pdf_enable_rust_bmp	false
+pdf_enable_rust_jpeg	false
+pdf_enable_rust_png	true
+pdf_enable_v8	true
+pdf_enable_xfa	true
+pdf_is_complete_lib	false
+pdf_is_standalone	false
+pdf_skia_font_manager_target	
+pdf_use_agg	true
+pdf_use_partition_alloc	true
+pdf_use_skia	true
+perfetto_amalgamated_sdk	false
+perfetto_build_with_android	false
+perfetto_enable_git_rev_version_header	false
+perfetto_force_dcheck	
+perfetto_force_dlog	off
+perfetto_http_additional_cors_origins	
+perfetto_thread_safety_annotations	false
+perfetto_use_pkgconfig	false
+perfetto_use_system_expat	false
+perfetto_use_system_linenoise	false
+perfetto_use_system_protobuf	false
+perfetto_use_system_re2	false
+perfetto_use_system_sqlite	false
+perfetto_use_system_zlib	false
+perfetto_use_system_zstd	false
+perfetto_verbose_logs_enabled	false
+raw_ptr_zero_on_construct	true
+raw_ptr_zero_on_destruct	false
+raw_ptr_zero_on_move	true
+rbe_exec_root	/Users/apple/projects/chromium-rust-reference/src/
+reclient_bin_dir	../../buildtools/reclient
+remoting_internal	false
+restricted_traces_outside_of_apk	false
+rtc_audio_device_plays_sinus_tone	false
+rtc_build_dcsctp	true
+rtc_build_examples	true
+rtc_build_json	true
+rtc_build_libsrtp	true
+rtc_build_libvpx	true
+rtc_build_opus	true
+rtc_build_ssl	true
+rtc_build_tools	true
+rtc_build_with_neon	false
+rtc_builtin_ssl_root_certificates	true
+rtc_disable_check_msg	false
+rtc_disable_logging	false
+rtc_disable_metrics	false
+rtc_disable_trace_events	false
+rtc_dlog_always_on	false
+rtc_enable_android_aaudio	false
+rtc_enable_avx2	true
+rtc_enable_google_benchmarks	true
+rtc_enable_grpc	true
+rtc_enable_objc_symbol_export	false
+rtc_enable_protobuf	true
+rtc_enable_sctp	true
+rtc_enable_symbol_export	false
+rtc_enable_win_wgc	false
+rtc_exclude_audio_processing_module	false
+rtc_exclude_metrics_default	true
+rtc_exclude_system_time	true
+rtc_include_builtin_audio_codecs	true
+rtc_include_dav1d_in_internal_decoder_factory	true
+rtc_include_internal_audio_device	false
+rtc_include_opus	true
+rtc_include_pulse_audio	false
+rtc_include_tests	false
+rtc_ios_use_opengl_rendering	false
+rtc_jsoncpp_root	//third_party/jsoncpp/source/include
+rtc_libvpx_build_vp9	true
+rtc_link_pipewire	false
+rtc_objc_prefix	
+rtc_opus_support_120ms_ptime	true
+rtc_opus_variable_complexity	false
+rtc_rust	true
+rtc_sanitize_coverage	
+rtc_ssl_root	
+rtc_strict_field_trials	
+rtc_system_openh264	false
+rtc_use_absl_mutex	false
+rtc_use_dummy_audio_file_devices	false
+rtc_use_h264	false
+rtc_use_h265	false
+rtc_use_perfetto	false
+rtc_use_pipewire	false
+rtc_use_x11	false
+rtc_use_x11_extensions	false
+rtc_video_psnr	true
+rtc_win_undef_unicode	false
+safe_browsing_use_internal_notifications_global_cache_origins	false
+shim_supports_sized_dealloc	true
+skia_enable_skshaper	true
+skia_enable_skshaper_tests	true
+skip_buildtools_check	false
+supports_llvm	false
+supports_subzero	true
+swiftshader_enable_astc	true
+swiftshader_optimized_debug_build	true
+swiftshader_startup_dialog	false
+tests_have_location_tags	true
+tint_build_benchmarks	true
+tint_build_cmds	false
+tint_build_fuzzer_vulkan_support	false
+tint_build_fuzzers	false
+tint_build_glsl_validator	true
+tint_build_glsl_writer	true
+tint_build_hlsl_writer	true
+tint_build_ir_binary	true
+tint_build_mesa	false
+tint_build_msl_writer	true
+tint_build_null_writer	true
+tint_build_unittests	true
+tint_enable_ir_dumping	false
+tint_enable_ir_validation_asserts	false
+tint_glslang_dir	//third_party/glslang/src
+tint_has_protobuf	true
+tint_lpm_dir	//third_party/libprotobuf-mutator
+tint_src_dir	//third_party/dawn/src/tint
+use_allocator_shim	true
+use_clang_modules	true
+use_cppgc_clang_plugin	true
+use_indigo_internal_strings	false
+use_internal_autofill_patterns	false
+use_json_serde	true
+use_libpci	false
+use_partition_alloc_as_malloc	true
+use_perfetto	false
+use_raw_ptr_backup_ref_impl	true
+use_rust_mdns_parser	false
+use_swiftshader_with_subzero	true
+use_system_lcms2	false
+use_system_libopenjpeg2	false
+use_system_libpng	false
+use_system_libtiff	false
+use_system_zlib	false
+v8_advanced_bigint_algorithms	true
+v8_allocation_site_tracking	true
+v8_always_enable_maglev_graph_labeller	
+v8_android_log_stdout	false
+v8_annotate_torque_ir	false
+v8_builtins_profiling_log_file	default
+v8_can_use_fpu_instructions	true
+v8_check_header_includes	false
+v8_code_comments	
+v8_control_flow_integrity	false
+v8_correctness_fuzzer	false
+v8_custom_deps	
+v8_dcheck_always_on	true
+v8_depend_on_icu_data_file	true
+v8_deprecation_warnings	true
+v8_dict_property_const_tracking	false
+v8_disable_write_barriers	false
+v8_disallow_js_in_api_interrupts_is_checked	true
+v8_drumbrake_bounds_checks	false
+v8_dumpling	false
+v8_embed_script	
+v8_embedder_string	
+v8_enable_31bit_smis_on_64bit_arch	false
+v8_enable_allocation_folding	true
+v8_enable_apx_f	false
+v8_enable_atomic_object_field_writes	
+v8_enable_avx10_1	false
+v8_enable_backtrace	
+v8_enable_black_allocated_pages	
+v8_enable_builtin_jump_table_switch	true
+v8_enable_builtins_block_position	true
+v8_enable_builtins_frame_elision	true
+v8_enable_builtins_gearbox	false
+v8_enable_builtins_optimization	
+v8_enable_builtins_profiling	false
+v8_enable_builtins_profiling_verbose	false
+v8_enable_builtins_reordering	true
+v8_enable_cet_ibt	false
+v8_enable_cet_shadow_stack	false
+v8_enable_cluster_build	false
+v8_enable_concurrent_marking	true
+v8_enable_concurrent_mksnapshot	true
+v8_enable_continuation_preserved_embedder_data	true
+v8_enable_debug_code	
+v8_enable_debugging_features	false
+v8_enable_direct_handle	false
+v8_enable_disassembler	
+v8_enable_drumbrake	false
+v8_enable_drumbrake_tracing	false
+v8_enable_etw_stack_walking	false
+v8_enable_experimental_tq_to_tsa	false
+v8_enable_experimental_tsa_builtins	false
+v8_enable_extensible_ro_snapshot	true
+v8_enable_external_code_space	
+v8_enable_fast_mksnapshot	true
+v8_enable_fast_torque	
+v8_enable_future	false
+v8_enable_fuzztest	false
+v8_enable_gdbjit	false
+v8_enable_generated_code_validator	
+v8_enable_global_handle_zapping	
+v8_enable_google_benchmark	false
+v8_enable_handle_zapping	false
+v8_enable_heap_snapshot_verify	
+v8_enable_hugepage	false
+v8_enable_i18n_support	true
+v8_enable_javascript_promise_hooks	false
+v8_enable_lazy_source_positions	true
+v8_enable_lite_mode	false
+v8_enable_local_handle_zapping	
+v8_enable_local_off_stack_check	false
+v8_enable_maglev	
+v8_enable_maglev_graph_printer	false
+v8_enable_map_packing	false
+v8_enable_memory_accounting_checks	
+v8_enable_memory_corruption_api	false
+v8_enable_memory_sealing	false
+v8_enable_object_print	
+v8_enable_partition_alloc	
+v8_enable_pointer_compression	
+v8_enable_pointer_compression_8gb	
+v8_enable_pointer_compression_shared_cage	
+v8_enable_precise_zone_stats	false
+v8_enable_private_mapping_fork_optimization	false
+v8_enable_regexp_diagnostics	
+v8_enable_regexp_interpreter_threaded_dispatch	true
+v8_enable_runtime_call_stats	false
+v8_enable_sandbox	
+v8_enable_sandbox_hardware_support	false
+v8_enable_seeded_array_index_hash	false
+v8_enable_short_builtin_calls	
+v8_enable_single_generation	
+v8_enable_slow_dchecks	false
+v8_enable_slow_tracing	false
+v8_enable_snapshot_code_comments	false
+v8_enable_snapshot_compression	false
+v8_enable_snapshot_native_code_counters	
+v8_enable_sparkplug	
+v8_enable_static_roots	
+v8_enable_static_roots_generation	false
+v8_enable_sticky_mark_bits	false
+v8_enable_swiss_name_dictionary	false
+v8_enable_system_instrumentation	false
+v8_enable_tdz_hole	true
+v8_enable_temporal_support	true
+v8_enable_temporal_systemicu	false
+v8_enable_test_features	
+v8_enable_test_only_sync_points	
+v8_enable_torque_dwarf	false
+v8_enable_trace_baseline_exec	false
+v8_enable_trace_feedback_updates	false
+v8_enable_trace_ignition	false
+v8_enable_trace_maps	
+v8_enable_trace_unoptimized	
+v8_enable_turbofan	
+v8_enable_unconditional_write_barriers	false
+v8_enable_undefined_double	true
+v8_enable_v8_checks	
+v8_enable_verification_features	false
+v8_enable_verify_csa	false
+v8_enable_verify_heap	
+v8_enable_verify_predictable	false
+v8_enable_verify_write_barriers	
+v8_enable_vtunejit	false
+v8_enable_vtunetracemark	false
+v8_enable_wasm_gdb_remote_debugging	false
+v8_enable_wasm_simd256_revec	false
+v8_enable_webassembly	
+v8_etw_guid	
+v8_expose_public_symbols	
+v8_expose_symbols	false
+v8_force_optimize_speed	false
+v8_function_arguments_caller_are_own_props	false
+v8_fuzzilli	false
+v8_gcmole	false
+v8_generate_external_defines_header	false
+v8_has_valgrind	false
+v8_icu_path	//third_party/icu
+v8_imminent_deprecation_warnings	false
+v8_jitless	false
+v8_log_builtins_block_count_input	
+v8_logging_level	
+v8_lower_limits_mode	false
+v8_metagen_libclang_bindings_dir	
+v8_metagen_libclang_so	
+v8_monolithic	false
+v8_monolithic_for_shared_library	false
+v8_multi_arch_build	false
+v8_no_inline	false
+v8_optimized_debug	true
+v8_os_page_size	0
+v8_postmortem_support	false
+v8_riscv_enable_deprecated_riscv32	false
+v8_scriptormodule_legacy_lifetime	false
+v8_shortcut_strings_in_minor_ms	false
+v8_snapshot_toolchain	
+v8_static_library	false
+v8_target_is_simulator	
+v8_use_default_hasher_secret	true
+v8_use_external_startup_data	
+v8_use_host_cpu_arm_features	true
+v8_use_metagen_instance_types	true
+v8_use_mips_abi_hardfloat	true
+v8_use_perfetto	true
+v8_use_perfetto_json_export	
+v8_use_perfetto_sdk	false
+v8_use_siphash	false
+v8_use_zlib	true
+v8_value_deserializer_hard_fail	false
+v8_verify_builtins_compatibility	false
+v8_verify_deterministic_mksnapshot	false
+v8_verify_torque_generation_invariance	false
+v8_wasm_random_fuzzers	
+v8_win64_unwinding_info	true
+v8_zlib_path	//third_party/zlib
+vma_vulkan_headers_dir	//third_party/vulkan-headers/src
+winappsdk_dir	

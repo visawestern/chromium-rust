@@ -121,7 +121,10 @@ fn scan_defaults(stmts: &[Stmt], env: &mut Env, found: &mut BTreeMap<String, Val
                 let value = eval_expr(expr, env);
                 if value != Value::Unknown {
                     env.set(name, value.clone());
-                    found.insert(name.clone(), value);
+                    // Первое объявление главнее: дубли в платформенных
+                    // файлах (unbundle) не должны перезаписывать значение
+                    // основного конфигурационного файла.
+                    found.entry(name.clone()).or_insert(value);
                 }
             }
             Stmt::If { cond, then_branch, else_branch } => {
