@@ -11,6 +11,8 @@ pub mod fixed_array_base;
 pub mod fixed_double_array;
 pub mod primitive_array_base;
 pub mod property_cell;
+pub mod property_details;
+pub mod representation;
 pub mod heap_number;
 pub mod heap_object;
 pub mod instance_type;
