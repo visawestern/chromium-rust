@@ -18,9 +18,11 @@ pub trait BitFieldValue<U>: Copy {
 macro_rules! impl_bitfield_value_int {
     ($t:ty, $u:ty) => {
         impl BitFieldValue<$u> for $t {
+            /// Преобразует значение поля в базовый тип приведением.
             fn to_base(self) -> $u {
                 self as $u
             }
+            /// Преобразует базовое значение обратно в тип поля приведением.
             fn from_base(value: $u) -> Self {
                 value as $t
             }
@@ -33,9 +35,11 @@ impl_bitfield_value_int!(u8, u8);
 macro_rules! impl_bitfield_value_bool {
     ($u:ty) => {
         impl BitFieldValue<$u> for bool {
+            /// Преобразует bool в базовый тип как 0 или 1.
             fn to_base(self) -> $u {
                 if self { 1 } else { 0 }
             }
+            /// Преобразует базовое значение обратно в bool по nonzero.
             fn from_base(value: $u) -> Self {
                 value != 0
             }
@@ -187,6 +191,7 @@ pub trait MaskUnion: Copy {
 macro_rules! impl_mask_union {
     ($u:ty) => {
         impl MaskUnion for $u {
+            /// Объединяет две маски полей побитовым ИЛИ.
             fn mask_union(self, other: Self) -> Self {
                 self | other
             }
