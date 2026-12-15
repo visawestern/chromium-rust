@@ -484,6 +484,21 @@ impl<'a> Evaluator<'a> {
     /// Вход: `file`; `guard`; `name`; `value`.
     /// Побочные эффекты: пишет в поток ошибок, ограничен числом записей.
     fn trace_var(&mut self, file: &str, guard: &str, name: &str, value: &Value) {
+        self.trace_var_from(file, guard, name, value, "");
+    }
+
+    /// Печатает значение переменной с указанием источника выражения.
+    ///
+    /// Вход: `file`; `guard`; `name`; `value`; `origin` - текст правой части.
+    /// Побочные эффекты: пишет в поток ошибок при включённой трассировке.
+    fn trace_var_from(
+        &mut self,
+        file: &str,
+        guard: &str,
+        name: &str,
+        value: &Value,
+        origin: &str,
+    ) {
         if self.trace_limit == 0 {
             return;
         }
@@ -506,13 +521,14 @@ impl<'a> Evaluator<'a> {
             }
         }
         eprintln!(
-            "{file} [{}] {}{name} = {}",
+            "{file} [{}] {}{name} = {}{}",
             if guard.is_empty() { "нет" } else { guard },
             match self.target_stack.last() {
                 Some(target) => format!("{target}: "),
                 None => String::new(),
             },
-            value_brief(value)
+            value_brief(value),
+            if origin.is_empty() { String::new() } else { format!(" ← {origin}") }
         );
         self.trace_limit -= 1;
         if self.trace_limit == 0 {

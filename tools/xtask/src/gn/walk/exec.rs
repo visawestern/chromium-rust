@@ -70,7 +70,7 @@ impl Evaluator<'_> {
                             Value::Unknown
                         }
                     };
-                    self.trace_var(file, guard, name, &combined);
+                    self.trace_var_from(file, guard, name, &combined, &crate::gn::labels::render(expr));
                     if tracks {
                         self.track_deps(name, &before, &combined, guard, file);
                     }
@@ -508,6 +508,12 @@ impl Evaluator<'_> {
         if self.prepass {
             self.dep_items.remove(&label);
             return Ok(());
+        }
+        if std::env::var("XTASK_TRACE_NEEDED").is_ok() && label.contains("platform:platform") {
+            eprintln!(
+                "конец цели {label}: в записях {}",
+                self.dep_items.get(&label).map(|v| v.len()).unwrap_or(0)
+            );
         }
         if let Some(items) = self.dep_items.remove(&label) {
             // Цель объявлена, но нужной ещё не стала: зависимости хранятся и
