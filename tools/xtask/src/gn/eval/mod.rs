@@ -37,7 +37,12 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
                 let inputs = eval_expr(&args[0], env);
                 let templates = eval_expr(&args[1], env);
                 match (inputs, templates) {
-                    (Value::List(inputs), Value::List(templates)) => {
+                    (Value::List(inputs), templates) => {
+                        let templates = match templates {
+                            Value::List(list) => list,
+                            single @ Value::Str(_) => vec![single],
+                            _ => return Value::Unknown,
+                        };
                         let mut out = Vec::new();
                         for input in inputs {
                             let Value::Str(path) = input else { continue };

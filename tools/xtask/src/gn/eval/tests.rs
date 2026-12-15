@@ -309,6 +309,18 @@
                 Value::Str("gfx/b.json5.h".into()),
             ])
         );
+        // Второй довод может быть одной строкой-шаблоном.
+        let single = eval_expr(
+            &Expr::Call(
+                "process_file_template".into(),
+                vec![
+                    Expr::List(vec![Expr::Str("ui/a.json5".into())]),
+                    Expr::Str("{{source_dir}}/{{source_file_part}}".into()),
+                ],
+            ),
+            &e,
+        );
+        assert_eq!(single, Value::List(vec![Value::Str("ui/a.json5".into())]));
     }
 
     #[test]
