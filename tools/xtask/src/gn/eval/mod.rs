@@ -33,6 +33,24 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Value {
         Expr::Scope(stmts) => eval_scope(stmts, env),
         Expr::Call(name, args) => match name.as_str() {
             "defined" if args.len() == 1 => defined(&args[0], env),
+            "process_file_template" if args.len() == 2 => {
+                let inputs = eval_expr(&args[0], env);
+                let templates = eval_expr(&args[1], env);
+                match (inputs, templates) {
+                    (Value::List(inputs), Value::List(templates)) => {
+                        let mut out = Vec::new();
+                        for input in inputs {
+                            let Value::Str(path) = input else { continue };
+                            for template in &templates {
+                                let Value::Str(template) = template else { continue };
+                                out.push(Value::Str(expand_file_template(template, &path, env)));
+                            }
+                        }
+                        Value::List(out)
+                    }
+                    _ => Value::Unknown,
+                }
+            }
             "getenv" if args.len() == 1 => match eval_expr(&args[0], env) {
                 Value::Str(name) => match std::env::var(&name) {
                     Ok(value) => Value::Str(value),
@@ -212,6 +230,34 @@ fn rebase_path(input: &str, from: &str, to: Option<&str>) -> String {
             }
         }
     }
+}
+
+/// Раскрывает шаблон имени файла для `process_file_template`.
+///
+/// Вход: `template` с записями `{{source_name_part}}`, `{{source_file_part}}`,
+/// `{{source_dir}}`, `{{source_root_relative_dir}}`, `{{source_gen_dir}}`,
+/// `{{source_out_dir}}`; `path` исходника; `env` корневые каталоги.
+/// Выход: готовая строка.
+/// Зависимости: [`Env`]. Побочные эффекты: нет.
+fn expand_file_template(template: &str, path: &str, env: &Env) -> String {
+    let (dir, file) = path.rsplit_once('/').unwrap_or(("", path));
+    let (stem, _ext) = file.rsplit_once('.').unwrap_or((file, ""));
+    let root = |name: &str| match env.get(name) {
+        Value::Str(s) => s,
+        _ => String::new(),
+    };
+    let mut out = template.to_string();
+    for (key, value) in [
+        ("source_name_part", stem.to_string()),
+        ("source_file_part", file.to_string()),
+        ("source_dir", dir.to_string()),
+        ("source_root_relative_dir", dir.to_string()),
+        ("source_gen_dir", format!("{}/{}", root("root_gen_dir"), dir)),
+        ("source_out_dir", format!("{}/{}", root("root_out_dir"), dir)),
+    ] {
+        out = out.replace(&format!("{{{{{key}}}}}"), &value);
+    }
+    out
 }
 
 /// Свойства пути для `get_path_info(путь, свойство)`.

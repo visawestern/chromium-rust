@@ -245,6 +245,38 @@
 
     /// Проверяет замену в строке и неизвестность при неверных видах.
     #[test]
+    /// Проверяет раскрытие шаблонов имён файлов по каждому исходнику.
+    fn process_file_template_expands() {
+        let mut e = env();
+        e.set("root_gen_dir", Value::Str("//out/ref/gen".into()));
+        let call = eval_expr(
+            &Expr::Call(
+                "process_file_template".into(),
+                vec![
+                    Expr::List(vec![
+                        Expr::Str("ui/a.json5".into()),
+                        Expr::Str("gfx/b.json5".into()),
+                    ]),
+                    Expr::List(vec![
+                        Expr::Str("{{source_gen_dir}}/{{source_name_part}}.cc".into()),
+                        Expr::Str("{{source_dir}}/{{source_file_part}}.h".into()),
+                    ]),
+                ],
+            ),
+            &e,
+        );
+        assert_eq!(
+            call,
+            Value::List(vec![
+                Value::Str("//out/ref/gen/ui/a.cc".into()),
+                Value::Str("ui/a.json5.h".into()),
+                Value::Str("//out/ref/gen/gfx/b.cc".into()),
+                Value::Str("gfx/b.json5.h".into()),
+            ])
+        );
+    }
+
+    #[test]
     /// Проверяет чтение переменной окружения и неизвестность для отсутствующей.
     fn getenv_reads_environment() {
         std::env::set_var("CHROMIUM_RUST_TEST_ENV_VAR", "значение");
