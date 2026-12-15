@@ -16,6 +16,7 @@ pub mod map_bits;
 pub mod map_fields;
 pub mod map_word;
 pub mod name;
+pub mod oddball;
 pub mod seq_one_byte_string;
 pub mod seq_two_byte_string;
 pub mod sliced_string;

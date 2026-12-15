@@ -147,6 +147,38 @@ pub struct ThinString;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SlicedString;
 
+/// Маркёр типа HeapNumber: число в куче (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct HeapNumber;
+
+/// Маркёр объединения Number (Union<Smi, HeapNumber> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Number;
+
+/// Маркёр типа Oddball: примитивный объект с kind (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Oddball;
+
+/// Маркёр типа Null: oddball-значение null (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Null;
+
+/// Маркёр типа Undefined: oddball-значение undefined (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Undefined;
+
+/// Маркёр типа Boolean: oddball-булево значение (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Boolean;
+
+/// Маркёр типа True: oddball-истина (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct True;
+
+/// Маркёр типа False: oddball-ложь (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct False;
+
 /// Тегированное значение типа `T` (Tagged<T> в эталоне).
 pub struct Tagged<T> {
     ptr_: Address,
