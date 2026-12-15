@@ -11,5 +11,6 @@ pub mod eval;
 pub mod graph;
 pub mod labels;
 pub mod lexer;
+pub mod mojom;
 pub mod parser;
 pub mod walk;
