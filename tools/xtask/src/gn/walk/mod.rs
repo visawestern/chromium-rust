@@ -300,6 +300,12 @@ impl<'a> Evaluator<'a> {
             if spent.as_secs() >= 2 {
                 eprintln!("медленный файл {dir}: {spent:?}");
             }
+            if std::env::var("XTASK_TRACE_NEEDED").is_ok() && full_label.contains("platform:platform") {
+                eprintln!(
+                    "после загрузки {full_label}: записано {}",
+                    self.declared_deps.get(&full_label).map(|v| v.len()).unwrap_or(0)
+                );
+            }
             if let Some(items) = self.declared_deps.remove(&full_label) {
                 for (item, item_guard) in items {
                     let (to, explicit) = split_toolchain(&item);
