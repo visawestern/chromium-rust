@@ -6,11 +6,12 @@
 
 | Возможность | Как учтена |
 |---|---|
-| Цели: `source_set`, `static_library`, `shared_library`, `component`, `group`, `executable`, `rust_*`, `action`, `bundle_data`, `copy`, `proto_library` и подобные | Метка `//путь:имя`, рёбра из `deps` и `public_deps` |
+| Цели: `source_set`, `static_library`, `shared_library`, `component`, `group`, `executable`, `rust_*`, `action`, `bundle_data`, `copy`, `proto_library` и подобные | Метка `//путь:имя`, рёбра из `deps`, `public_deps` и `data_deps` (как `DEPS_ALL` настоящего GN) |
 | `deps = [...]`, `deps += [...]`, `deps -= [...]` | Зависимости с условием-стражем на момент добавления |
 | `if` / `else if` / `else` | При известном условии исполняется одна ветка, условие записывается стражем; при неизвестном — отчёт неизвестного места, ветки не исполняются |
 | `foreach` | Перебор по вычисленному списку |
-| `template("t") { ... }` и вызов `t("x") { ... }` | Тело разворачивается с `target_name` и `invoker.*` |
+| `template("t") { ... }` и вызов `t("x") { ... }` | Тело разворачивается с `target_name` и `invoker` как областью вызывающего блока; свободные переменные тела захватываются на момент объявления (замыкание GN), шаблоны видны только файлу и его импортам поверх базовых из BUILDCONFIG |
+| `target(вид, имя) { ... }` | Вызывает шаблон с именем вида, как в GN; внутри самого этого шаблона вид означает встроенную цель (паттерн BUILDCONFIG) |
 | `import("//...gni")` | Файл читается и исполняется в текущем окружении; отсутствующий файл отмечается один раз |
 | Списки, строки, числа, логические и сравнительные операции, `+`, `-`, индексирование `x[0]`, поля `invoker.x` | Вычисляются |
 | `defined`, `string_replace`, `get_label_info`, `get_path_info` (включая списки и `abspath` от каталога файла), `rebase_path`, `filter_include`, `filter_exclude`, `filter_labels_include`, `filter_labels_exclude`, `process_file_template`, `get_target_outputs`, `getenv` | Вычисляются; неподдержанное даёт неизвестность и запись в отчёт |
@@ -32,11 +33,14 @@
 cargo run -p xtask -- gn-defaults --root <R0> --args registry/gn-args-mac.tsv --out registry/gn-args-mac.tsv
 cargo run -p xtask -- gn-graph    --root <R0> --args registry/gn-args-mac.tsv --out artifacts/gn-graph.tsv --unresolved artifacts/gn-unresolved.tsv
 cargo run -p xtask -- gn-summary  --graph artifacts/gn-graph.tsv --out artifacts/gn-summary.tsv
+cargo run -p xtask -- gn-analyze  --graph artifacts/gn-graph.tsv --kinds artifacts/gn-kinds.tsv --out artifacts/gn-analysis.tsv
 ```
 
 `gn-summary` делит рёбра на общие (без условия) и платформенные по упоминанию платформенного условия в страже; это первое приближение к пунктам 2.4.2–2.4.3, полярность условия (`is_android` против `!(is_android)`) пока не различается.
 
-- `artifacts/gn-graph.tsv` — рёбра: `<источник>\t<условие>\t<получатель>`.
+- `artifacts/gn-graph.tsv` — рёбра: `<источник>\t<условие>\t<получатель>\t<вид>`, вид — `deps`, `public_deps` или `data_deps`.
+- `artifacts/gn-kinds.tsv` — объявленные цели с видами: `<метка>\t<вид>`.
+- `artifacts/gn-analysis.tsv` — итоги `gn-analyze` (пункты 2.4.4–2.4.12).
 - `artifacts/gn-unresolved.tsv` — неизвестные места: `<повторов>\t<файл>\t<условие>\t<что>`; повторяющиеся одинаковые записи объединены счётчиком.
 
 ## Настройки целевой сборки
