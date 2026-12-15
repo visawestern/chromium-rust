@@ -17,6 +17,15 @@ pub const CHILD_ARG: &str = "--spike-child";
 /// Дескриптор канала в дочернем процессе.
 const CHILD_FD: i32 = 3;
 
+extern "C" {
+    /// Применяет профиль песочницы seatbelt к текущему процессу (macOS).
+    fn sandbox_init(
+        profile: *const std::os::raw::c_char,
+        flags: u64,
+        errorbuf: *mut *mut std::os::raw::c_char,
+    ) -> std::os::raw::c_int;
+}
+
 /// Предельный размер одного сообщения канала.
 const MAX_MESSAGE: usize = 1 << 20;
 
@@ -139,8 +148,7 @@ impl ChildProcess {
             .stdin(Stdio::null())
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit());
-        // SAFETY: dup2 в preexec — асинхронно-безопасный системный вызов;
-        // замыкание не захватывает ничего, кроме примитивного дескриптора.
+        // SAFETY: dup2 в preexec асинхронно-безопасен; замыкание захватывает только дескриптор.
         unsafe {
             use std::os::unix::process::CommandExt;
             command.pre_exec(move || {
@@ -166,6 +174,51 @@ impl ChildProcess {
     pub fn spawn_self() -> Result<Self, SpawnError> {
         let exe = std::env::current_exe().map_err(SpawnError::Launch)?;
         Self::spawn(&exe)
+    }
+
+    /// Запускает программу с профилем песочницы seatbelt на потомке.
+    ///
+    /// Профиль разрешает всё, кроме чтения `/etc/hosts` (проба ограничения).
+    /// Применение профиля необратимо для потомка и происходит в preexec
+    /// до exec, как принято у seatbelt.
+    ///
+    /// Вход: `program` — путь исполняемого файла.
+    /// Выход: процесс и родительский конец канала.
+    /// Зависимости: нет. Побочные эффекты: создание процесса под профилем.
+    pub fn spawn_sandboxed(program: &Path) -> Result<Self, SpawnError> {
+        let (parent, child_end) = UnixStream::pair().map_err(SpawnError::SocketPair)?;
+        let child_fd = child_end.as_raw_fd();
+        let profile = std::ffi::CString::new(
+            "(version 1)\n(allow default)\n(deny file-read* (literal \"/etc/hosts\"))\n(deny file-read* (literal \"/private/etc/hosts\"))\n",
+        )
+        .map_err(|e| SpawnError::Launch(io::Error::new(io::ErrorKind::InvalidInput, e)))?;
+        let mut command = Command::new(program);
+        command
+            .arg(CHILD_ARG)
+            .stdin(Stdio::null())
+            .stdout(Stdio::inherit())
+            .stderr(Stdio::inherit());
+        // SAFETY: dup2 и sandbox_init в preexec допустимы до exec; замыкание без ссылок.
+        unsafe {
+            use std::os::unix::process::CommandExt;
+            command.pre_exec(move || {
+                if libc::dup2(child_fd, CHILD_FD) < 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                let mut error: *mut std::os::raw::c_char = std::ptr::null_mut();
+                let rc = sandbox_init(profile.as_ptr(), 0, &mut error);
+                if rc != 0 {
+                    return Err(io::Error::from_raw_os_error(libc::EPERM));
+                }
+                Ok(())
+            });
+        }
+        let child = command.spawn().map_err(SpawnError::Launch)?;
+        drop(child_end);
+        Ok(ChildProcess {
+            child,
+            channel: Channel { stream: parent },
+        })
     }
 
     /// Канал к дочернему процессу.
@@ -213,22 +266,33 @@ impl ChildProcess {
 /// аварийное завершение процесса.
 /// Зависимости: нет. Побочные эффекты: чтение и запись канала.
 pub fn run_child() -> ! {
-    // SAFETY: дескриптор 3 уставлен родительским preexec до exec; dup
-    // даёт собственную копию для владения потоком.
+    // SAFETY: дескриптор CHILD_FD установлен родителем в preexec до exec.
     let dup = unsafe { libc::dup(CHILD_FD) };
     if dup < 0 {
         std::process::exit(2);
     }
+    // SAFETY: dup только что получен успешным вызовом выше.
     let borrowed = unsafe { BorrowedFd::borrow_raw(dup) };
     let owned = match borrowed.try_clone_to_owned() {
         Ok(fd) => fd,
         Err(_) => std::process::exit(2),
     };
+    // SAFETY: dup — собственная копия дескриптора потока, закрытие безопасно.
     let _ = unsafe { libc::close(dup) };
     let mut channel = Channel {
         stream: UnixStream::from(owned),
     };
     while let Ok(payload) = channel.recv() {
+        if payload == b"probe" {
+            let verdict = match std::fs::File::open("/etc/hosts") {
+                Ok(_) => b"probe:ok".to_vec(),
+                Err(_) => b"probe:denied".to_vec(),
+            };
+            if channel.send(&verdict).is_err() {
+                break;
+            }
+            continue;
+        }
         if payload == b"crash" {
             // SAFETY: abort — намеренная авария для проверки живучести хозяина.
             unsafe { libc::abort() };

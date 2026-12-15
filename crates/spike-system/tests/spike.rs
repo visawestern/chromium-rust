@@ -38,6 +38,23 @@ fn child_lifecycle_and_channel() {
         other => panic!("ожидался Broken, получено: {other:?}"),
     }
 
+    // Песочница: эхо работает, чтение запрещённого файла закрыто профилем,
+    // а без профиля проба проходит (3.2.9).
+    let mut sandboxed = ChildProcess::spawn_sandboxed(&spike_binary()).expect("sandbox spawn");
+    sandboxed.channel().send(b"hello").expect("sandbox send");
+    assert_eq!(sandboxed.channel().recv().expect("sandbox recv"), b"pong:hello");
+    sandboxed.channel().send(b"probe").expect("sandbox probe send");
+    assert_eq!(
+        sandboxed.channel().recv().expect("sandbox probe recv"),
+        b"probe:denied"
+    );
+    sandboxed.kill_and_wait().expect("sandbox kill");
+
+    let mut plain = ChildProcess::spawn(&spike_binary()).expect("plain spawn");
+    plain.channel().send(b"probe").expect("plain probe send");
+    assert_eq!(plain.channel().recv().expect("plain probe recv"), b"probe:ok");
+    plain.kill_and_wait().expect("plain kill");
+
     // Тридцать циклов запуска и завершения.
     for _ in 0..30 {
         let mut c = ChildProcess::spawn(&spike_binary()).expect("cycle spawn");

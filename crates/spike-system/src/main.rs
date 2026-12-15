@@ -24,6 +24,10 @@ fn echo(child: &mut ChildProcess, payload: &[u8]) -> Result<Vec<u8>, String> {
 /// Зависимости: [`ChildProcess`]. Побочные эффекты: дочерние процессы, вывод.
 fn self_check() -> i32 {
     let mut failures = 0;
+    /// Печатает итог проверки и увеличивает счётчик неудач.
+    ///
+    /// Вход: `name`; `ok` — результат; `failures` — счётчик неудач.
+    /// Выход: нет. Зависимости: нет. Побочные эффекты: вывод, счётчик.
     fn check(name: &str, ok: bool, failures: &mut i32) {
         if ok {
             println!("PASS {name}");
@@ -55,6 +59,21 @@ fn self_check() -> i32 {
         }
         Err(e) => {
             eprintln!("FAIL respawn: {e}");
+            failures += 1;
+        }
+    }
+    match ChildProcess::spawn_sandboxed(
+        &std::env::current_exe().expect("current exe"),
+    ) {
+        Ok(mut child) => {
+            let echoed = echo(&mut child, b"sandboxed");
+            check("sandbox-echo", echoed.as_deref() == Ok(&b"pong:sandboxed"[..]), &mut failures);
+            let probed = echo(&mut child, b"probe");
+            check("sandbox-probe-denied", probed.as_deref() == Ok(&b"probe:denied"[..]), &mut failures);
+            let _ = child.kill_and_wait();
+        }
+        Err(e) => {
+            eprintln!("FAIL sandbox spawn: {e}");
             failures += 1;
         }
     }
