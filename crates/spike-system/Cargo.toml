@@ -1,0 +1,10 @@
+[package]
+name = "spike-system"
+version = "0.0.0"
+edition = "2021"
+license = "BSD-3-Clause"
+description = "Спайк B (v2.3.2): системный переходник macOS для процессов и IPC"
+publish = false
+
+[dependencies]
+libc = "=0.2.191"
