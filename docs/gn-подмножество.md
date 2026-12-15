@@ -13,6 +13,9 @@
 | `template("t") { ... }` и вызов `t("x") { ... }` | Тело разворачивается с `target_name` и `invoker.*` |
 | `import("//...gni")` | Файл читается и исполняется в текущем окружении; отсутствующий файл отмечается один раз |
 | Списки, строки, числа, логические и сравнительные операции, `+`, `-`, индексирование `x[0]`, поля `invoker.x` | Вычисляются |
+| `defined`, `string_replace`, `get_label_info`, `get_path_info` (включая списки и `abspath` от каталога файла), `rebase_path`, `filter_include`, `filter_exclude`, `filter_labels_include`, `filter_labels_exclude`, `process_file_template`, `get_target_outputs`, `getenv` | Вычисляются; неподдержанное даёт неизвестность и запись в отчёт |
+| `config(...)` и другие виды целей | Объявляются целями, их `deps` и `public_deps` учитываются |
+| `set_defaults`, `declare_args`, `forward_variables_from`, `toolchain` (с `toolchain_args` и собственными зависимостями) | Исполняются по правилам GN |
 | Области `{ ... }` | Разбираются как блок записей; значение неизвестно |
 
 ## Что не разворачивается и попадает в отчёт
