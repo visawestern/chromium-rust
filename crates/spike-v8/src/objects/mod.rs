@@ -2,8 +2,11 @@
 //! тегированные указатели, Smi и TaggedIndex без сжатия указателей
 //! (64-битная целевая схема эталона).
 
+pub mod elements_kind;
 pub mod heap_object;
 pub mod instance_type;
+pub mod map;
+pub mod map_bits;
 pub mod map_word;
 pub mod slots;
 pub mod slots_heap;
