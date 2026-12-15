@@ -214,6 +214,8 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSObject;
 /// Маркёр объединения PropertiesOrHash (UnionOf<SwissNameDictionary, FixedArrayBase, PropertyArray, Smi, GlobalDictionary> в эталоне).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PropertiesOrHash;
+/// Маркёр типа PropertyArray: spillover-массив свойств JSObject (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PropertyArray;
 /// Маркёр типа NameToIndexHashTable: хэш-таблица имён в индекс (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct NameToIndexHashTable;
 /// Маркёр типа ScopeInfo: информация области видимости (класс — отдельный слой).
@@ -281,6 +283,7 @@ impl FieldTypeKind for InterpreterData { const IS_SMI: bool = false; const IS_HE
 impl FieldTypeKind for JSReceiver { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for JSObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for PropertiesOrHash { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for PropertyArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for EnumCache { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for FixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for FixedArrayBase { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
