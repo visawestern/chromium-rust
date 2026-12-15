@@ -1,5 +1,6 @@
 //! Генерация Rust из разобранного Mojom (спайк В).
 
+use super::codec::emit_codec;
 use super::{index_decls, Decl, DefaultValue, MojomFile, TypeRef};
 use std::collections::BTreeSet;
 
@@ -77,7 +78,7 @@ fn rust_type_path(ty: &TypeRef, locals: &BTreeSet<String>, interfaces: &BTreeSet
 }
 
 /// Rust-тип поля с учётом nullable.
-fn field_type(ty: &TypeRef, locals: &BTreeSet<String>, interfaces: &BTreeSet<String>) -> String {
+pub(super) fn field_type(ty: &TypeRef, locals: &BTreeSet<String>, interfaces: &BTreeSet<String>) -> String {
     let base = rust_type_path(ty, locals, interfaces);
     if ty.nullable {
         format!("Option<{base}>")
@@ -87,7 +88,7 @@ fn field_type(ty: &TypeRef, locals: &BTreeSet<String>, interfaces: &BTreeSet<Str
 }
 
 /// Имя варианта Rust из имени Mojom-перечисления (`kRequireCorp` → `RequireCorp`).
-fn variant_name(raw: &str) -> String {
+pub(super) fn variant_name(raw: &str) -> String {
     raw.strip_prefix('k')
         .filter(|rest| rest.chars().next().is_some_and(|c| c.is_ascii_uppercase()))
         .unwrap_or(raw)
@@ -242,8 +243,9 @@ pub fn generate_rust(file: &MojomFile, source_name: &str) -> Result<String, Stri
                 }
                 out.push_str("}\n\n");
                 let custom = fields.iter().any(|f| f.default.is_some());
+                out.push_str(&format!("impl {name} {{\n"));
                 if custom {
-                    out.push_str(&format!("impl {name} {{\n    /// Создаёт значение с умолчаниями из описания Mojom.\n    pub fn with_defaults() -> Self {{\n        Self {{\n"));
+                    out.push_str("    /// Создаёт значение с умолчаниями из описания Mojom.\n    pub fn with_defaults() -> Self {\n        Self {\n");
                     for f in fields {
                         let init = match (&f.default, f.ty.nullable) {
                             (Some(d), _) => default_literal(d, &f.ty, &locals),
@@ -252,8 +254,10 @@ pub fn generate_rust(file: &MojomFile, source_name: &str) -> Result<String, Stri
                         };
                         out.push_str(&format!("            {}: {init},\n", f.name));
                     }
-                    out.push_str("        }\n    }\n}\n\n");
+                    out.push_str("        }\n    }\n\n");
                 }
+                emit_codec(&mut out, name, fields, &index, &locals, &interfaces)?;
+                out.push_str("}\n\n");
             }
             Decl::Union { name, fields } => {
                 out.push_str(&format!("#[derive(Debug, Clone, PartialEq)]\npub enum {name} {{\n"));

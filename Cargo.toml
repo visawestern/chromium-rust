@@ -2,7 +2,7 @@
 # Части браузера (crates/<часть>) добавляются по реестру соответствий этапа v2.2.
 [workspace]
 resolver = "2"
-members = ["tools/xtask", "crates/spike-gpui", "crates/spike-system"]
+members = ["tools/xtask", "crates/spike-gpui", "crates/spike-system", "crates/spike-wire"]
 
 [workspace.package]
 edition = "2021"

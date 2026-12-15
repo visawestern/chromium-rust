@@ -5,3 +5,6 @@ edition.workspace = true
 license.workspace = true
 description = "Инструмент строительства и проверок проекта Chromium-Rust"
 publish = false
+
+[dependencies]
+spike-wire = { path = "../../crates/spike-wire" }

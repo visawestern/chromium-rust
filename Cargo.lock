@@ -4655,6 +4655,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "spike-wire"
+version = "0.0.0"
+
+[[package]]
 name = "spin"
 version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6161,6 +6165,9 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 [[package]]
 name = "xtask"
 version = "0.1.0"
+dependencies = [
+ "spike-wire",
+]
 
 [[package]]
 name = "y4m"
