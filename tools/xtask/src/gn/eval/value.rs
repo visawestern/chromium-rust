@@ -126,41 +126,6 @@ impl Env {
         }
     }
 
-    /// Значения верхнего слоя: то, что записано в текущей области.
-    /// Копирует найденные значения с заданным началом имени из всех слоёв.
-    ///
-    /// Вход: `prefix` — начало имени, например `invoker.`.
-    /// Выход: карта `<имя без начала -> значение>`; верхние слои главнее.
-    /// Зависимости: нет. Побочные эффекты: нет.
-    pub fn with_prefix(&self, prefix: &str) -> BTreeMap<String, Value> {
-        let mut found = BTreeMap::new();
-        for layer in &self.layers {
-            for (key, value) in layer.iter() {
-                if let Some(rest) = key.strip_prefix(prefix) {
-                    found.insert(rest.to_string(), value.clone());
-                }
-            }
-        }
-        found
-    }
-
-    /// Значения с началом имени из одного указанного слоя.
-    ///
-    /// Вход: `prefix`; `layer` — индекс слоя снизу.
-    /// Выход: карта `<имя без начала -> значение>` только из этого слоя.
-    /// Зависимости: нет. Побочные эффекты: нет.
-    pub fn with_prefix_in_layer(&self, prefix: &str, layer: usize) -> BTreeMap<String, Value> {
-        let mut found = BTreeMap::new();
-        if let Some(layer_map) = self.layers.get(layer) {
-            for (key, value) in layer_map.iter() {
-                if let Some(rest) = key.strip_prefix(prefix) {
-                    found.insert(rest.to_string(), value.clone());
-                }
-            }
-        }
-        found
-    }
-
     /// Значения с началом имени из ближайшего верхнего слоя, где они есть.
     ///
     /// Вход: `prefix`.

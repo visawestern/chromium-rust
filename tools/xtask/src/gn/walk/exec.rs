@@ -351,12 +351,6 @@ impl Evaluator<'_> {
                 let source: BTreeMap<String, Value> = match eval_expr(scope_expr, env) {
                     Value::Scope(fields) => fields,
                     _ => match scope_expr {
-                        Expr::Ident(scope_name) if scope_name == "invoker" => {
-                            match self.invoker_depths.last() {
-                                Some(idx) => env.with_prefix_in_layer("invoker.", *idx),
-                                None => env.with_prefix("invoker."),
-                            }
-                        }
                         Expr::Ident(scope_name) => {
                             env.with_prefix_nearest(&format!("{scope_name}."))
                         }
@@ -500,15 +494,15 @@ impl Evaluator<'_> {
                 env.set(key, value.clone());
             }
             env.push_scope();
-            // Слой invoker этого вызова: forward_variables_from(invoker, ...)
-            // читает только его, без протекания invoker внешних шаблонов.
-            self.invoker_depths.push(env.depth() - 1);
             env.set("target_name", Value::Str(target));
-            for (key, value) in invoker_vars {
+            // invoker — настоящее значение области этого вызова (как в GN):
+            // чтение полей и forward берут только его поля, без протекания
+            // invoker внешних шаблонов через нижние слои окружения.
+            for (key, value) in &invoker_vars {
                 let name = format!("invoker.{key}");
-                self.trace_var(file, guard, &name, &value);
-                env.set(&name, value);
+                self.trace_var(file, guard, &name, value);
             }
+            env.set("invoker", Value::Scope(invoker_vars));
             let exec = match self.defaults.get(name).cloned() {
                 Some(defaults) => self
                     .exec_stmts(&defaults, env, dir, guard, file)
@@ -518,7 +512,6 @@ impl Evaluator<'_> {
             env.pop_scope();
             env.pop_scope();
             env.pop_scope();
-            self.invoker_depths.pop();
             self.template_stack.pop();
             self.instance_name = saved_instance;
             exec?;
