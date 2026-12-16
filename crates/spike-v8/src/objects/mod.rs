@@ -82,6 +82,8 @@ pub mod array_list;
 pub mod transition_array_insert;
 pub mod wasm_type_info;
 pub mod wasm_objects;
+pub mod wasm_memory_global;
+pub mod wasm_global_object;
 pub mod thin_string;
 pub mod slots_heap;
 pub mod slots_mem;
