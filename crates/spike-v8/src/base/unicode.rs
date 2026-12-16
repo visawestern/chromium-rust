@@ -175,6 +175,36 @@ pub fn has_unpaired_surrogate_of(code_units: &[u16]) -> bool {
     false
 }
 
+/// Замена непарных суррогатов на U+FFFD (Utf16::ReplaceUnpairedSurrogates):
+/// эквивалент simdutf::to_well_formed_utf16. Пара сохраняется, одиночный
+/// свинцовый или хвостовой заменяется.
+pub fn replace_unpaired_surrogates_of(source: &[u16]) -> Vec<u16> {
+    let mut result = Vec::with_capacity(source.len());
+    let mut index = 0usize;
+    while index < source.len() {
+        let c = source[index];
+        if is_lead_surrogate(i32::from(c)) {
+            if index + 1 < source.len() && is_trail_surrogate(i32::from(source[index + 1])) {
+                result.push(c);
+                result.push(source[index + 1]);
+                index += 2;
+                continue;
+            }
+            result.push(K_UTF8_BAD_CHAR as u16);
+            index += 1;
+            continue;
+        }
+        if is_trail_surrogate(i32::from(c)) {
+            result.push(K_UTF8_BAD_CHAR as u16);
+            index += 1;
+            continue;
+        }
+        result.push(c);
+        index += 1;
+    }
+    result
+}
+
 /// Допустимая ли кодовая точка (Utf8::IsValidCharacter): не суррогат,
 /// не noncharacter и не замена.
 pub const fn is_valid_character(c: u32) -> bool {
@@ -214,6 +244,22 @@ mod tests {
         assert!(has_unpaired_surrogate_of(&[0xD83D, 0x41]));
         assert!(has_unpaired_surrogate_of(&[0x41, 0xDE00]));
         assert!(has_unpaired_surrogate_of(&[0xD83D, 0xD83D, 0xDE00]));
+    }
+
+    /// Проверяет замену непарных суррогатов на U+FFFD с сохранением пар.
+    #[test]
+    fn replace_unpaired_surrogates() {
+        assert_eq!(replace_unpaired_surrogates_of(&[]), Vec::<u16>::new());
+        assert_eq!(
+            replace_unpaired_surrogates_of(&[0xD83D, 0xDE00]),
+            vec![0xD83D, 0xDE00]
+        );
+        assert_eq!(replace_unpaired_surrogates_of(&[0xD83D]), vec![0xFFFD]);
+        assert_eq!(replace_unpaired_surrogates_of(&[0xDE00]), vec![0xFFFD]);
+        assert_eq!(
+            replace_unpaired_surrogates_of(&[0x41, 0xD83D, 0x41, 0xDE00]),
+            vec![0x41, 0xFFFD, 0x41, 0xFFFD]
+        );
     }
 
     /// Проверяет длину UTF-8 одного кодового юнита с учётом предыдущего.
