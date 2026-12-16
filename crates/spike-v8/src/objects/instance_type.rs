@@ -218,6 +218,18 @@ pub const fn is_seq_string(instance_type: u16) -> bool {
     (instance_type as u32 & (K_IS_NOT_STRING_MASK | K_STRING_REPRESENTATION_MASK)) == K_SEQ_STRING_TAG
 }
 
+/// Косвенная ли строка (IsIndirectString по instance_type): cons, sliced
+/// или thin.
+pub const fn is_indirect_string(instance_type: u16) -> bool {
+    (instance_type as u32 & (K_IS_NOT_STRING_MASK | K_IS_INDIRECT_STRING_MASK))
+        == K_IS_INDIRECT_STRING_TAG
+}
+
+/// Прямая ли строка: отрицание косвенности.
+pub const fn is_direct_string(instance_type: u16) -> bool {
+    !is_indirect_string(instance_type)
+}
+
 /// Последовательная однобайтовая строка.
 pub const fn is_seq_one_byte_string(instance_type: u16) -> bool {
     (instance_type as u32 & (K_IS_NOT_STRING_MASK | K_STRING_REPRESENTATION_AND_ENCODING_MASK))
@@ -453,6 +465,27 @@ mod tests {
         assert!(!is_shortcut_candidate(SEQ_TWO_BYTE_STRING_TYPE as u32));
         assert!(in_instance_range(10, 5, 20));
         assert!(!in_instance_range(4, 5, 20));
+    }
+
+    /// Проверяет предикаты косвенности строки (cons/sliced/thin).
+    #[test]
+    fn indirect_predicates() {
+        for instance_type in [
+            CONS_TWO_BYTE_STRING_TYPE,
+            SLICED_ONE_BYTE_STRING_TYPE,
+            THIN_TWO_BYTE_STRING_TYPE,
+        ] {
+            assert!(is_indirect_string(instance_type), "тип {instance_type}");
+            assert!(!is_direct_string(instance_type), "тип {instance_type}");
+        }
+        for instance_type in [
+            SEQ_ONE_BYTE_STRING_TYPE,
+            EXTERNAL_TWO_BYTE_STRING_TYPE,
+            INTERNALIZED_ONE_BYTE_STRING_TYPE,
+        ] {
+            assert!(!is_indirect_string(instance_type), "тип {instance_type}");
+            assert!(is_direct_string(instance_type), "тип {instance_type}");
+        }
     }
 
     /// Проверяет таблицы unique instance type maps из заголовка эталона.
