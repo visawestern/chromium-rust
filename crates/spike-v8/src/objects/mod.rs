@@ -224,6 +224,7 @@ pub mod string_to_array_index;
 pub mod wasm_leb_helper;
 pub mod wasm_opcodes;
 pub mod wasm_constants;
+pub mod wasm_decoder_leb;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
