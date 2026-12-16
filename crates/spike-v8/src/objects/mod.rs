@@ -163,6 +163,7 @@ pub mod read_only_alloc;
 pub mod heap_allocator_dispatch;
 pub mod semi_space_refill;
 pub mod paged_refill;
+pub mod free_list_select;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
