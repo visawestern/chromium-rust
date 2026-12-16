@@ -16,4 +16,5 @@ pub mod strong_alias;
 pub mod unicode;
 pub mod ring_buffer;
 pub mod bits_iterator;
+pub mod container_utils;
 pub mod vector;
