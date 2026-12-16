@@ -205,6 +205,13 @@ impl TransitionsAccessor {
         self.concurrent_access_
     }
 
+    /// Сырое transitions-значение accessor-а.
+    ///
+    /// Вход: нет. Выход: raw_transitions. Зависимости: нет. Побочные эффекты: нет.
+    pub const fn raw_transitions(&self) -> Tagged<MaybeObject> {
+        self.raw_transitions_
+    }
+
     /// Полный TransitionArray при Full-encoding (transitions() эталона).
     ///
     /// Вход: нет. Выход: массив переходов. Зависимости: нет. Побочные эффекты: паника вне Full.

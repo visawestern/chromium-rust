@@ -13,6 +13,7 @@
 
 
 pub use super::transition_array_search::*;
+pub use super::transition_array_sort::*;
 
 use super::smi::from_int;
 use super::tagged::{HeapObject, Map, MaybeObject, Name, Object, Smi, Tagged, TransitionArray, WeakFixedArray, K_HEAP_OBJECT_TAG};
