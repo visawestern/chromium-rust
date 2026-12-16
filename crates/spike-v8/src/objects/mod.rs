@@ -151,6 +151,7 @@ pub mod lazy_prototype_users;
 pub mod unregister_prototype;
 pub mod invalidate_prototype_chains;
 pub mod map_change;
+pub mod migrate_to_map;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
