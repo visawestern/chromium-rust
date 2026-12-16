@@ -11,6 +11,139 @@
 use super::string::length;
 use super::tagged::{String, Tagged};
 
+/// Модель `String::FlatContent` эталона: состояние (NON_FLAT, ONE_BYTE,
+/// TWO_BYTE), адрес первого символа и длина. Union указателей оригинала
+/// моделируется одним полем `start`, поэтому `UsesSameString` сравнивает
+/// адреса независимо от кодировки (для NON_FLAT оба нулевые).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FlatContent {
+    /// NON_FLAT: содержимого нет.
+    NonFlat,
+    /// ONE_BYTE: адрес первого символа и длина.
+    OneByte {
+        /// Адрес первого байта.
+        start: usize,
+        /// Длина в символах.
+        length: u32,
+    },
+    /// TWO_BYTE: адрес первого символа и длина.
+    TwoByte {
+        /// Адрес первого символа uc16.
+        start: usize,
+        /// Длина в символах.
+        length: u32,
+    },
+}
+
+impl FlatContent {
+    /// Пустое содержимое (FlatContent(no_gc) эталона).
+    pub const fn non_flat() -> Self {
+        Self::NonFlat
+    }
+
+    /// Однобайтное содержимое.
+    pub const fn one_byte(start: usize, length: u32) -> Self {
+        Self::OneByte { start, length }
+    }
+
+    /// Двухбайтное содержимое.
+    pub const fn two_byte(start: usize, length: u32) -> Self {
+        Self::TwoByte { start, length }
+    }
+
+    /// Есть ли плоское содержимое (IsFlat).
+    pub const fn is_flat(&self) -> bool {
+        !matches!(self, Self::NonFlat)
+    }
+
+    /// Однобайтное ли содержимое (IsOneByte).
+    pub const fn is_one_byte(&self) -> bool {
+        matches!(self, Self::OneByte { .. })
+    }
+
+    /// Двухбайтное ли содержимое (IsTwoByte).
+    pub const fn is_two_byte(&self) -> bool {
+        matches!(self, Self::TwoByte { .. })
+    }
+
+    /// Адрес начала (union-поле оригинала; у NON_FLAT нулевой).
+    const fn start(&self) -> usize {
+        match self {
+            Self::NonFlat => 0,
+            Self::OneByte { start, .. } | Self::TwoByte { start, .. } => *start,
+        }
+    }
+
+    /// Длина содержимого (у NON_FLAT нулевая).
+    pub const fn length(&self) -> u32 {
+        match self {
+            Self::NonFlat => 0,
+            Self::OneByte { length, .. } | Self::TwoByte { length, .. } => *length,
+        }
+    }
+
+    /// Указывают ли оба содержимого на ту же строку (UsesSameString):
+    /// сравнение union-указателя без учёта кодировки.
+    pub const fn uses_same_string(&self, other: &Self) -> bool {
+        self.start() == other.start()
+    }
+
+    /// Однобайтный вектор символов (ToOneByteVector); DCHECK состояния.
+    ///
+    /// Вход: содержимое. Выход: срез длины содержимого.
+    /// Зависимости: нет. Побочные эффекты: паника не для ONE_BYTE.
+    ///
+    /// # Safety
+    /// Адрес и длина обязаны указывать на валидную память, живущую не
+    /// меньше среза; требование безопасности.
+    pub unsafe fn to_one_byte_vector(&self) -> &'static [u8] {
+        let Self::OneByte { start, length } = self else {
+            panic!("FlatContent::ToOneByteVector: состояние ONE_BYTE")
+        };
+        // SAFETY: контракт функции — валидная память нужной длины.
+        unsafe { std::slice::from_raw_parts(*start as *const u8, *length as usize) }
+    }
+
+    /// Двухбайтный вектор символов (ToUC16Vector); DCHECK состояния.
+    ///
+    /// Вход: содержимое. Выход: срез длины содержимого.
+    /// Зависимости: нет. Побочные эффекты: паника не для TWO_BYTE.
+    ///
+    /// # Safety
+    /// Адрес и длина обязаны указывать на валидную память, живущую не
+    /// меньше среза; требование безопасности.
+    pub unsafe fn to_uc16_vector(&self) -> &'static [u16] {
+        let Self::TwoByte { start, length } = self else {
+            panic!("FlatContent::ToUC16Vector: состояние TWO_BYTE")
+        };
+        // SAFETY: контракт функции — валидная память нужной длины.
+        unsafe { std::slice::from_raw_parts(*start as *const u16, *length as usize) }
+    }
+
+    /// Символ по индексу (Get): DCHECK индекса и непустого содержимого,
+    /// однобайтный символ расширяется до uc16.
+    ///
+    /// Вход: содержимое; `i`. Выход: код символа.
+    /// Зависимости: нет. Побочные эффекты: паника за границами.
+    ///
+    /// # Safety
+    /// Адрес и длина обязаны указывать на валидную память; требование
+    /// безопасности.
+    pub unsafe fn get(&self, i: u32) -> u16 {
+        assert!(i < self.length(), "FlatContent::Get: индекс в пределах длины");
+        match self {
+            Self::NonFlat => panic!("FlatContent::Get: содержимого нет"),
+            // SAFETY: контракт функции и проверенный индекс.
+            Self::OneByte { start, .. } => {
+                // SAFETY: контракт функции и проверенный индекс.
+                (unsafe { *(*start as *const u8).add(i as usize) }) as u16
+            }
+            // SAFETY: контракт функции и проверенный индекс.
+            Self::TwoByte { start, .. } => unsafe { *(*start as *const u16).add(i as usize) },
+        }
+    }
+}
+
 /// Содержимое прямой строки (FlatContent эталона): окно символов
 /// последовательной строки или пометка внешней строки без чтения данных.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -176,6 +309,77 @@ mod tests {
         let base = std::ptr::addr_of_mut!(buf.0) as usize;
         let string = Tagged::<String>::from_heap_address(base);
         f(string, base)
+    }
+
+    /// Проверяет однобайтное содержимое: состояние, длину, Get и вектор.
+    #[test]
+    fn flat_content_one_byte() {
+        let mut buf = [0u8; 4];
+        buf[..3].copy_from_slice(&[1, 2, 3]);
+        let start = buf.as_ptr() as usize;
+        let content = FlatContent::one_byte(start, 3);
+        assert!(content.is_flat());
+        assert!(content.is_one_byte());
+        assert!(!content.is_two_byte());
+        assert_eq!(content.length(), 3);
+        // SAFETY: буфер теста жив до конца проверок, окно в его границах.
+        unsafe {
+            assert_eq!(content.get(0), 1);
+            assert_eq!(content.get(2), 3);
+            assert_eq!(content.to_one_byte_vector(), &[1, 2, 3]);
+        }
+        assert!(content.uses_same_string(&FlatContent::one_byte(start, 1)));
+        assert!(!content.uses_same_string(&FlatContent::one_byte(start + 1, 3)));
+    }
+
+    /// Проверяет двухбайтное содержимое: Get и вектор uc16.
+    #[test]
+    fn flat_content_two_byte() {
+        let buf = [0x4f60u16, 0x597d];
+        let content = FlatContent::two_byte(buf.as_ptr() as usize, 2);
+        assert!(content.is_two_byte());
+        assert!(!content.is_one_byte());
+        // SAFETY: буфер теста жив до конца проверок.
+        unsafe {
+            assert_eq!(content.get(1), 0x597d);
+            assert_eq!(content.to_uc16_vector(), &[0x4f60, 0x597d]);
+        }
+    }
+
+    /// Проверяет NON_FLAT: длина нулевая, Get паникует, а UsesSameString
+    /// сравнивает нулевые указатели union-а (оба пусты).
+    #[test]
+    fn flat_content_non_flat() {
+        let content = FlatContent::non_flat();
+        assert!(!content.is_flat());
+        assert!(!content.is_one_byte());
+        assert!(!content.is_two_byte());
+        assert_eq!(content.length(), 0);
+        assert!(content.uses_same_string(&FlatContent::non_flat()));
+    }
+
+    /// Проверяет DCHECK(i < length) в Get.
+    #[test]
+    #[should_panic]
+    fn flat_content_get_out_of_bounds_panics() {
+        let buf = [1u8, 2, 3];
+        let content = FlatContent::one_byte(buf.as_ptr() as usize, 3);
+        // SAFETY: буфер теста жив; индекс проверяется assert-ом.
+        unsafe {
+            let _ = content.get(3);
+        }
+    }
+
+    /// Проверяет DCHECK состояния в ToUC16Vector.
+    #[test]
+    #[should_panic]
+    fn flat_content_wrong_vector_panics() {
+        let buf = [1u8, 2, 3];
+        let content = FlatContent::one_byte(buf.as_ptr() as usize, 3);
+        // SAFETY: буфер теста жив; состояние проверяется assert-ом.
+        unsafe {
+            let _ = content.to_uc16_vector();
+        }
     }
 
     /// Проверяет кодировку и окно символов последовательных строк.
