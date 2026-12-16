@@ -60,26 +60,16 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа InternalizedString: интернализованная строка (класс — отдельный слой)."] pub struct InternalizedString;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ThinString: ссылка на фактическую строку (класс — отдельный слой)."] pub struct ThinString;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа SlicedString: подстрока последовательной строки (класс — отдельный слой)."] pub struct SlicedString;
-/// Маркёр типа HeapNumber: число в куче (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct HeapNumber;
-/// Маркёр объединения Number (Union<Smi, HeapNumber> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Number;
-/// Маркёр типа Oddball: примитивный объект с kind (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Oddball;
-/// Маркёр типа Null: oddball-значение null (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Null;
-/// Маркёр типа Undefined: oddball-значение undefined (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Undefined;
-/// Маркёр типа Boolean: oddball-булево значение (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Boolean;
-/// Маркёр типа True: oddball-истина (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct True;
-/// Маркёр типа False: oddball-ложь (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct False;
-/// Маркёр типа PropertyCell: ячейка глобального свойства (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PropertyCell;
-/// Маркёр типа EnumCache: пара кэша перечисления (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct EnumCache;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа HeapNumber: число в куче (класс — отдельный слой)."] pub struct HeapNumber;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения Number (Union<Smi, HeapNumber> в эталоне)."] pub struct Number;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Oddball: примитивный объект с kind (класс — отдельный слой)."] pub struct Oddball;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Null: oddball-значение null (класс — отдельный слой)."] pub struct Null;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Undefined: oddball-значение undefined (класс — отдельный слой)."] pub struct Undefined;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Boolean: oddball-булево значение (класс — отдельный слой)."] pub struct Boolean;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа True: oddball-истина (класс — отдельный слой)."] pub struct True;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа False: oddball-ложь (класс — отдельный слой)."] pub struct False;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа PropertyCell: ячейка глобального свойства (класс — отдельный слой)."] pub struct PropertyCell;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа EnumCache: пара кэша перечисления (класс — отдельный слой)."] pub struct EnumCache;
 /// Маркёр типа AccessorInfo: API-аксессор с колбэками (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct AccessorInfo;
 /// Маркёр типа AccessorPair: пара getter/setter (класс — отдельный слой).
@@ -117,6 +107,12 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmInternalFunction;
 /// Маркёр типа WasmFuncRef: ссылка на внутреннюю функцию Wasm (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmFuncRef;
+/// Маркёр типа WasmFunctionData: база данных Wasm-функций (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmFunctionData;
+/// Маркёр типа WasmExportedFunctionData: данные экспортированной функции Wasm (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmExportedFunctionData;
+/// Маркёр типа WasmImportData: данные импорта Wasm-функции (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmImportData;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmModuleObject: JS-представление Wasm-модуля (класс — отдельный слой)."] pub struct WasmModuleObject;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmTableObject: JS-представление Wasm-таблицы (класс — отдельный слой)."] pub struct WasmTableObject;
 /// Маркёр типа Struct: абстрактная база структурных объектов (класс — отдельный слой).
@@ -293,6 +289,10 @@ impl FieldTypeKind for WasmCustomMapWrapper { const IS_SMI: bool = false; const 
 impl FieldTypeKind for WasmDispatchTable { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WasmInternalFunction { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WasmFuncRef { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WasmFunctionData { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WasmExportedFunctionData { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WasmImportData { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for Cell { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for Map { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WasmExceptionTag { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for ByteArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }

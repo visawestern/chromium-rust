@@ -87,6 +87,8 @@ pub mod wasm_global_object;
 pub mod wasm_instance;
 pub mod wasm_tag;
 pub mod wasm_dispatch_table;
+pub mod wasm_function_data;
+pub mod wasm_import_data;
 pub mod wasm_internal_function;
 pub mod wasm_struct_array;
 pub mod wasm_custom_map;
