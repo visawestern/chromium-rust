@@ -395,6 +395,12 @@ impl ValueType {
         self.is_abstract_ref() && self.generic_kind().raw() == type_kind.raw()
     }
 
+    /// Номер стандартного типа (payload; DCHECK без индекса как assert).
+    pub const fn standard_type(self) -> super::wasm_standard_type::StandardType {
+        assert!(!self.has_index(), "ValueType: standard_type без индекса");
+        super::wasm_standard_type::StandardType::from_index(self.payload() as u8)
+    }
+
     /// Значение payload (DCHECK без индекса как assert для standard_type).
     pub const fn payload(self) -> u32 {
         decode_field(self.bit_field, K_PAYLOAD_SHIFT, K_PAYLOAD_SIZE)
@@ -522,6 +528,27 @@ mod tests {
             assert!(ValueType::from_bits(kind.raw()).is_packed());
         }
         assert!(!ValueType::from_bits(NumericKind::K_I32.raw()).is_packed());
+    }
+
+    /// Проверяет standard_type по payload.
+    #[test]
+    fn standard_type_of_value() {
+        use super::super::wasm_standard_type::StandardType;
+        assert_eq!(
+            ValueType::from_bits(GenericKind::K_STRUCT.raw()).standard_type(),
+            StandardType::K_STRUCT
+        );
+        assert_eq!(
+            ValueType::from_bits(NumericKind::K_F16.raw()).standard_type(),
+            StandardType::K_F16
+        );
+    }
+
+    /// Проверяет DCHECK: standard_type не для индекса.
+    #[test]
+    #[should_panic]
+    fn standard_type_indexed_panics() {
+        let _ = ValueType::from_bits(K_TYPE_KIND_MASK).standard_type();
     }
 
     /// Проверяет DCHECK: nullability требует is_ref.
