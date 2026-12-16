@@ -11,7 +11,7 @@
 //! плоскую строку.
 
 use super::string_get_flat_content::{get_flat_content_of, FlatContentOutcome};
-use super::tagged::{String, Tagged};
+use super::tagged::{FixedArray, String, Tagged};
 
 
 /// IsLineTerminatorSequence эталона: \n; \r только если следующий не \n;
@@ -70,6 +70,30 @@ pub fn calculate_line_ends_two_byte_of(src: &[u16], include_ending_line: bool) -
     calculate_line_ends_impl_of(src, false, include_ending_line)
 }
 
+/// CalculateLineEnds эталона: концы строк раскладываются в FixedArray
+/// как Smi (барьер записи остаётся слою кучи).
+///
+/// Вход: `array` (достаточной длины); `line_ends`.
+/// Выход: нет.
+/// Зависимости: [`super::fixed_array::set`], [`super::smi::from_int`].
+/// Побочные эффекты: записывает элементы массива.
+///
+/// # Safety
+/// Массив обязан быть валидным изменяемым FixedArray не короче
+/// `line_ends`; требование безопасности.
+pub unsafe fn fill_line_ends_array_of(array: Tagged<FixedArray>, line_ends: &[i32]) {
+    // SAFETY: контракт функции.
+    unsafe {
+        for (index, end) in line_ends.iter().enumerate() {
+            super::fixed_array::set(
+                array,
+                index as u32,
+                super::smi::from_int(*end).unchecked_cast(),
+            );
+        }
+    }
+}
+
 /// CalculateLineEndsVector эталона по плоской строке: диспетчеризация по
 /// кодировке содержимого.
 ///
@@ -108,6 +132,9 @@ pub unsafe fn calculate_line_ends_of(string: Tagged<String>, include_ending_line
 
 #[cfg(test)]
 mod tests {
+    use super::super::fixed_array::get;
+    use super::super::smi::from_int;
+    use super::super::tagged::FixedArray;
     use super::super::instance_type::{
         EXTERNAL_ONE_BYTE_STRING_TYPE, SEQ_ONE_BYTE_STRING_TYPE, SEQ_TWO_BYTE_STRING_TYPE,
     };
@@ -208,6 +235,25 @@ mod tests {
                 }
             })
         });
+    }
+
+    /// Выровненный буфер FixedArray на 4 элемента.
+    #[repr(align(8))]
+    struct ArrayBuffer([u8; 48]);
+
+    /// Проверяет раскладку концов строк в FixedArray как Smi и счётчик.
+    #[test]
+    fn line_ends_into_array() {
+        let mut buf = ArrayBuffer([0u8; 48]);
+        let array = Tagged::<FixedArray>::from_heap_address(std::ptr::addr_of_mut!(buf.0) as usize);
+        // SAFETY: массив в валидном выровненном буфере на 4 элемента.
+        unsafe {
+            super::super::fixed_array::set_length(array.unchecked_cast(), 4);
+            fill_line_ends_array_of(array, &[4, 7, -1]);
+            assert_eq!(get(array, 0).ptr(), from_int(4).ptr());
+            assert_eq!(get(array, 1).ptr(), from_int(7).ptr());
+            assert_eq!(get(array, 2).ptr(), from_int(-1).ptr());
+        }
     }
 
     /// Проверяет внешнюю строку: данные у вызывающего слоя.
