@@ -165,6 +165,7 @@ pub mod semi_space_refill;
 pub mod paged_refill;
 pub mod free_list_select;
 pub mod free_list_nodes;
+pub mod free_list_cache;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
