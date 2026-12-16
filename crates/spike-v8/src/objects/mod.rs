@@ -91,6 +91,7 @@ pub mod wasm_function_data;
 pub mod wasm_import_data;
 pub mod wasm_suspender;
 pub mod literal_objects;
+pub mod transition_array_grow;
 pub mod class_boilerplate;
 pub mod wasm_internal_function;
 pub mod wasm_struct_array;
