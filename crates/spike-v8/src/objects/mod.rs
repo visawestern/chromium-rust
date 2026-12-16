@@ -171,6 +171,7 @@ pub mod free_list_fast_path;
 pub mod struct_alignment;
 pub mod fixed_double_array_new;
 pub mod primitive_array_alloc;
+pub mod fixed_array_with_filler;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
