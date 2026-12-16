@@ -54,8 +54,7 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Cell;
 /// Маркёр типа TransitionArray: массив переходов карты (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct TransitionArray;
-/// Маркёр типа PrototypeInfo: метаданные прототипа (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PrototypeInfo;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа PrototypeInfo: метаданные прототипа (класс — отдельный слой)."] pub struct PrototypeInfo;
 /// Маркёр типа PrototypeSharedClosureInfo: общее замыкание прототипа (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PrototypeSharedClosureInfo;
 /// Маркёр объединения prototype_validity_cell (UnionOf<Smi, Cell> в эталоне).
@@ -119,19 +118,17 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения WeakArrayListOrZero (UnionOf<WeakArrayList, Zero> в эталоне)."] pub struct WeakArrayListOrZero;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения FixedArrayOrZeroOrUndefined (UnionOf<FixedArray, Zero, Undefined> в эталоне)."] pub struct FixedArrayOrZeroOrUndefined;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения WeakArrayListOrUndefined (UnionOf<WeakArrayList, Undefined> в эталоне)."] pub struct WeakArrayListOrUndefined;
-/// Маркёр объединения PrototypeSharedClosureInfoOrUndefined (UnionOf<PrototypeSharedClosureInfo, Undefined> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PrototypeSharedClosureInfoOrUndefined;
-/// Маркёр объединения LoadHandlerOrZero (UnionOf<LoadHandler, Zero> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct LoadHandlerOrZero;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения PrototypeSharedClosureInfoOrUndefined (UnionOf<PrototypeSharedClosureInfo, Undefined> в эталоне)."] pub struct PrototypeSharedClosureInfoOrUndefined;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения LoadHandlerOrZero (UnionOf<LoadHandler, Zero> в эталоне)."] pub struct LoadHandlerOrZero;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmTypeInfo: метаданные канонического типа Wasm (класс — отдельный слой)."] pub struct WasmTypeInfo;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmNull: null-представитель Wasm GC типов (класс — отдельный слой)."] pub struct WasmNull;
-/// Маркёр типа WasmMemoryObject: JS-представление Wasm-памяти (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmMemoryObject;
-/// Маркёр типа WasmGlobalObject: JS-представление Wasm-глобала (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmGlobalObject;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmMemoryObject: JS-представление Wasm-памяти (класс — отдельный слой)."] pub struct WasmMemoryObject;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmGlobalObject: JS-представление Wasm-глобала (класс — отдельный слой)."] pub struct WasmGlobalObject;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmInstanceObject: JS-представление экземпляра Wasm (класс — отдельный слой)."] pub struct WasmInstanceObject;
+/// Маркёр типа WasmTrustedInstanceData: доверенные данные экземпляра Wasm (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmTrustedInstanceData;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmModuleObject: JS-представление Wasm-модуля (класс — отдельный слой)."] pub struct WasmModuleObject;
-/// Маркёр типа WasmTableObject: JS-представление Wasm-таблицы (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmTableObject;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmTableObject: JS-представление Wasm-таблицы (класс — отдельный слой)."] pub struct WasmTableObject;
 /// Маркёр типа Struct: абстрактная база структурных объектов (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Struct;
 /// Маркёр типа Tuple2: пара значений (класс — отдельный слой).
@@ -296,6 +293,9 @@ impl FieldTypeKind for WasmNull { const IS_SMI: bool = false; const IS_HEAP_OBJE
 impl FieldTypeKind for WasmModuleObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WasmMemoryObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WasmGlobalObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WasmInstanceObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WasmTrustedInstanceData { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for ByteArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WeakArrayList { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WasmTableObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for Code { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
