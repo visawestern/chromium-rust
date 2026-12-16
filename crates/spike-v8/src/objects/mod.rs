@@ -144,6 +144,7 @@ pub mod array_like;
 pub mod prototype_info_cache;
 pub mod validity_cell;
 pub mod prototype_info_create;
+pub mod prototype_set;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
