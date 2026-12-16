@@ -136,6 +136,7 @@ pub mod keys_filter;
 pub mod collect_keys;
 pub mod own_property_names;
 pub mod interceptor_keys;
+pub mod add_keys;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
