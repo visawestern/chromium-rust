@@ -49,8 +49,9 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения transitions_or_prototype_info оригинала (Smi, MaybeWeak<Map>, TransitionArray, PrototypeInfo, PrototypeSharedClosureInfo)."] pub struct TransitionsOrPrototypeInfo;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedArrayBase: абстрактная база фиксированных массивов (класс — отдельный слой)."] pub struct FixedArrayBase;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedArray: массив тегированных элементов Object (класс — отдельный слой)."] pub struct FixedArray;
-/// Маркёр типа EmptyFixedArray: пустой FixedArray корней (корневой объект — слой корней).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct EmptyFixedArray;
+/// Маркёр типа FixedArrayExact: точный FixedArray без канонизации (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct FixedArrayExact;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа EmptyFixedArray: пустой FixedArray корней (корневой объект — слой корней)."] pub struct EmptyFixedArray;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedDoubleArray: массив double (класс — отдельный слой)."] pub struct FixedDoubleArray;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ByteArray: массив байтов без сканирования GC (класс — отдельный слой)."] pub struct ByteArray;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Name: имя с полем хеша (класс — отдельный слой)."] pub struct Name;
@@ -138,22 +139,14 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSFunction: функция JS с SFI и FeedbackCell (класс — отдельный слой)."] pub struct JSFunction;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSFunctionWithPrototype: JSFunction с prototype_or_initial_map (класс — отдельный слой)."] pub struct JSFunctionWithPrototype;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSBoundFunction: связанная функция JS (класс — отдельный слой)."] pub struct JSBoundFunction;
-/// Маркёр типа JSWrappedFunction: обёрнутая функция (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSWrappedFunction;
-/// Маркёр типа FeedbackCell: ячейка обратной связи функции (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct FeedbackCell;
-/// Маркёр типа FeedbackVector: вектор обратной связи (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct FeedbackVector;
-/// Маркёр типа ClosureFeedbackCellArray: массив ячеек замыкания (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct ClosureFeedbackCellArray;
-/// Маркёр типа Context: контекст выполнения (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Context;
-/// Маркёр типа NativeContext: нативный контекст (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct NativeContext;
-/// Маркёр объединения JSCallable (Union<JSBoundFunction, JSFunction, JSObject, JSProxy, JSWrappedFunction> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSCallable;
-/// Маркёр объединения FeedbackCellValue (Union<Undefined, FeedbackVector, ClosureFeedbackCellArray> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct FeedbackCellValue;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSWrappedFunction: обёрнутая функция (класс — отдельный слой)."] pub struct JSWrappedFunction;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FeedbackCell: ячейка обратной связи функции (класс — отдельный слой)."] pub struct FeedbackCell;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FeedbackVector: вектор обратной связи (класс — отдельный слой)."] pub struct FeedbackVector;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ClosureFeedbackCellArray: массив ячеек замыкания (класс — отдельный слой)."] pub struct ClosureFeedbackCellArray;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Context: контекст выполнения (класс — отдельный слой)."] pub struct Context;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа NativeContext: нативный контекст (класс — отдельный слой)."] pub struct NativeContext;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения JSCallable (Union<JSBoundFunction, JSFunction, JSObject, JSProxy, JSWrappedFunction> в эталоне)."] pub struct JSCallable;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения FeedbackCellValue (Union<Undefined, FeedbackVector, ClosureFeedbackCellArray> в эталоне)."] pub struct FeedbackCellValue;
 /// Маркёр объединения PrototypeOrInitialMap (UnionOf<JSReceiver, Map, Tuple2, TheHole> в эталоне).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PrototypeOrInitialMap;
 /// Маркёр типа Code: объект кода с метаданными инструкций (класс — отдельный слой).
@@ -312,6 +305,7 @@ impl FieldTypeKind for ProtectedWeakFixedArray { const IS_SMI: bool = false; con
 impl FieldTypeKind for TransitionArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for EnumCache { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for FixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for FixedArrayExact { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for EmptyFixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for FixedArrayBase { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 /// Тегированное значение типа `T` (Tagged<T> в эталоне).

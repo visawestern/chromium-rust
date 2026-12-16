@@ -93,6 +93,7 @@ pub mod wasm_suspender;
 pub mod literal_objects;
 pub mod weak_fixed_arrays;
 pub mod fixed_array_copy;
+pub mod tagged_array_base;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
 pub mod wasm_internal_function;
