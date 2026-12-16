@@ -111,6 +111,7 @@ pub mod map_updater_steps;
 pub mod map_updater_construct;
 pub mod field_type;
 pub mod map_updater_merge;
+pub mod map_updater_build;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
