@@ -149,6 +149,7 @@ pub mod optimize_prototype;
 pub mod prototype_users;
 pub mod lazy_prototype_users;
 pub mod unregister_prototype;
+pub mod invalidate_prototype_chains;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
