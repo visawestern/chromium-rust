@@ -49,6 +49,8 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения transitions_or_prototype_info оригинала (Smi, MaybeWeak<Map>, TransitionArray, PrototypeInfo, PrototypeSharedClosureInfo)."] pub struct TransitionsOrPrototypeInfo;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedArrayBase: абстрактная база фиксированных массивов (класс — отдельный слой)."] pub struct FixedArrayBase;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedArray: массив тегированных элементов Object (класс — отдельный слой)."] pub struct FixedArray;
+/// Маркёр типа EmptyFixedArray: пустой FixedArray корней (корневой объект — слой корней).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct EmptyFixedArray;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedDoubleArray: массив double (класс — отдельный слой)."] pub struct FixedDoubleArray;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ByteArray: массив байтов без сканирования GC (класс — отдельный слой)."] pub struct ByteArray;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Name: имя с полем хеша (класс — отдельный слой)."] pub struct Name;
@@ -127,24 +129,15 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ArrayList: список API-коллекций (класс — отдельный слой)."] pub struct ArrayList;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения ArrayListOrUndefined (UnionOf<ArrayList, Undefined> в эталоне)."] pub struct ArrayListOrUndefined;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения StringOrUndefined (UnionOf<String, Undefined> в эталоне)."] pub struct StringOrUndefined;
-/// Маркёр объединения UndefinedOrObjectTemplateInfo (UnionOf<Undefined, ObjectTemplateInfo> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct UndefinedOrObjectTemplateInfo;
-/// Маркёр объединения UndefinedOrFunctionTemplateInfo (UnionOf<Undefined, FunctionTemplateInfo> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct UndefinedOrFunctionTemplateInfo;
-/// Маркёр объединения UndefinedOrInterceptorInfo (UnionOf<Undefined, InterceptorInfo> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct UndefinedOrInterceptorInfo;
-/// Маркёр объединения UndefinedOrAccessCheckInfo (UnionOf<Undefined, AccessCheckInfo> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct UndefinedOrAccessCheckInfo;
-/// Маркёр объединения FunctionTemplateRareDataOrUndefined (UnionOf<FunctionTemplateRareData, Undefined> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct FunctionTemplateRareDataOrUndefined;
-/// Маркёр объединения SharedFunctionInfoOrUndefined (UnionOf<SharedFunctionInfo, Undefined> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct SharedFunctionInfoOrUndefined;
-/// Маркёр типа JSFunction: функция JS с SFI и FeedbackCell (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSFunction;
-/// Маркёр типа JSFunctionWithPrototype: JSFunction с prototype_or_initial_map (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSFunctionWithPrototype;
-/// Маркёр типа JSBoundFunction: связанная функция JS (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSBoundFunction;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения UndefinedOrObjectTemplateInfo (UnionOf<Undefined, ObjectTemplateInfo> в эталоне)."] pub struct UndefinedOrObjectTemplateInfo;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения UndefinedOrFunctionTemplateInfo (UnionOf<Undefined, FunctionTemplateInfo> в эталоне)."] pub struct UndefinedOrFunctionTemplateInfo;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения UndefinedOrInterceptorInfo (UnionOf<Undefined, InterceptorInfo> в эталоне)."] pub struct UndefinedOrInterceptorInfo;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения UndefinedOrAccessCheckInfo (UnionOf<Undefined, AccessCheckInfo> в эталоне)."] pub struct UndefinedOrAccessCheckInfo;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения FunctionTemplateRareDataOrUndefined (UnionOf<FunctionTemplateRareData, Undefined> в эталоне)."] pub struct FunctionTemplateRareDataOrUndefined;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения SharedFunctionInfoOrUndefined (UnionOf<SharedFunctionInfo, Undefined> в эталоне)."] pub struct SharedFunctionInfoOrUndefined;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSFunction: функция JS с SFI и FeedbackCell (класс — отдельный слой)."] pub struct JSFunction;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSFunctionWithPrototype: JSFunction с prototype_or_initial_map (класс — отдельный слой)."] pub struct JSFunctionWithPrototype;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSBoundFunction: связанная функция JS (класс — отдельный слой)."] pub struct JSBoundFunction;
 /// Маркёр типа JSWrappedFunction: обёрнутая функция (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSWrappedFunction;
 /// Маркёр типа FeedbackCell: ячейка обратной связи функции (класс — отдельный слой).
@@ -319,6 +312,7 @@ impl FieldTypeKind for ProtectedWeakFixedArray { const IS_SMI: bool = false; con
 impl FieldTypeKind for TransitionArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for EnumCache { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for FixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for EmptyFixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for FixedArrayBase { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 /// Тегированное значение типа `T` (Tagged<T> в эталоне).
 pub struct Tagged<T> {
