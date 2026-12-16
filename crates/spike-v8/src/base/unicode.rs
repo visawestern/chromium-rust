@@ -70,6 +70,87 @@ pub const fn utf8_length_of(c: u32, previous: i32) -> u32 {
     }
 }
 
+/// Маска младших 6 бит продолжения UTF-8 (kMask = ~(1 << 6)).
+const K_UTF8_CONTINUATION_MASK: u32 = !(1 << 6);
+
+/// EncodeOneByte эталона: записывает UTF-8 однобайтного символа в буфер
+/// с позиции, возвращает число байт.
+///
+/// Вход: `buffer`; `index`; `c`. Выход: число записанных байт (1 или 2).
+/// Зависимости: нет. Побочные эффекты: записывает байты; паника при
+/// недостатке места.
+pub fn utf8_encode_one_byte_at(buffer: &mut [u8], index: usize, c: u8) -> u32 {
+    if (c as u32) <= K_UTF8_MAX_ONE_BYTE_CHAR {
+        assert!(index < buffer.len(), "EncodeOneByte: место под 1 байт");
+        buffer[index] = c;
+        1
+    } else {
+        assert!(buffer.len() >= index + 2, "EncodeOneByte: место под 2 байта");
+        buffer[index] = 0xC0 | (c >> 6);
+        buffer[index + 1] = 0x80 | (c & (K_UTF8_CONTINUATION_MASK as u8));
+        2
+    }
+}
+
+/// Encode эталона: кодирует кодовый юнит `c` с учётом предыдущего
+/// `previous` в буфер с позиции, собирая пары суррогатов в одну точку.
+/// При `replace_invalid` одиночный суррогат заменяется на kBadChar.
+///
+/// Вход: `buffer`; `index` (позиция записи); `c`; `previous`;
+/// `replace_invalid`. Выход: число записанных байт (1–4).
+/// Зависимости: [`is_surrogate_pair`], [`combine_surrogate_pair`],
+/// [`is_lead_surrogate`], [`is_trail_surrogate`].
+/// Побочные эффекты: записывает байты; паника при недостатке места.
+/// DCHECK оригинала о kNoPreviousCharacter статически истинен и не
+/// переносится.
+pub fn utf8_encode_at(
+    buffer: &mut [u8],
+    index: usize,
+    c: u32,
+    previous: i32,
+    replace_invalid: bool,
+) -> u32 {
+    let mut c = c;
+    if c <= K_UTF8_MAX_ONE_BYTE_CHAR {
+        assert!(index < buffer.len(), "Encode: место под 1 байт");
+        buffer[index] = c as u8;
+        1
+    } else if c <= K_UTF8_MAX_TWO_BYTE_CHAR {
+        assert!(buffer.len() >= index + 2, "Encode: место под 2 байта");
+        buffer[index] = 0xC0 | (c >> 6) as u8;
+        buffer[index + 1] = 0x80 | (c & K_UTF8_CONTINUATION_MASK) as u8;
+        2
+    } else if c <= K_UTF8_MAX_THREE_BYTE_CHAR {
+        if is_surrogate_pair(previous, c as i32) {
+            assert!(index >= 3, "Encode: свинцовый суррогат уже записан");
+            let combined = combine_surrogate_pair(previous as u32, c);
+            return utf8_encode_at(
+                buffer,
+                index - 3,
+                combined,
+                K_UTF16_NO_PREVIOUS_CHARACTER,
+                replace_invalid,
+            ) - K_UTF8_SIZE_OF_UNMATCHED_SURROGATE;
+        } else if replace_invalid
+            && (is_lead_surrogate(c as i32) || is_trail_surrogate(c as i32))
+        {
+            c = K_UTF8_BAD_CHAR;
+        }
+        assert!(buffer.len() >= index + 3, "Encode: место под 3 байта");
+        buffer[index] = 0xE0 | (c >> 12) as u8;
+        buffer[index + 1] = 0x80 | ((c >> 6) & K_UTF8_CONTINUATION_MASK) as u8;
+        buffer[index + 2] = 0x80 | (c & K_UTF8_CONTINUATION_MASK) as u8;
+        3
+    } else {
+        assert!(buffer.len() >= index + 4, "Encode: место под 4 байта");
+        buffer[index] = 0xF0 | (c >> 18) as u8;
+        buffer[index + 1] = 0x80 | ((c >> 12) & K_UTF8_CONTINUATION_MASK) as u8;
+        buffer[index + 2] = 0x80 | ((c >> 6) & K_UTF8_CONTINUATION_MASK) as u8;
+        buffer[index + 3] = 0x80 | (c & K_UTF8_CONTINUATION_MASK) as u8;
+        4
+    }
+}
+
 /// Допустимая ли кодовая точка (Utf8::IsValidCharacter): не суррогат,
 /// не noncharacter и не замена.
 pub const fn is_valid_character(c: u32) -> bool {
@@ -121,6 +202,60 @@ mod tests {
         assert_eq!(utf8_length_one_byte_of(0x7F), 1);
         assert_eq!(utf8_length_one_byte_of(0x80), 2);
         assert_eq!(utf8_length_one_byte_of(0xFF), 2);
+    }
+
+    /// Проверяет кодирование однобайтного символа.
+    #[test]
+    fn utf8_encode_one_byte() {
+        let mut buf = [0u8; 2];
+        assert_eq!(utf8_encode_one_byte_at(&mut buf, 0, 0x41), 1);
+        assert_eq!(buf[0], 0x41);
+        assert_eq!(utf8_encode_one_byte_at(&mut buf, 0, 0xFF), 2);
+        assert_eq!(&buf[..2], &[0xC3, 0xBF]);
+    }
+
+    /// Проверяет кодирование 1–4 байтных кодовых точек.
+    #[test]
+    fn utf8_encode() {
+        let no_prev = K_UTF16_NO_PREVIOUS_CHARACTER;
+        let mut buf = [0u8; 4];
+        assert_eq!(utf8_encode_at(&mut buf, 0, 0x7F, no_prev, false), 1);
+        assert_eq!(buf[0], 0x7F);
+        assert_eq!(utf8_encode_at(&mut buf, 0, 0x80, no_prev, false), 2);
+        assert_eq!(&buf[..2], &[0xC2, 0x80]);
+        assert_eq!(utf8_encode_at(&mut buf, 0, 0x7FF, no_prev, false), 2);
+        assert_eq!(&buf[..2], &[0xDF, 0xBF]);
+        assert_eq!(utf8_encode_at(&mut buf, 0, 0x800, no_prev, false), 3);
+        assert_eq!(&buf[..3], &[0xE0, 0xA0, 0x80]);
+        assert_eq!(utf8_encode_at(&mut buf, 0, 0x4F60, no_prev, false), 3);
+        assert_eq!(&buf[..3], &[0xE4, 0xBD, 0xA0]);
+        assert_eq!(utf8_encode_at(&mut buf, 0, 0x10000, no_prev, false), 4);
+        assert_eq!(&buf[..4], &[0xF0, 0x90, 0x80, 0x80]);
+        assert_eq!(utf8_encode_at(&mut buf, 0, 0x1F600, no_prev, false), 4);
+        assert_eq!(&buf[..4], &[0xF0, 0x9F, 0x98, 0x80]);
+    }
+
+    /// Проверяет сборку пары суррогатов: свинцовый уже записан, пара
+    /// перекодирует точку на 3 байта раньше и возвращает 1.
+    #[test]
+    fn utf8_encode_surrogate_pair() {
+        let no_prev = K_UTF16_NO_PREVIOUS_CHARACTER;
+        let mut buf = [0u8; 4];
+        assert_eq!(utf8_encode_at(&mut buf, 0, 0xD83D, no_prev, false), 3);
+        assert_eq!(utf8_encode_at(&mut buf, 3, 0xDE00, 0xD83D, false), 1);
+        assert_eq!(&buf[..4], &[0xF0, 0x9F, 0x98, 0x80]);
+    }
+
+    /// Проверяет замену одиночного суррогата на kBadChar при
+    /// replace_invalid и сырое кодирование без неё.
+    #[test]
+    fn utf8_encode_orphan_surrogate() {
+        let no_prev = K_UTF16_NO_PREVIOUS_CHARACTER;
+        let mut buf = [0u8; 3];
+        assert_eq!(utf8_encode_at(&mut buf, 0, 0xDE00, no_prev, true), 3);
+        assert_eq!(&buf[..3], &[0xEF, 0xBF, 0xBD]);
+        assert_eq!(utf8_encode_at(&mut buf, 0, 0xDE00, no_prev, false), 3);
+        assert_eq!(&buf[..3], &[0xED, 0xB8, 0x80]);
     }
 
     /// Проверяет допустимость кодовой точки.
