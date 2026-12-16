@@ -229,6 +229,7 @@ pub mod wasm_decoder;
 pub mod wasm_value_type;
 pub mod wasm_standard_type;
 pub mod wasm_value_type_builders;
+pub mod wasm_function_signature;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
