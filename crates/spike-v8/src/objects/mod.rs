@@ -194,6 +194,7 @@ pub mod string_table_counts;
 pub mod string_table_index_lookup;
 pub mod cons_string_iterator;
 pub mod string_visit_flat;
+pub mod string_character_stream;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
