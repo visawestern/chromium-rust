@@ -12,6 +12,8 @@
 //! Map требуют хешей/дескрипторов и относятся к следующим слоям.
 
 
+pub use super::transition_array_search::*;
+
 use super::smi::from_int;
 use super::tagged::{HeapObject, Map, MaybeObject, Name, Object, Smi, Tagged, TransitionArray, WeakFixedArray, K_HEAP_OBJECT_TAG};
 use super::tagged_field::{WriteBarrierHook, WriteBarrierMode};
