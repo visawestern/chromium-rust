@@ -113,6 +113,7 @@ pub mod field_type;
 pub mod map_updater_merge;
 pub mod map_updater_build;
 pub mod map_updater_finish;
+pub mod map_updater_compose;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
