@@ -32,30 +32,13 @@ pub const K_FORWARDING_TAG: Address = 0;
 pub const K_FORWARDING_TAG_SIZE: u32 = 2;
 /// Маска forwarding-тега (`kForwardingTagMask` в эталоне).
 pub const K_FORWARDING_TAG_MASK: Address = 0b11;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Object: ещё неизвестно, Smi это или heap object."] pub struct Object;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа HeapObject: значение обязано быть heap object или null."] pub struct HeapObject;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Map: метаописание объектов кучи (класс — отдельный слой)."] pub struct Map;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Smi: немедленное малое целое."] pub struct Smi;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа MaybeObject: значение может быть Smi или (weak) heap object."] pub struct MaybeObject;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа TaggedIndex: целое со сдвигом тега Smi (см. tagged_index)."] pub struct TaggedIndex;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSPrototype: прототип объектов (класс — отдельный слой)."] pub struct JSPrototype;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа DescriptorArray: массив дескрипторов карты (класс — отдельный слой)."] pub struct DescriptorArray;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа DependentCode: зависимый код карты (класс — отдельный слой)."] pub struct DependentCode;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Cell: ячейка контекста (класс — отдельный слой)."] pub struct Cell;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа TransitionArray: массив переходов карты (класс — отдельный слой)."] pub struct TransitionArray;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа PrototypeInfo: метаданные прототипа (класс — отдельный слой)."] pub struct PrototypeInfo;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа PrototypeSharedClosureInfo: общее замыкание прототипа (класс — отдельный слой)."] pub struct PrototypeSharedClosureInfo;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения prototype_validity_cell (UnionOf<Smi, Cell> в эталоне)."] pub struct PrototypeValidityCell;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения transitions_or_prototype_info оригинала (Smi, MaybeWeak<Map>, TransitionArray, PrototypeInfo, PrototypeSharedClosureInfo)."] pub struct TransitionsOrPrototypeInfo;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedArrayBase: абстрактная база фиксированных массивов (класс — отдельный слой)."] pub struct FixedArrayBase;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedArray: массив тегированных элементов Object (класс — отдельный слой)."] pub struct FixedArray;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedArrayExact: точный FixedArray без канонизации (класс — отдельный слой)."] pub struct FixedArrayExact;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа EmptyFixedArray: пустой FixedArray корней (корневой объект — слой корней)."] pub struct EmptyFixedArray;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedDoubleArray: массив double (класс — отдельный слой)."] pub struct FixedDoubleArray;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ByteArray: массив байтов без сканирования GC (класс — отдельный слой)."] pub struct ByteArray;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Name: имя с полем хеша (класс — отдельный слой)."] pub struct Name;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа String: строковое значение с длиной (класс — отдельный слой)."] pub struct String;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа SeqString: последовательная строка (класс — отдельный слой)."] pub struct SeqString;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Object: ещё неизвестно, Smi это или heap object."] pub struct Object; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа HeapObject: значение обязано быть heap object или null."] pub struct HeapObject; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Map: метаописание объектов кучи (класс — отдельный слой)."] pub struct Map; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Smi: немедленное малое целое."] pub struct Smi; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа MaybeObject: значение может быть Smi или (weak) heap object."] pub struct MaybeObject; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа TaggedIndex: целое со сдвигом тега Smi (см. tagged_index)."] pub struct TaggedIndex; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSPrototype: прототип объектов (класс — отдельный слой)."] pub struct JSPrototype; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа DescriptorArray: массив дескрипторов карты (класс — отдельный слой)."] pub struct DescriptorArray;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа DependentCode: зависимый код карты (класс — отдельный слой)."] pub struct DependentCode; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Cell: ячейка контекста (класс — отдельный слой)."] pub struct Cell; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа TransitionArray: массив переходов карты (класс — отдельный слой)."] pub struct TransitionArray; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа PrototypeInfo: метаданные прототипа (класс — отдельный слой)."] pub struct PrototypeInfo;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа PrototypeSharedClosureInfo: общее замыкание прототипа (класс — отдельный слой)."] pub struct PrototypeSharedClosureInfo; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения prototype_validity_cell (UnionOf<Smi, Cell> в эталоне)."] pub struct PrototypeValidityCell; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения transitions_or_prototype_info оригинала (Smi, MaybeWeak<Map>, TransitionArray, PrototypeInfo, PrototypeSharedClosureInfo)."] pub struct TransitionsOrPrototypeInfo; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedArrayBase: абстрактная база фиксированных массивов (класс — отдельный слой)."] pub struct FixedArrayBase;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedArray: массив тегированных элементов Object (класс — отдельный слой)."] pub struct FixedArray; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedArrayExact: точный FixedArray без канонизации (класс — отдельный слой)."] pub struct FixedArrayExact;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа EmptyFixedArray: пустой FixedArray корней (корневой объект — слой корней)."] pub struct EmptyFixedArray; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedDoubleArray: массив double (класс — отдельный слой)."] pub struct FixedDoubleArray;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ByteArray: массив байтов без сканирования GC (класс — отдельный слой)."] pub struct ByteArray; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Name: имя с полем хеша (класс — отдельный слой)."] pub struct Name;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа String: строковое значение с длиной (класс — отдельный слой)."] pub struct String; #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа SeqString: последовательная строка (класс — отдельный слой)."] pub struct SeqString;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа SeqOneByteString: плоская однобайтовая строка (класс — отдельный слой)."] pub struct SeqOneByteString;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа SeqTwoByteString: плоская двухбайтовая строка (класс — отдельный слой)."] pub struct SeqTwoByteString;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ConsString: склеенная строка из двух частей (класс — отдельный слой)."] pub struct ConsString;
@@ -167,10 +150,24 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSAsyncGeneratorObject: объект асинхронного генератора (класс — отдельный слой)."] pub struct JSAsyncGeneratorObject;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа AsyncGeneratorRequest: запрос очереди асинхронного генератора (класс — отдельный слой)."] pub struct AsyncGeneratorRequest;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSPromise: объект промис JS (класс — отдельный слой)."] pub struct JSPromise;
-/// Маркёр типа PromiseReaction: реакция промиса (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PromiseReaction;
-/// Маркёр типа PromiseCapability: capability промиса (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PromiseCapability;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа PromiseReaction: реакция промиса (класс — отдельный слой)."] pub struct PromiseReaction;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа PromiseCapability: capability промиса (класс — отдельный слой)."] pub struct PromiseCapability;
+/// Маркёр типа Microtask: база микрозадач очереди (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Microtask;
+/// Маркёр типа CallbackTask: C++ callback микрозадача (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct CallbackTask;
+/// Маркёр типа CallableTask: вызываемая микрозадача (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct CallableTask;
+/// Маркёр типа AsyncResumeTask: микрозадача возобновления async (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct AsyncResumeTask;
+/// Маркёр типа PromiseReactionJobTask: задача реакции промиса (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PromiseReactionJobTask;
+/// Маркёр типа PromiseFulfillReactionJobTask: задача исполнения реакции (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PromiseFulfillReactionJobTask;
+/// Маркёр типа PromiseRejectReactionJobTask: задача отклонения реакции (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PromiseRejectReactionJobTask;
+/// Маркёр типа PromiseResolveThenableJobTask: задача resolve thenable (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PromiseResolveThenableJobTask;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSArrayIterator: итератор JS-массива (класс — отдельный слой)."] pub struct JSArrayIterator;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа TemplateLiteralObject: объект шаблонного литерала (класс — отдельный слой)."] pub struct TemplateLiteralObject;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSCollectionIterator: итератор коллекции Map/Set (класс — отдельный слой)."] pub struct JSCollectionIterator;
@@ -294,6 +291,15 @@ impl FieldTypeKind for AsyncGeneratorRequest { const IS_SMI: bool = false; const
 impl FieldTypeKind for JSPromise { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for PromiseReaction { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for PromiseCapability { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for Microtask { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for CallbackTask { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for CallableTask { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for AsyncResumeTask { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for PromiseReactionJobTask { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for PromiseFulfillReactionJobTask { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for PromiseRejectReactionJobTask { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for PromiseResolveThenableJobTask { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for Foreign { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for JSArrayIterator { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for TemplateLiteralObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for JSCollectionIterator { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
