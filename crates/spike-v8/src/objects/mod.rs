@@ -220,6 +220,7 @@ pub mod string_is_one_byte;
 pub mod string_does_not_contain_escape;
 pub mod string_line_ends;
 pub mod string_debug_print;
+pub mod string_to_array_index;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;

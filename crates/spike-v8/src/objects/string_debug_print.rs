@@ -69,6 +69,44 @@ pub unsafe fn suffix_for_debug_print_of(string: Tagged<String>) -> &'static str 
     }
 }
 
+/// AsUC16: печатаемый символ как есть, иначе \xNN (до 0xFF) или
+/// \uNNNN (PrintUC16 с предикатом IsPrint эталона).
+pub fn uc16_display_of(c: u16) -> std::string::String {
+    if (0x20..=0x7E).contains(&c) {
+        ((c as u8) as char).to_string()
+    } else if c <= 0xFF {
+        format!("\\x{c:02x}")
+    } else {
+        format!("\\u{c:04x}")
+    }
+}
+
+/// PrintUC16(std::ostream&) эталона через AsUC16: символы окна потока.
+///
+/// Вход: `string`; `start`; `end` (отрицательный означает длину).
+/// Выход: текст печати.
+/// Зависимости: [`length`], [`StringCharacterStream`], [`uc16_display_of`].
+/// Побочные эффекты: паника для внешних строк.
+///
+/// # Safety
+/// Строка и достижимые части обязаны быть валидными String; требование
+/// безопасности.
+pub unsafe fn print_uc16_display_of(string: Tagged<String>, start: u32, end: i32) -> std::string::String {
+    // SAFETY: контракт функции.
+    unsafe {
+        let end = if end < 0 { length(string) as i32 } else { end };
+        let mut out = std::string::String::new();
+        let mut stream = StringCharacterStream::new();
+        stream.reset(string, start);
+        let mut i = start as i32;
+        while i < end && stream.has_more() {
+            out.push_str(&uc16_display_of(stream.get_next()));
+            i += 1;
+        }
+        out
+    }
+}
+
 /// PrintUC16 эталона в StringStream: экранирование \n, \r, \\, непечатаемых
 /// (\x%02x) и печатаемых символов; end < 0 означает длину строки.
 ///
@@ -146,6 +184,29 @@ mod tests {
         let base = std::ptr::addr_of_mut!(buf.0) as usize;
         let string = Tagged::<String>::from_heap_address(base);
         f(string, base)
+    }
+
+    /// Проверяет AsUC16-печать: печатаемые как есть, иначе \xNN или
+    /// \uNNNN, и окно потока.
+    #[test]
+    fn print_uc16_display() {
+        assert_eq!(uc16_display_of(0x41), "A");
+        assert_eq!(uc16_display_of(0x7E), "~");
+        assert_eq!(uc16_display_of(0x01), "\\x01");
+        assert_eq!(uc16_display_of(0x7F), "\\x7f");
+        assert_eq!(uc16_display_of(0x4F60), "\\u4f60");
+        with_map(SEQ_ONE_BYTE_STRING_TYPE, |map| {
+            with_string(|string, base| {
+                // SAFETY: карта и строка в валидных буферах.
+                unsafe {
+                    std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+                    set_length(string, 3);
+                    seq_set_chars(string.unchecked_cast(), 0, b"a\x01b");
+                    assert_eq!(print_uc16_display_of(string, 0, -1), "a\\x01b");
+                    assert_eq!(print_uc16_display_of(string, 1, 2), "\\x01");
+                }
+            })
+        });
     }
 
     /// Проверяет префикс/суффикс для всех форм однобайтной строки.
