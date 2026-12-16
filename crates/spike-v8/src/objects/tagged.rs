@@ -6,7 +6,6 @@
 //! который одновременно является Smi-нулём (особенность оригинала).
 use std::marker::PhantomData;
 use super::tagged_field::FieldTypeKind;
-
 /// Адрес в смысле `typedef uintptr_t Address` эталона.
 pub type Address = usize;
 
@@ -130,6 +129,10 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PrototypeSharedClosureInfoOrUndefined;
 /// Маркёр объединения LoadHandlerOrZero (UnionOf<LoadHandler, Zero> в эталоне).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct LoadHandlerOrZero;
+/// Маркёр типа WasmTypeInfo: метаданные канонического типа Wasm (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmTypeInfo;
+/// Маркёр типа WasmNull: null-представитель Wasm GC типов (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmNull;
 /// Маркёр типа Struct: абстрактная база структурных объектов (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Struct;
 /// Маркёр типа Tuple2: пара значений (класс — отдельный слой).
@@ -293,6 +296,8 @@ impl FieldTypeKind for FixedArrayOrZeroOrUndefined { const IS_SMI: bool = false;
 impl FieldTypeKind for WeakArrayListOrUndefined { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
 impl FieldTypeKind for PrototypeSharedClosureInfoOrUndefined { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
 impl FieldTypeKind for LoadHandlerOrZero { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for WasmTypeInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WasmNull { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for Code { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for CodeWrapper { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for InstructionStream { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
