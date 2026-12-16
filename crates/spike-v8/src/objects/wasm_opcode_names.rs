@@ -152,6 +152,95 @@ pub const SIGN_EXTENSION_OPCODES: &[OpcodeName] = &[
     OpcodeName { opcode: 0xc4, name: "i64.extend32_s" },
 ];
 
+/// Операции GC-предложения с префиксом 0xfb (FOREACH_GC_OPCODE): структуры,
+/// массивы, тесты/касты ссылок, i31 и stringref.
+pub const GC_OPCODES: &[OpcodeName] = &[
+    OpcodeName { opcode: 0xfb00, name: "struct.new" },
+    OpcodeName { opcode: 0xfb01, name: "struct.new_default" },
+    OpcodeName { opcode: 0xfb02, name: "struct.get" },
+    OpcodeName { opcode: 0xfb03, name: "struct.get_s" },
+    OpcodeName { opcode: 0xfb04, name: "struct.get_u" },
+    OpcodeName { opcode: 0xfb05, name: "struct.set" },
+    OpcodeName { opcode: 0xfb06, name: "array.new" },
+    OpcodeName { opcode: 0xfb07, name: "array.new_default" },
+    OpcodeName { opcode: 0xfb08, name: "array.new_fixed" },
+    OpcodeName { opcode: 0xfb09, name: "array.new_data" },
+    OpcodeName { opcode: 0xfb0a, name: "array.new_elem" },
+    OpcodeName { opcode: 0xfb0b, name: "array.get" },
+    OpcodeName { opcode: 0xfb0c, name: "array.get_s" },
+    OpcodeName { opcode: 0xfb0d, name: "array.get_u" },
+    OpcodeName { opcode: 0xfb0e, name: "array.set" },
+    OpcodeName { opcode: 0xfb0f, name: "array.len" },
+    OpcodeName { opcode: 0xfb10, name: "array.fill" },
+    OpcodeName { opcode: 0xfb11, name: "array.copy" },
+    OpcodeName { opcode: 0xfb12, name: "array.init_data" },
+    OpcodeName { opcode: 0xfb13, name: "array.init_elem" },
+    OpcodeName { opcode: 0xfb14, name: "ref.test" },
+    OpcodeName { opcode: 0xfb15, name: "ref.test null" },
+    OpcodeName { opcode: 0xfb16, name: "ref.cast" },
+    OpcodeName { opcode: 0xfb17, name: "ref.cast null" },
+    OpcodeName { opcode: 0xfb18, name: "br_on_cast" },
+    OpcodeName { opcode: 0xfb19, name: "br_on_cast_fail" },
+    OpcodeName { opcode: 0xfb1a, name: "any.convert_extern" },
+    OpcodeName { opcode: 0xfb1b, name: "extern.convert_any" },
+    OpcodeName { opcode: 0xfb1c, name: "ref.i31" },
+    OpcodeName { opcode: 0xfb1d, name: "i31.get_s" },
+    OpcodeName { opcode: 0xfb1e, name: "i31.get_u" },
+    OpcodeName { opcode: 0xfb1f, name: "ref.i31_shared" },
+    OpcodeName { opcode: 0xfb20, name: "struct.new_desc" },
+    OpcodeName { opcode: 0xfb21, name: "struct.new_default_desc" },
+    OpcodeName { opcode: 0xfb22, name: "ref.get_desc" },
+    OpcodeName { opcode: 0xfb23, name: "ref.cast_desc_eq" },
+    OpcodeName { opcode: 0xfb24, name: "ref.cast_desc_eq null" },
+    OpcodeName { opcode: 0xfb25, name: "br_on_cast_desc_eq" },
+    OpcodeName { opcode: 0xfb26, name: "br_on_cast_desc_eq_fail" },
+    OpcodeName { opcode: 0xfb4c, name: "ref.cast_nop" },
+    OpcodeName { opcode: 0xfb80, name: "string.new_utf8" },
+    OpcodeName { opcode: 0xfb81, name: "string.new_wtf16" },
+    OpcodeName { opcode: 0xfb82, name: "string.const" },
+    OpcodeName { opcode: 0xfb83, name: "string.measure_utf8" },
+    OpcodeName { opcode: 0xfb84, name: "string.measure_wtf8" },
+    OpcodeName { opcode: 0xfb85, name: "string.measure_wtf16" },
+    OpcodeName { opcode: 0xfb86, name: "string.encode_utf8" },
+    OpcodeName { opcode: 0xfb87, name: "string.encode_wtf16" },
+    OpcodeName { opcode: 0xfb88, name: "string.concat" },
+    OpcodeName { opcode: 0xfb89, name: "string.eq" },
+    OpcodeName { opcode: 0xfb8a, name: "string.is_usv_sequence" },
+    OpcodeName { opcode: 0xfb8b, name: "string.new_lossy_utf8" },
+    OpcodeName { opcode: 0xfb8c, name: "string.new_wtf8" },
+    OpcodeName { opcode: 0xfb8d, name: "string.encode_lossy_utf8" },
+    OpcodeName { opcode: 0xfb8e, name: "string.encode_wtf8" },
+    OpcodeName { opcode: 0xfb8f, name: "string.new_utf8_try" },
+    OpcodeName { opcode: 0xfb90, name: "string.as_wtf8" },
+    OpcodeName { opcode: 0xfb91, name: "stringview_wtf8.advance" },
+    OpcodeName { opcode: 0xfb92, name: "stringview_wtf8.encode_utf8" },
+    OpcodeName { opcode: 0xfb93, name: "stringview_wtf8.slice" },
+    OpcodeName { opcode: 0xfb94, name: "stringview_wtf8.encode_lossy_utf8" },
+    OpcodeName { opcode: 0xfb95, name: "stringview_wtf8.encode_wtf8" },
+    OpcodeName { opcode: 0xfb98, name: "string.as_wtf16" },
+    OpcodeName { opcode: 0xfb99, name: "stringview_wtf16.length" },
+    OpcodeName { opcode: 0xfb9a, name: "stringview_wtf16.get_codeunit" },
+    OpcodeName { opcode: 0xfb9b, name: "stringview_wtf16.encode" },
+    OpcodeName { opcode: 0xfb9c, name: "stringview_wtf16.slice" },
+    OpcodeName { opcode: 0xfba0, name: "string.as_iter" },
+    OpcodeName { opcode: 0xfba1, name: "stringview_iter.next" },
+    OpcodeName { opcode: 0xfba2, name: "stringview_iter.advance" },
+    OpcodeName { opcode: 0xfba3, name: "stringview_iter.rewind" },
+    OpcodeName { opcode: 0xfba4, name: "stringview_iter.slice" },
+    OpcodeName { opcode: 0xfba8, name: "string.compare" },
+    OpcodeName { opcode: 0xfba9, name: "string.from_code_point" },
+    OpcodeName { opcode: 0xfbaa, name: "string.hash" },
+    OpcodeName { opcode: 0xfbb0, name: "string.new_utf8_array" },
+    OpcodeName { opcode: 0xfbb1, name: "string.new_wtf16_array" },
+    OpcodeName { opcode: 0xfbb2, name: "string.encode_utf8_array" },
+    OpcodeName { opcode: 0xfbb3, name: "string.encode_wtf16_array" },
+    OpcodeName { opcode: 0xfbb4, name: "string.new_lossy_utf8_array" },
+    OpcodeName { opcode: 0xfbb5, name: "string.new_wtf8_array" },
+    OpcodeName { opcode: 0xfbb6, name: "string.encode_lossy_utf8_array" },
+    OpcodeName { opcode: 0xfbb7, name: "string.encode_wtf8_array" },
+    OpcodeName { opcode: 0xfbb8, name: "string.new_utf8_array_try" },
+];
+
 /// Имя операции по покрытым таблицам: «unknown» для префиксов,
 /// «invalid opcode» для прочих неизвестных (как OpcodeName эталона).
 pub fn opcode_name_of(opcode: u32) -> &'static str {
@@ -166,6 +255,7 @@ pub fn opcode_name_of(opcode: u32) -> &'static str {
         MISC_MEM_OPCODES,
         NUMERIC_OPCODES,
         SIGN_EXTENSION_OPCODES,
+        GC_OPCODES,
     ] {
         for entry in table {
             if entry.opcode == opcode {
@@ -193,6 +283,7 @@ mod tests {
             MISC_MEM_OPCODES,
             NUMERIC_OPCODES,
             SIGN_EXTENSION_OPCODES,
+            GC_OPCODES,
         ] {
             for entry in table {
                 assert_eq!(opcode_name_of(entry.opcode), entry.name, "{:#x}", entry.opcode);
@@ -210,6 +301,10 @@ mod tests {
         assert_eq!(opcode_name_of(0xfc08), "memory.init");
         assert_eq!(opcode_name_of(0xfc16), "i64.mul_wide_u");
         assert_eq!(opcode_name_of(0xc0), "i32.extend8_s");
+        assert_eq!(opcode_name_of(0xfb00), "struct.new");
+        assert_eq!(opcode_name_of(0xfb14), "ref.test");
+        assert_eq!(opcode_name_of(0xfb88), "string.concat");
+        assert_eq!(opcode_name_of(0xfbb8), "string.new_utf8_array_try");
     }
 
     /// Проверяет неизвестные и префиксные значения.
