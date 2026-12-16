@@ -77,6 +77,7 @@ pub mod transition_array_search;
 pub mod transitions_accessor;
 pub mod transition_array_sort;
 pub mod transition_array_search_details;
+pub mod prototype_info;
 pub mod thin_string;
 pub mod slots_heap;
 pub mod slots_mem;

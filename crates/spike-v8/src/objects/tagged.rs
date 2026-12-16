@@ -116,6 +116,20 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct AccessorPair;
 /// Маркёр типа WeakArrayList: слабый растущий список (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WeakArrayList;
+/// Маркёр типа LoadHandler: обработчик загрузки несуществующих свойств (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct LoadHandler;
+/// Маркёр типа ObjectBoilerplateDescription: описание литерального объекта (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct ObjectBoilerplateDescription;
+/// Маркёр объединения WeakArrayListOrZero (UnionOf<WeakArrayList, Zero> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WeakArrayListOrZero;
+/// Маркёр объединения FixedArrayOrZeroOrUndefined (UnionOf<FixedArray, Zero, Undefined> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct FixedArrayOrZeroOrUndefined;
+/// Маркёр объединения WeakArrayListOrUndefined (UnionOf<WeakArrayList, Undefined> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WeakArrayListOrUndefined;
+/// Маркёр объединения PrototypeSharedClosureInfoOrUndefined (UnionOf<PrototypeSharedClosureInfo, Undefined> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PrototypeSharedClosureInfoOrUndefined;
+/// Маркёр объединения LoadHandlerOrZero (UnionOf<LoadHandler, Zero> в эталоне).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct LoadHandlerOrZero;
 /// Маркёр типа Struct: абстрактная база структурных объектов (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Struct;
 /// Маркёр типа Tuple2: пара значений (класс — отдельный слой).
@@ -272,6 +286,13 @@ impl FieldTypeKind for NativeContext { const IS_SMI: bool = false; const IS_HEAP
 impl FieldTypeKind for JSCallable { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
 impl FieldTypeKind for FeedbackCellValue { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
 impl FieldTypeKind for PrototypeOrInitialMap { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for LoadHandler { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for ObjectBoilerplateDescription { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WeakArrayListOrZero { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for FixedArrayOrZeroOrUndefined { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for WeakArrayListOrUndefined { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for PrototypeSharedClosureInfoOrUndefined { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
+impl FieldTypeKind for LoadHandlerOrZero { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
 impl FieldTypeKind for Code { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for CodeWrapper { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for InstructionStream { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
