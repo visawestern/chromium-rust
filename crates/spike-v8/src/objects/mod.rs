@@ -173,6 +173,7 @@ pub mod fixed_double_array_new;
 pub mod primitive_array_alloc;
 pub mod fixed_array_with_filler;
 pub mod byte_array_new;
+pub mod raw_string_new;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
