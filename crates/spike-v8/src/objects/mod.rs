@@ -170,6 +170,7 @@ pub mod heap_number_new;
 pub mod free_list_fast_path;
 pub mod struct_alignment;
 pub mod fixed_double_array_new;
+pub mod primitive_array_alloc;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
