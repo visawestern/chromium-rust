@@ -117,6 +117,7 @@ pub mod map_updater_compose;
 pub mod map_updater_update;
 pub mod map_normalize;
 pub mod map_slow_properties;
+pub mod hash_table;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
