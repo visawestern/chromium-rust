@@ -6,8 +6,7 @@
 //! Зависимости: нет.
 //! Побочные эффекты: нет.
 //! Таблица сгенерирована из эталонного заголовка; 95 уникальных номеров
-//! 0xfeXX. Atomic-GC операции (FOREACH_ATOMIC_GC_OPCODE) остаются
-//! следующему слою.
+//! 0xfeXX, включая операции atomic-GC (FOREACH_ATOMIC_GC_OPCODE).
 //! Безопасности: unsafe нет.
 
 
@@ -132,6 +131,9 @@ mod tests {
         }
         assert_eq!(atomic_opcode_name_of(0xfe00), Some("memory.atomic.notify"));
         assert_eq!(atomic_opcode_name_of(0xfe10), Some("i32.atomic.load"));
+        // Atomic-GC операции входят в тот же префикс 0xfe.
+        assert_eq!(atomic_opcode_name_of(0xfe04), Some("pause"));
+        assert_eq!(atomic_opcode_name_of(0xfe5c), Some("struct.atomic.get"));
         assert_eq!(atomic_opcode_name_of(0xfd00), None);
         assert_eq!(atomic_opcode_name_of(0x00), None);
     }
