@@ -28,6 +28,15 @@ pub fn try_add_array_index_char(index: &mut u32, c: u16) -> bool {
     true
 }
 
+/// Добавляет цифру к integer index с проверкой безопасного предела
+/// (TryAddIntegerIndexChar): не больше kMaxSafeIntegerUint64.
+pub fn try_add_integer_index_char(index: &mut u64, c: u16) -> bool {
+    assert!(is_decimal_digit(c), "TryAddIntegerIndexChar: десятичная цифра");
+    let d = u64::from(c - b'0' as u16);
+    *index = (*index) * 10 + d;
+    *index <= super::string_hasher::K_MAX_SAFE_INTEGER_U64
+}
+
 /// Источник символов для StringToIndex (Stream эталона).
 pub trait CharacterSource {
     /// Следующий символ; источник обязан содержать символ.
@@ -61,16 +70,53 @@ impl CharacterSource for StringCharacterStream {
     }
 }
 
-/// Разбор массива-индекса из потока символов (StringToIndex в режиме
-/// kToArrayIndex): ведущий ноль допустим только единственным символом.
+/// Накопитель индекса StringToIndex (index_t эталона).
+pub trait IndexAccumulator: Copy {
+    /// Начальное значение из первой цифры.
+    fn from_digit(digit: u32) -> Self;
+
+    /// Добавляет цифру с проверкой предела; false при переполнении.
+    fn try_add(&mut self, c: u16) -> bool;
+}
+
+impl IndexAccumulator for u32 {
+    /// Начальное значение массива-индекса.
+    fn from_digit(digit: u32) -> Self {
+        digit
+    }
+
+    /// Добавляет цифру с пределом массива-индекса.
+    fn try_add(&mut self, c: u16) -> bool {
+        try_add_array_index_char(self, c)
+    }
+}
+
+impl IndexAccumulator for u64 {
+    /// Начальное значение integer index.
+    fn from_digit(digit: u32) -> Self {
+        u64::from(digit)
+    }
+
+    /// Добавляет цифру с пределом безопасного целого.
+    fn try_add(&mut self, c: u16) -> bool {
+        try_add_integer_index_char(self, c)
+    }
+}
+
+/// Разбор индекса из потока символов (StringToIndex): ведущий ноль
+/// допустим только единственным символом, дальше цифры с проверкой
+/// предела накопителя. Целевая платформа 64-битная, поэтому для
+/// integer index используется u64-ветка эталона.
 ///
 /// Вход: `source`. Выход: значение индекса или None.
-/// Зависимости: [`CharacterSource`], [`try_add_array_index_char`].
+/// Зависимости: [`CharacterSource`], [`IndexAccumulator`].
 /// Побочные эффекты: продвигает источник.
 ///
 /// # Safety
 /// Источник обязан быть валидным и непустым; требование безопасности.
-pub unsafe fn string_to_array_index_of<S: CharacterSource>(source: &mut S) -> Option<u32> {
+pub unsafe fn string_to_index_of<S: CharacterSource, I: IndexAccumulator>(
+    source: &mut S,
+) -> Option<I> {
     // SAFETY: контракт функции.
     let first = unsafe { source.next_char() };
     if first == b'0' as u16 {
@@ -78,13 +124,13 @@ pub unsafe fn string_to_array_index_of<S: CharacterSource>(source: &mut S) -> Op
         return if unsafe { source.has_more() } {
             None
         } else {
-            Some(0)
+            Some(I::from_digit(0))
         };
     }
     if !is_decimal_digit(first) {
         return None;
     }
-    let mut index = (first - b'0' as u16) as u32;
+    let mut index = I::from_digit((first - b'0' as u16) as u32);
     // SAFETY: контракт функции.
     while unsafe { source.has_more() } {
         // SAFETY: контракт функции.
@@ -92,11 +138,35 @@ pub unsafe fn string_to_array_index_of<S: CharacterSource>(source: &mut S) -> Op
         if !is_decimal_digit(c) {
             return None;
         }
-        if !try_add_array_index_char(&mut index, c) {
+        if !index.try_add(c) {
             return None;
         }
     }
     Some(index)
+}
+
+/// Разбор массива-индекса (режим kToArrayIndex).
+///
+/// Вход: `source`. Выход: u32-индекс или None.
+/// Зависимости: [`string_to_index_of`]. Побочные эффекты: см. там.
+///
+/// # Safety
+/// Источник обязан быть валидным и непустым; требование безопасности.
+pub unsafe fn string_to_array_index_of<S: CharacterSource>(source: &mut S) -> Option<u32> {
+    // SAFETY: контракт функции.
+    unsafe { string_to_index_of::<S, u32>(source) }
+}
+
+/// Разбор integer index (режим kToIntegerIndex).
+///
+/// Вход: `source`. Выход: u64-индекс или None.
+/// Зависимости: [`string_to_index_of`]. Побочные эффекты: см. там.
+///
+/// # Safety
+/// Источник обязан быть валидным и непустым; требование безопасности.
+pub unsafe fn string_to_integer_index_of<S: CharacterSource>(source: &mut S) -> Option<u64> {
+    // SAFETY: контракт функции.
+    unsafe { string_to_index_of::<S, u64>(source) }
 }
 
 /// Исход решения AsArrayIndex по хеш-полю.
@@ -130,7 +200,7 @@ pub fn array_index_outcome_of(raw_hash_field: u32) -> ArrayIndexOutcome {
 
 /// Исход SlowAsArrayIndex по длине.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SlowArrayIndexOutcome {
+pub enum SlowIndexOutcome {
     /// Длина не больше кешируемой: нужен EnsureRawHash.
     NeedsHash,
     /// Длина вне диапазона: не индекс.
@@ -140,14 +210,25 @@ pub enum SlowArrayIndexOutcome {
 }
 
 /// Решение SlowAsArrayIndex по длине строки.
-pub const fn slow_array_index_outcome_of(length: u32) -> SlowArrayIndexOutcome {
+pub const fn slow_array_index_outcome_of(length: u32) -> SlowIndexOutcome {
     if length <= K_MAX_CACHED_ARRAY_INDEX_LENGTH as u32 {
-        return SlowArrayIndexOutcome::NeedsHash;
+        return SlowIndexOutcome::NeedsHash;
     }
     if length == 0 || length > K_MAX_ARRAY_INDEX_SIZE {
-        return SlowArrayIndexOutcome::NotIndex;
+        return SlowIndexOutcome::NotIndex;
     }
-    SlowArrayIndexOutcome::Parse
+    SlowIndexOutcome::Parse
+}
+
+/// Решение SlowAsIntegerIndex по длине строки (предел 16).
+pub const fn slow_integer_index_outcome_of(length: u32) -> SlowIndexOutcome {
+    if length <= K_MAX_CACHED_ARRAY_INDEX_LENGTH as u32 {
+        return SlowIndexOutcome::NeedsHash;
+    }
+    if length == 0 || length > super::name::K_MAX_INTEGER_INDEX_SIZE {
+        return SlowIndexOutcome::NotIndex;
+    }
+    SlowIndexOutcome::Parse
 }
 
 /// AsArrayIndex эталона: кеш хеш-поля, отказ для вычисленного не-индекса,
@@ -175,20 +256,65 @@ pub unsafe fn as_array_index_of(
             // SAFETY: контракт функции.
             let string_length = unsafe { length(string) };
             match slow_array_index_outcome_of(string_length) {
-                SlowArrayIndexOutcome::NeedsHash => {
+                SlowIndexOutcome::NeedsHash => {
                     let field = ensure_raw_hash();
                     if !is_integer_index(field) {
                         return None;
                     }
                     Some(decode_array_index_from_hash_field(field))
                 }
-                SlowArrayIndexOutcome::NotIndex => None,
-                SlowArrayIndexOutcome::Parse => {
+                SlowIndexOutcome::NotIndex => None,
+                SlowIndexOutcome::Parse => {
                     let mut stream = StringCharacterStream::new();
                     // SAFETY: контракт функции.
                     unsafe { stream.reset(string, 0) };
                     // SAFETY: контракт функции.
                     unsafe { string_to_array_index_of(&mut stream) }
+                }
+            }
+        }
+    }
+}
+
+/// AsIntegerIndex эталона: кеш хеш-поля, отказ для вычисленного
+/// не-индекса, иначе SlowAsIntegerIndex (EnsureRawHash при короткой
+/// строке или разбор потока с пределом безопасного целого).
+///
+/// Вход: `string`; `ensure_raw_hash` (вычисление хеша слоем вызывающего).
+/// Выход: значение индекса u64 или None.
+/// Зависимости: [`array_index_outcome_of`], [`slow_integer_index_outcome_of`],
+/// [`StringCharacterStream`], [`string_to_integer_index_of`], [`raw_hash_field`].
+/// Побочные эффекты: вызывает `ensure_raw_hash`; паника для внешних строк.
+///
+/// # Safety
+/// Строка и части обязаны быть валидными String; требование безопасности.
+pub unsafe fn as_integer_index_of(
+    string: Tagged<String>,
+    ensure_raw_hash: &impl Fn() -> u32,
+) -> Option<u64> {
+    // SAFETY: контракт функции.
+    let field = unsafe { raw_hash_field(string.unchecked_cast()) };
+    match array_index_outcome_of(field) {
+        ArrayIndexOutcome::Cached { index } => Some(u64::from(index)),
+        ArrayIndexOutcome::NotIndex => None,
+        ArrayIndexOutcome::Slow => {
+            // SAFETY: контракт функции.
+            let string_length = unsafe { length(string) };
+            match slow_integer_index_outcome_of(string_length) {
+                SlowIndexOutcome::NeedsHash => {
+                    let field = ensure_raw_hash();
+                    if !is_integer_index(field) {
+                        return None;
+                    }
+                    Some(u64::from(decode_array_index_from_hash_field(field)))
+                }
+                SlowIndexOutcome::NotIndex => None,
+                SlowIndexOutcome::Parse => {
+                    let mut stream = StringCharacterStream::new();
+                    // SAFETY: контракт функции.
+                    unsafe { stream.reset(string, 0) };
+                    // SAFETY: контракт функции.
+                    unsafe { string_to_integer_index_of(&mut stream) }
                 }
             }
         }
@@ -257,6 +383,18 @@ mod tests {
         }
     }
 
+    /// Разбирает integer index из ASCII-байтов.
+    fn parse_integer(bytes: &[u8]) -> Option<u64> {
+        let chars = bytes.iter().map(|b| u16::from(*b)).collect::<Vec<_>>();
+        assert!(!chars.is_empty(), "тестовый поток непуст");
+        let mut source = SliceSource {
+            chars: &chars,
+            position: 0,
+        };
+        // SAFETY: источник валиден и непуст.
+        unsafe { string_to_integer_index_of(&mut source) }
+    }
+
     /// Разбирает индекс из ASCII-байтов.
     fn parse(bytes: &[u8]) -> Option<u32> {
         let chars = bytes.iter().map(|b| u16::from(*b)).collect::<Vec<_>>();
@@ -313,11 +451,80 @@ mod tests {
     /// Проверяет ветви SlowAsArrayIndex по длине.
     #[test]
     fn slow_outcome() {
-        assert_eq!(slow_array_index_outcome_of(0), SlowArrayIndexOutcome::NeedsHash);
-        assert_eq!(slow_array_index_outcome_of(7), SlowArrayIndexOutcome::NeedsHash);
-        assert_eq!(slow_array_index_outcome_of(8), SlowArrayIndexOutcome::Parse);
-        assert_eq!(slow_array_index_outcome_of(10), SlowArrayIndexOutcome::Parse);
-        assert_eq!(slow_array_index_outcome_of(11), SlowArrayIndexOutcome::NotIndex);
+        assert_eq!(slow_array_index_outcome_of(0), SlowIndexOutcome::NeedsHash);
+        assert_eq!(slow_array_index_outcome_of(7), SlowIndexOutcome::NeedsHash);
+        assert_eq!(slow_array_index_outcome_of(8), SlowIndexOutcome::Parse);
+        assert_eq!(slow_array_index_outcome_of(10), SlowIndexOutcome::Parse);
+        assert_eq!(slow_array_index_outcome_of(11), SlowIndexOutcome::NotIndex);
+    }
+
+    /// Проверяет разбор integer index: 64-битное значение и предел
+    /// безопасного целого.
+    #[test]
+    fn string_to_integer_index() {
+        assert_eq!(parse_integer(b"123"), Some(123));
+        assert_eq!(parse_integer(b"0"), Some(0));
+        assert_eq!(parse_integer(b"01"), None);
+        assert_eq!(parse_integer(b"1a"), None);
+        assert_eq!(parse_integer(b"9007199254740991"), Some(9_007_199_254_740_991));
+        assert_eq!(parse_integer(b"9007199254740992"), None);
+        let mut index = 900_719_925_474_099u64;
+        assert!(!try_add_integer_index_char(&mut index, u16::from(b'2')));
+        let mut index = 900_719_925_474_099u64;
+        assert!(try_add_integer_index_char(&mut index, u16::from(b'1')));
+        assert_eq!(index, 9_007_199_254_740_991);
+    }
+
+    /// Проверяет ветви SlowAsIntegerIndex по длине (предел 16).
+    #[test]
+    fn slow_integer_outcome() {
+        assert_eq!(slow_integer_index_outcome_of(0), SlowIndexOutcome::NeedsHash);
+        assert_eq!(slow_integer_index_outcome_of(7), SlowIndexOutcome::NeedsHash);
+        assert_eq!(slow_integer_index_outcome_of(8), SlowIndexOutcome::Parse);
+        assert_eq!(slow_integer_index_outcome_of(16), SlowIndexOutcome::Parse);
+        assert_eq!(slow_integer_index_outcome_of(17), SlowIndexOutcome::NotIndex);
+    }
+
+    /// Проверяет полный AsIntegerIndex: кеш, отказ и обе ветки медленного
+    /// пути.
+    #[test]
+    fn as_integer_index() {
+        with_string(make_array_index_hash(42, 2), b"42", |string| {
+            // SAFETY: строка в валидном буфере.
+            unsafe {
+                assert_eq!(
+                    as_integer_index_of(string, &|| panic!("EnsureRawHash не нужен")),
+                    Some(42)
+                );
+            }
+        });
+        with_string(create_hash_field_value(0x1234, HashFieldType::Hash), b"ab", |string| {
+            // SAFETY: строка в валидном буфере.
+            unsafe {
+                assert_eq!(
+                    as_integer_index_of(string, &|| panic!("EnsureRawHash не нужен")),
+                    None
+                );
+            }
+        });
+        with_string(K_EMPTY_HASH_FIELD, b"123", |string| {
+            // SAFETY: строка в валидном буфере.
+            unsafe {
+                assert_eq!(
+                    as_integer_index_of(string, &|| make_array_index_hash(123, 3)),
+                    Some(123)
+                );
+            }
+        });
+        with_string(K_EMPTY_HASH_FIELD, b"1234567890123456", |string| {
+            // SAFETY: строка в валидном буфере.
+            unsafe {
+                assert_eq!(
+                    as_integer_index_of(string, &|| panic!("для длинной строки разбор потоком")),
+                    Some(1_234_567_890_123_456)
+                );
+            }
+        });
     }
 
     /// Проверяет полный AsArrayIndex: кеш без EnsureRawHash, отказ для
