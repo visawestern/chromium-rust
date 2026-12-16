@@ -75,12 +75,9 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WeakArrayList: слабый растущий список (класс — отдельный слой)."] pub struct WeakArrayList;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа LoadHandler: обработчик загрузки несуществующих свойств (класс — отдельный слой)."] pub struct LoadHandler;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ObjectBoilerplateDescription: описание литерального объекта (класс — отдельный слой)."] pub struct ObjectBoilerplateDescription;
-/// Маркёр типа ArrayBoilerplateDescription: описание литерального массива (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct ArrayBoilerplateDescription;
-/// Маркёр типа RegExpBoilerplateDescription: описание литерала регулярки (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct RegExpBoilerplateDescription;
-/// Маркёр типа ClassBoilerplate: шаблон класса литерала (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct ClassBoilerplate;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ArrayBoilerplateDescription: описание литерального массива (класс — отдельный слой)."] pub struct ArrayBoilerplateDescription;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа RegExpBoilerplateDescription: описание литерала регулярки (класс — отдельный слой)."] pub struct RegExpBoilerplateDescription;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ClassBoilerplate: шаблон класса литерала (класс — отдельный слой)."] pub struct ClassBoilerplate;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения WeakArrayListOrZero (UnionOf<WeakArrayList, Zero> в эталоне)."] pub struct WeakArrayListOrZero;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения FixedArrayOrZeroOrUndefined (UnionOf<FixedArray, Zero, Undefined> в эталоне)."] pub struct FixedArrayOrZeroOrUndefined;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения WeakArrayListOrUndefined (UnionOf<WeakArrayList, Undefined> в эталоне)."] pub struct WeakArrayListOrUndefined;
@@ -124,18 +121,12 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа TemplateInfo: база API-шаблонов с серийным номером (класс — отдельный слой)."] pub struct TemplateInfo;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа TemplateInfoWithProperties: база шаблонов со свойствами (класс — отдельный слой)."] pub struct TemplateInfoWithProperties;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FunctionTemplateInfo: шаблон функции API (класс — отдельный слой)."] pub struct FunctionTemplateInfo;
-/// Маркёр типа FunctionTemplateRareData: редкие поля шаблона функции (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct FunctionTemplateRareData;
-/// Маркёр типа ObjectTemplateInfo: шаблон объекта API (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct ObjectTemplateInfo;
-/// Маркёр типа DictionaryTemplateInfo: шаблон словаря API (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct DictionaryTemplateInfo;
-/// Маркёр типа ArrayList: список API-коллекций (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct ArrayList;
-/// Маркёр объединения ArrayListOrUndefined (UnionOf<ArrayList, Undefined> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct ArrayListOrUndefined;
-/// Маркёр объединения StringOrUndefined (UnionOf<String, Undefined> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct StringOrUndefined;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FunctionTemplateRareData: редкие поля шаблона функции (класс — отдельный слой)."] pub struct FunctionTemplateRareData;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ObjectTemplateInfo: шаблон объекта API (класс — отдельный слой)."] pub struct ObjectTemplateInfo;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа DictionaryTemplateInfo: шаблон словаря API (класс — отдельный слой)."] pub struct DictionaryTemplateInfo;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ArrayList: список API-коллекций (класс — отдельный слой)."] pub struct ArrayList;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения ArrayListOrUndefined (UnionOf<ArrayList, Undefined> в эталоне)."] pub struct ArrayListOrUndefined;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения StringOrUndefined (UnionOf<String, Undefined> в эталоне)."] pub struct StringOrUndefined;
 /// Маркёр объединения UndefinedOrObjectTemplateInfo (UnionOf<Undefined, ObjectTemplateInfo> в эталоне).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct UndefinedOrObjectTemplateInfo;
 /// Маркёр объединения UndefinedOrFunctionTemplateInfo (UnionOf<Undefined, FunctionTemplateInfo> в эталоне).
@@ -204,6 +195,12 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения AbstractCode (Union<Code, BytecodeArray> в эталоне, не настоящий объект)."] pub struct AbstractCode;
 /// Маркёр типа WeakFixedArray: массив слабых ссылок (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WeakFixedArray;
+/// Маркёр типа WeakHomomorphicFixedArray: гомоморфный слабый кеш Wasm (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WeakHomomorphicFixedArray;
+/// Маркёр типа TrustedWeakFixedArray: слабый массив в доверенном пространстве (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct TrustedWeakFixedArray;
+/// Маркёр типа ProtectedWeakFixedArray: защищённый слабый массив доверенных объектов (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct ProtectedWeakFixedArray;
 /// Маркёр типа NameToIndexHashTable: хэш-таблица имён в индекс (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct NameToIndexHashTable;
 /// Маркёр типа ScopeInfo: информация области видимости (класс — отдельный слой).
@@ -316,6 +313,9 @@ impl FieldTypeKind for PropertiesOrHash { const IS_SMI: bool = false; const IS_H
 impl FieldTypeKind for PropertyArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for AbstractCode { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
 impl FieldTypeKind for WeakFixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WeakHomomorphicFixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for TrustedWeakFixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for ProtectedWeakFixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for TransitionArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for EnumCache { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for FixedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
