@@ -42,6 +42,119 @@ pub const K_GENERIC_KIND_MASK: u32 = K_PAYLOAD_MASK | K_REF_TYPE_KIND_MASK | K_T
 /// Маска числового вида (обобщённый вид и shared).
 pub const K_NUMERIC_KIND_MASK: u32 = K_GENERIC_KIND_MASK | K_IS_SHARED_MASK;
 
+/// Extra-биты numeric-вида: numeric-типы считаются shared.
+pub const K_NUMERIC_EXTRA_BITS: u32 = K_IS_SHARED_MASK;
+
+/// Вид обобщённого типа (GenericKind эталона): номер StandardType в payload
+/// плюс extra-биты.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GenericKind(u32);
+
+impl GenericKind {
+    /// Вид из сырого поля.
+    pub const fn from_raw(raw: u32) -> Self {
+        Self(raw)
+    }
+
+    /// Сырое значение.
+    pub const fn raw(self) -> u32 {
+        self.0
+    }
+
+    /// Значение вида: стандартный индекс в payload и extra-биты.
+    const fn new(standard_index: u32, extra_bits: u32) -> Self {
+        Self((standard_index << K_PAYLOAD_SHIFT) | extra_bits)
+    }
+
+    /// void (sentinel).
+    pub const K_VOID: Self = Self::new(0, K_HAS_INDEX_OR_SENTINEL_MASK);
+    /// top (sentinel).
+    pub const K_TOP: Self = Self::new(1, K_HAS_INDEX_OR_SENTINEL_MASK);
+    /// bottom (sentinel).
+    pub const K_BOTTOM: Self = Self::new(2, K_HAS_INDEX_OR_SENTINEL_MASK);
+    /// extern string.
+    pub const K_EXTERN_STRING: Self = Self::new(3, K_IS_REF_MASK);
+    /// nocont.
+    pub const K_NO_CONT: Self = Self::new(4, K_IS_REF_MASK | (RefTypeKind::Cont.as_raw() << K_REF_TYPE_KIND_SHIFT));
+    /// noexn.
+    pub const K_NO_EXN: Self = Self::new(5, K_IS_REF_MASK);
+    /// noextern.
+    pub const K_NO_EXTERN: Self = Self::new(6, K_IS_REF_MASK);
+    /// nofunc.
+    pub const K_NO_FUNC: Self = Self::new(7, K_IS_REF_MASK | (RefTypeKind::Function.as_raw() << K_REF_TYPE_KIND_SHIFT));
+    /// nowaitqueue.
+    pub const K_NO_WAITQUEUE: Self = Self::new(8, K_IS_REF_MASK);
+    /// none.
+    pub const K_NONE: Self = Self::new(9, K_IS_REF_MASK);
+    /// func.
+    pub const K_FUNC: Self = Self::new(10, K_IS_REF_MASK | (RefTypeKind::Function.as_raw() << K_REF_TYPE_KIND_SHIFT));
+    /// any.
+    pub const K_ANY: Self = Self::new(11, K_IS_REF_MASK);
+    /// extern.
+    pub const K_EXTERN: Self = Self::new(12, K_IS_REF_MASK);
+    /// exn.
+    pub const K_EXN: Self = Self::new(13, K_IS_REF_MASK);
+    /// cont.
+    pub const K_CONT: Self = Self::new(14, K_IS_REF_MASK | (RefTypeKind::Cont.as_raw() << K_REF_TYPE_KIND_SHIFT));
+    /// waitqueue.
+    pub const K_WAITQUEUE: Self = Self::new(15, K_IS_REF_MASK);
+    /// eq.
+    pub const K_EQ: Self = Self::new(16, K_IS_REF_MASK);
+    /// i31.
+    pub const K_I31: Self = Self::new(17, K_IS_REF_MASK);
+    /// struct.
+    pub const K_STRUCT: Self = Self::new(18, K_IS_REF_MASK | (RefTypeKind::Struct.as_raw() << K_REF_TYPE_KIND_SHIFT));
+    /// array.
+    pub const K_ARRAY: Self = Self::new(19, K_IS_REF_MASK | (RefTypeKind::Array.as_raw() << K_REF_TYPE_KIND_SHIFT));
+    /// string.
+    pub const K_STRING: Self = Self::new(20, K_IS_REF_MASK);
+    /// stringview_wtf8.
+    pub const K_STRING_VIEW_WTF8: Self = Self::new(21, K_IS_REF_MASK);
+    /// stringview_wtf16.
+    pub const K_STRING_VIEW_WTF16: Self = Self::new(22, K_IS_REF_MASK);
+    /// stringview_iter.
+    pub const K_STRING_VIEW_ITER: Self = Self::new(23, K_IS_REF_MASK);
+}
+
+/// Числовой вид (NumericKind эталона): StandardType в payload плюс
+/// shared-бит.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NumericKind(u32);
+
+impl NumericKind {
+    /// Вид из сырого поля.
+    pub const fn from_raw(raw: u32) -> Self {
+        Self(raw)
+    }
+
+    /// Сырое значение.
+    pub const fn raw(self) -> u32 {
+        self.0
+    }
+
+    /// Значение вида: стандартный индекс и shared-extra-бит.
+    const fn new(standard_index: u32) -> Self {
+        Self((standard_index << K_PAYLOAD_SHIFT) | K_NUMERIC_EXTRA_BITS)
+    }
+
+    /// i32.
+    pub const K_I32: Self = Self::new(24);
+    /// i64.
+    pub const K_I64: Self = Self::new(25);
+    /// f32.
+    pub const K_F32: Self = Self::new(26);
+    /// f64.
+    pub const K_F64: Self = Self::new(27);
+    /// v128.
+    pub const K_S128: Self = Self::new(28);
+    /// i8.
+    pub const K_I8: Self = Self::new(29);
+    /// i16.
+    pub const K_I16: Self = Self::new(30);
+    /// f16.
+    pub const K_F16: Self = Self::new(31);
+}
+
 /// Грубая классификация ValueType (TypeKind эталона).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TypeKind {
@@ -229,6 +342,59 @@ impl ValueType {
         ))
     }
 
+    /// Обобщённый вид (DCHECK is_generic как assert).
+    pub const fn generic_kind(self) -> GenericKind {
+        assert!(self.is_generic(), "ValueType: generic_kind только для generic");
+        GenericKind::from_raw(self.bit_field & K_GENERIC_KIND_MASK)
+    }
+
+    /// Числовой вид (DCHECK is_numeric как assert).
+    pub const fn numeric_kind(self) -> NumericKind {
+        assert!(self.is_numeric(), "ValueType: numeric_kind только для numeric");
+        NumericKind::from_raw(self.bit_field & K_NUMERIC_KIND_MASK)
+    }
+
+    /// bottom ли тип.
+    pub const fn is_bottom(self) -> bool {
+        (self.bit_field & K_GENERIC_KIND_MASK) == GenericKind::K_BOTTOM.raw()
+    }
+
+    /// top ли тип.
+    pub const fn is_top(self) -> bool {
+        (self.bit_field & K_GENERIC_KIND_MASK) == GenericKind::K_TOP.raw()
+    }
+
+    /// void ли тип.
+    pub const fn is_void(self) -> bool {
+        (self.bit_field & K_GENERIC_KIND_MASK) == GenericKind::K_VOID.raw()
+    }
+
+    /// none или bottom ли тип.
+    pub const fn is_none_or_bottom(self) -> bool {
+        let bits = self.bit_field & K_GENERIC_KIND_MASK;
+        bits == GenericKind::K_NONE.raw() || bits == GenericKind::K_BOTTOM.raw()
+    }
+
+    /// Один из string view-типов.
+    pub const fn is_string_view(self) -> bool {
+        let bits = self.bit_field & K_GENERIC_KIND_MASK;
+        bits == GenericKind::K_STRING_VIEW_WTF8.raw()
+            || bits == GenericKind::K_STRING_VIEW_WTF16.raw()
+            || bits == GenericKind::K_STRING_VIEW_ITER.raw()
+    }
+
+    /// Упакованный числовой тип (i8/i16/f16).
+    pub const fn is_packed(self) -> bool {
+        self.bit_field == NumericKind::K_I8.raw()
+            || self.bit_field == NumericKind::K_I16.raw()
+            || self.bit_field == NumericKind::K_F16.raw()
+    }
+
+    /// Ссылка ровно на данный обобщённый вид.
+    pub const fn is_reference_to(self, type_kind: GenericKind) -> bool {
+        self.is_abstract_ref() && self.generic_kind().raw() == type_kind.raw()
+    }
+
     /// Значение payload (DCHECK без индекса как assert для standard_type).
     pub const fn payload(self) -> u32 {
         decode_field(self.bit_field, K_PAYLOAD_SHIFT, K_PAYLOAD_SIZE)
@@ -308,6 +474,54 @@ mod tests {
         assert_eq!(non_nullable.exactness(), Exactness::Inexact);
         assert_eq!(non_nullable.is_shared(), SharedFlag::Unshared);
         assert_eq!(non_nullable.ref_type_kind(), RefTypeKind::Other);
+    }
+
+    /// Проверяет таблицу GenericKind: порядок StandardType и extra-биты.
+    #[test]
+    fn generic_kind_table() {
+        assert_eq!(GenericKind::K_VOID.raw(), 0x002);
+        assert_eq!(GenericKind::K_TOP.raw(), 0x102);
+        assert_eq!(GenericKind::K_BOTTOM.raw(), 0x202);
+        assert_eq!(GenericKind::K_FUNC.raw(), 0xA21);
+        assert_eq!(GenericKind::K_STRUCT.raw(), 0x1241);
+        assert_eq!(GenericKind::K_ARRAY.raw(), 0x1361);
+        assert_eq!(GenericKind::K_CONT.raw(), 0xE81);
+        assert_eq!(GenericKind::K_STRING.raw(), 0x1401);
+        let struct_ref = ValueType::from_bits(GenericKind::K_STRUCT.raw());
+        assert!(struct_ref.is_reference_to(GenericKind::K_STRUCT));
+        assert!(!struct_ref.is_reference_to(GenericKind::K_ARRAY));
+        assert_eq!(struct_ref.generic_kind(), GenericKind::K_STRUCT);
+    }
+
+    /// Проверяет предикаты обобщённых видов.
+    #[test]
+    fn generic_predicates() {
+        assert!(ValueType::from_bits(GenericKind::K_VOID.raw()).is_void());
+        assert!(ValueType::from_bits(GenericKind::K_TOP.raw()).is_top());
+        assert!(ValueType::from_bits(GenericKind::K_BOTTOM.raw()).is_bottom());
+        assert!(ValueType::from_bits(GenericKind::K_BOTTOM.raw()).is_none_or_bottom());
+        assert!(!ValueType::from_bits(GenericKind::K_TOP.raw()).is_none_or_bottom());
+        for kind in [
+            GenericKind::K_STRING_VIEW_WTF8,
+            GenericKind::K_STRING_VIEW_WTF16,
+            GenericKind::K_STRING_VIEW_ITER,
+        ] {
+            assert!(ValueType::from_bits(kind.raw()).is_string_view());
+        }
+        assert!(!ValueType::from_bits(GenericKind::K_STRING.raw()).is_string_view());
+    }
+
+    /// Проверяет таблицу NumericKind и packed-предикат.
+    #[test]
+    fn numeric_kind_table() {
+        assert_eq!(NumericKind::K_I32.raw(), 0x1810);
+        assert_eq!(NumericKind::K_I64.raw(), 0x1910);
+        assert_eq!(NumericKind::K_F16.raw(), 0x1F10);
+        assert_eq!(ValueType::from_bits(NumericKind::K_I32.raw()).numeric_kind(), NumericKind::K_I32);
+        for kind in [NumericKind::K_I8, NumericKind::K_I16, NumericKind::K_F16] {
+            assert!(ValueType::from_bits(kind.raw()).is_packed());
+        }
+        assert!(!ValueType::from_bits(NumericKind::K_I32.raw()).is_packed());
     }
 
     /// Проверяет DCHECK: nullability требует is_ref.
