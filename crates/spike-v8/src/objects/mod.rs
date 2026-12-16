@@ -176,6 +176,7 @@ pub mod byte_array_new;
 pub mod raw_string_new;
 pub mod free_list_category_link;
 pub mod string_table_lookup;
+pub mod string_table_capacity;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
