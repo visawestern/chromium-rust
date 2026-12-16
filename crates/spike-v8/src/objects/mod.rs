@@ -182,6 +182,7 @@ pub mod string_table_data;
 pub mod string_table_memory;
 pub mod seq_one_byte_string_new;
 pub mod seq_two_byte_string_new;
+pub mod string_table_print;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
