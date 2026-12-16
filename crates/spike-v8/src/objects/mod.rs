@@ -107,6 +107,7 @@ pub mod backing_store;
 pub mod js_array_buffer_setup;
 pub mod js_typed_array_detach;
 pub mod map_updater;
+pub mod map_updater_steps;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
