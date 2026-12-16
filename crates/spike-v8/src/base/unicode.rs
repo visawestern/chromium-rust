@@ -151,6 +151,30 @@ pub fn utf8_encode_at(
     }
 }
 
+/// Есть ли непарный суррогат (Utf16::HasUnpairedSurrogate): эквивалент
+/// отрицания simdutf::validate_utf16. Свинцовый суррогат обязан иметь
+/// хвостовой следом, хвостовой без свинцового недопустим.
+pub fn has_unpaired_surrogate_of(code_units: &[u16]) -> bool {
+    let mut index = 0usize;
+    while index < code_units.len() {
+        let c = i32::from(code_units[index]);
+        if is_lead_surrogate(c) {
+            if index + 1 < code_units.len()
+                && is_trail_surrogate(i32::from(code_units[index + 1]))
+            {
+                index += 2;
+                continue;
+            }
+            return true;
+        }
+        if is_trail_surrogate(c) {
+            return true;
+        }
+        index += 1;
+    }
+    false
+}
+
 /// Допустимая ли кодовая точка (Utf8::IsValidCharacter): не суррогат,
 /// не noncharacter и не замена.
 pub const fn is_valid_character(c: u32) -> bool {
@@ -176,6 +200,20 @@ mod tests {
         assert!(is_surrogate_pair(0xD83D, 0xDE00));
         assert!(!is_surrogate_pair(0xDE00, 0xD83D));
         assert_eq!(combine_surrogate_pair(0xD83D, 0xDE00), 0x1F600);
+    }
+
+    /// Проверяет поиск непарных суррогатов: пары, одиночные свинцовые и
+    /// хвостовые, а также обычные коды.
+    #[test]
+    fn unpaired_surrogate() {
+        assert!(!has_unpaired_surrogate_of(&[]));
+        assert!(!has_unpaired_surrogate_of(&[0x41, 0x4F60]));
+        assert!(!has_unpaired_surrogate_of(&[0xD83D, 0xDE00]));
+        assert!(has_unpaired_surrogate_of(&[0xD83D]));
+        assert!(has_unpaired_surrogate_of(&[0xDE00]));
+        assert!(has_unpaired_surrogate_of(&[0xD83D, 0x41]));
+        assert!(has_unpaired_surrogate_of(&[0x41, 0xDE00]));
+        assert!(has_unpaired_surrogate_of(&[0xD83D, 0xD83D, 0xDE00]));
     }
 
     /// Проверяет длину UTF-8 одного кодового юнита с учётом предыдущего.
