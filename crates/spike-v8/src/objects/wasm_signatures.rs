@@ -6,8 +6,7 @@
 //! Зависимости: [`super::wasm_value_type`],
 //! [`super::wasm_function_signature`].
 //! Побочные эффекты: нет.
-//! Покрыт не-SIMD подсписок (48 записей); SIMD-сигнатуры
-//! (FOREACH_SIMD_SIGNATURE) остаются следующему слою. Маппинг kWasm-имён:
+//! Покрыты не-SIMD (48 записей) и SIMD (11 записей) подсписки. Маппинг kWasm-имён:
 //! числовые примитивы, anyref/eqref/funcref как nullable unshared,
 //! kWasmVoid как sentinel void.
 //! Безопасности: unsafe нет.
@@ -79,6 +78,21 @@ pub const SIGNATURES: &[SignatureEntry] = &[
     SignatureEntry { name: "v_v", types: &[ValueType::from_bits(GenericKind::K_VOID.raw())] },
 ];
 
+/// SIMD-сигнатуры (FOREACH_SIMD_SIGNATURE): v128 как числовой примитив.
+pub const SIMD_SIGNATURES: &[SignatureEntry] = &[
+    SignatureEntry { name: "s_s", types: &[ValueType::primitive(NumericKind::K_S128), ValueType::primitive(NumericKind::K_S128)] },
+    SignatureEntry { name: "s_f", types: &[ValueType::primitive(NumericKind::K_S128), ValueType::primitive(NumericKind::K_F32)] },
+    SignatureEntry { name: "s_d", types: &[ValueType::primitive(NumericKind::K_S128), ValueType::primitive(NumericKind::K_F64)] },
+    SignatureEntry { name: "s_ss", types: &[ValueType::primitive(NumericKind::K_S128), ValueType::primitive(NumericKind::K_S128), ValueType::primitive(NumericKind::K_S128)] },
+    SignatureEntry { name: "s_i", types: &[ValueType::primitive(NumericKind::K_S128), ValueType::primitive(NumericKind::K_I32)] },
+    SignatureEntry { name: "s_l", types: &[ValueType::primitive(NumericKind::K_S128), ValueType::primitive(NumericKind::K_I64)] },
+    SignatureEntry { name: "s_si", types: &[ValueType::primitive(NumericKind::K_S128), ValueType::primitive(NumericKind::K_S128), ValueType::primitive(NumericKind::K_I32)] },
+    SignatureEntry { name: "i_s", types: &[ValueType::primitive(NumericKind::K_I32), ValueType::primitive(NumericKind::K_S128)] },
+    SignatureEntry { name: "v_is", types: &[ValueType::from_bits(GenericKind::K_VOID.raw()), ValueType::primitive(NumericKind::K_I32), ValueType::primitive(NumericKind::K_S128)] },
+    SignatureEntry { name: "s_sss", types: &[ValueType::primitive(NumericKind::K_S128), ValueType::primitive(NumericKind::K_S128), ValueType::primitive(NumericKind::K_S128), ValueType::primitive(NumericKind::K_S128)] },
+    SignatureEntry { name: "s_is", types: &[ValueType::primitive(NumericKind::K_S128), ValueType::primitive(NumericKind::K_I32), ValueType::primitive(NumericKind::K_S128)] },
+];
+
 /// Строит FunctionSignature по записи: void-возврат даёт ноль возвратов,
 /// иначе первый тип — возврат; число параметров всегда len − 1.
 pub fn function_signature_of(entry: &SignatureEntry) -> FunctionSignature {
@@ -95,7 +109,7 @@ pub fn function_signature_of(entry: &SignatureEntry) -> FunctionSignature {
 #[cfg(test)]
 mod tests {
     use super::super::wasm_signatures::*;
-    use super::super::wasm_value_type::ValueType;
+    use super::super::wasm_value_type::{NumericKind, ValueType};
 
     /// Находит запись по имени.
     fn entry(name: &str) -> &'static SignatureEntry {
@@ -132,6 +146,25 @@ mod tests {
             i_d.get_param(0),
             ValueType::primitive(super::super::wasm_value_type::NumericKind::K_F64)
         );
+    }
+
+    /// Проверяет SIMD-сигнатуры: число, согласованность и s_s/v_is.
+    #[test]
+    fn simd_signatures() {
+        assert_eq!(SIMD_SIGNATURES.len(), 11);
+        for entry in SIGNATURES.iter().chain(SIMD_SIGNATURES) {
+            let signature = function_signature_of(entry);
+            assert_eq!(signature.parameter_count(), entry.types.len() - 1);
+        }
+        let s_s = function_signature_of(
+            SIMD_SIGNATURES.iter().find(|entry| entry.name == "s_s").expect("s_s"),
+        );
+        assert_eq!(s_s.get_return(0), ValueType::primitive(NumericKind::K_S128));
+        let v_is = function_signature_of(
+            SIMD_SIGNATURES.iter().find(|entry| entry.name == "v_is").expect("v_is"),
+        );
+        assert_eq!(v_is.return_count(), 0);
+        assert_eq!(v_is.parameter_count(), 2);
     }
 
     /// Проверяет, что все записи согласованы с правилом void, и ссылочный
