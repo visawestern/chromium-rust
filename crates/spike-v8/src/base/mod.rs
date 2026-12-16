@@ -13,4 +13,5 @@ pub mod logging;
 pub mod memcopy;
 pub mod memory;
 pub mod strong_alias;
+pub mod unicode;
 pub mod vector;
