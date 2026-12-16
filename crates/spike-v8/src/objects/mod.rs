@@ -119,6 +119,7 @@ pub mod map_normalize;
 pub mod map_slow_properties;
 pub mod hash_table;
 pub mod name_dictionary;
+pub mod migrate_fast_to_slow;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
