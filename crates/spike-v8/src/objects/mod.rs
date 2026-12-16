@@ -99,6 +99,7 @@ pub mod primitive_array_new;
 pub mod js_array_buffer;
 pub mod js_array;
 pub mod js_generator;
+pub mod js_promise;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
