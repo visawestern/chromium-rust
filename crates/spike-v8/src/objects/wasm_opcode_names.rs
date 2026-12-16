@@ -247,6 +247,9 @@ pub fn opcode_name_of(opcode: u32) -> &'static str {
     if is_prefix_opcode(opcode) {
         return "unknown";
     }
+    if let Some(name) = super::wasm_simd_opcodes::simd_opcode_name_of(opcode) {
+        return name;
+    }
     for table in [
         CONTROL_OPCODES,
         MISC_OPCODES,
@@ -305,6 +308,9 @@ mod tests {
         assert_eq!(opcode_name_of(0xfb14), "ref.test");
         assert_eq!(opcode_name_of(0xfb88), "string.concat");
         assert_eq!(opcode_name_of(0xfbb8), "string.new_utf8_array_try");
+        for (opcode, name) in super::super::wasm_simd_opcodes::SIMD_OPCODES {
+            assert_eq!(opcode_name_of(*opcode), *name, "{opcode:#x}");
+        }
     }
 
     /// Проверяет неизвестные и префиксные значения.
