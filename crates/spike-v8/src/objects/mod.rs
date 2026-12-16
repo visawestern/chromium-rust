@@ -132,6 +132,7 @@ pub mod enum_cache;
 pub mod fast_key_accumulator;
 pub mod key_accumulator;
 pub mod property_filter;
+pub mod keys_filter;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
