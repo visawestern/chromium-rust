@@ -207,6 +207,7 @@ pub mod string_well_formed;
 pub mod string_print_on;
 pub mod string_equals;
 pub mod string_comparator;
+pub mod string_equals_flat;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
