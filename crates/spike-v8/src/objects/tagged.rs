@@ -51,24 +51,15 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedArray: массив тегированных элементов Object (класс — отдельный слой)."] pub struct FixedArray;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedDoubleArray: массив double (класс — отдельный слой)."] pub struct FixedDoubleArray;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ByteArray: массив байтов без сканирования GC (класс — отдельный слой)."] pub struct ByteArray;
-/// Маркёр типа Name: имя с полем хеша (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Name;
-/// Маркёр типа String: строковое значение с длиной (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct String;
-/// Маркёр типа SeqString: последовательная строка (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct SeqString;
-/// Маркёр типа SeqOneByteString: плоская однобайтовая строка (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct SeqOneByteString;
-/// Маркёр типа SeqTwoByteString: плоская двухбайтовая строка (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct SeqTwoByteString;
-/// Маркёр типа ConsString: склеенная строка из двух частей (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct ConsString;
-/// Маркёр типа InternalizedString: интернализованная строка (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct InternalizedString;
-/// Маркёр типа ThinString: ссылка на фактическую строку (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct ThinString;
-/// Маркёр типа SlicedString: подстрока последовательной строки (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct SlicedString;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Name: имя с полем хеша (класс — отдельный слой)."] pub struct Name;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа String: строковое значение с длиной (класс — отдельный слой)."] pub struct String;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа SeqString: последовательная строка (класс — отдельный слой)."] pub struct SeqString;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа SeqOneByteString: плоская однобайтовая строка (класс — отдельный слой)."] pub struct SeqOneByteString;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа SeqTwoByteString: плоская двухбайтовая строка (класс — отдельный слой)."] pub struct SeqTwoByteString;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ConsString: склеенная строка из двух частей (класс — отдельный слой)."] pub struct ConsString;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа InternalizedString: интернализованная строка (класс — отдельный слой)."] pub struct InternalizedString;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ThinString: ссылка на фактическую строку (класс — отдельный слой)."] pub struct ThinString;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа SlicedString: подстрока последовательной строки (класс — отдельный слой)."] pub struct SlicedString;
 /// Маркёр типа HeapNumber: число в куче (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct HeapNumber;
 /// Маркёр объединения Number (Union<Smi, HeapNumber> в эталоне).
@@ -120,6 +111,12 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmCustomMap;
 /// Маркёр типа WasmCustomMapWrapper: JS-обёртка кастомной карты Wasm (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmCustomMapWrapper;
+/// Маркёр типа WasmDispatchTable: таблица диспетчеризации вызовов Wasm (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmDispatchTable;
+/// Маркёр типа WasmInternalFunction: внутренняя функция Wasm (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmInternalFunction;
+/// Маркёр типа WasmFuncRef: ссылка на внутреннюю функцию Wasm (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmFuncRef;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmModuleObject: JS-представление Wasm-модуля (класс — отдельный слой)."] pub struct WasmModuleObject;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmTableObject: JS-представление Wasm-таблицы (класс — отдельный слой)."] pub struct WasmTableObject;
 /// Маркёр типа Struct: абстрактная база структурных объектов (класс — отдельный слой).
@@ -293,6 +290,9 @@ impl FieldTypeKind for WasmStruct { const IS_SMI: bool = false; const IS_HEAP_OB
 impl FieldTypeKind for WasmArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WasmCustomMap { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WasmCustomMapWrapper { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WasmDispatchTable { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WasmInternalFunction { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WasmFuncRef { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for Map { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WasmExceptionTag { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for ByteArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }

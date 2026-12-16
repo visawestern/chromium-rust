@@ -86,6 +86,8 @@ pub mod wasm_memory_global;
 pub mod wasm_global_object;
 pub mod wasm_instance;
 pub mod wasm_tag;
+pub mod wasm_dispatch_table;
+pub mod wasm_internal_function;
 pub mod wasm_struct_array;
 pub mod wasm_custom_map;
 pub mod thin_string;
