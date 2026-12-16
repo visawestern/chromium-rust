@@ -200,6 +200,7 @@ pub mod name_array_index;
 pub mod string_to_cstring;
 pub mod string_write_to_flat;
 pub mod string_address_of_character;
+pub mod string_get_guard;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
