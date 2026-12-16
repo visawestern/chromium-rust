@@ -32,18 +32,12 @@ pub const K_FORWARDING_TAG: Address = 0;
 pub const K_FORWARDING_TAG_SIZE: u32 = 2;
 /// Маска forwarding-тега (`kForwardingTagMask` в эталоне).
 pub const K_FORWARDING_TAG_MASK: Address = 0b11;
-/// Маркёр типа Object: ещё неизвестно, Smi это или heap object.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Object;
-/// Маркёр типа HeapObject: значение обязано быть heap object или null.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct HeapObject;
-/// Маркёр типа Map: метаописание объектов кучи (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Map;
-/// Маркёр типа Smi: немедленное малое целое.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Smi;
-/// Маркёр типа MaybeObject: значение может быть Smi или (weak) heap object.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct MaybeObject;
-/// Маркёр типа TaggedIndex: целое со сдвигом тега Smi (см. tagged_index).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct TaggedIndex;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Object: ещё неизвестно, Smi это или heap object."] pub struct Object;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа HeapObject: значение обязано быть heap object или null."] pub struct HeapObject;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Map: метаописание объектов кучи (класс — отдельный слой)."] pub struct Map;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Smi: немедленное малое целое."] pub struct Smi;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа MaybeObject: значение может быть Smi или (weak) heap object."] pub struct MaybeObject;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа TaggedIndex: целое со сдвигом тега Smi (см. tagged_index)."] pub struct TaggedIndex;
 /// Маркёр типа JSPrototype: прототип объектов (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSPrototype;
 /// Маркёр типа DescriptorArray: массив дескрипторов карты (класс — отдельный слой).
@@ -125,8 +119,11 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmMemoryObject: JS-представление Wasm-памяти (класс — отдельный слой)."] pub struct WasmMemoryObject;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmGlobalObject: JS-представление Wasm-глобала (класс — отдельный слой)."] pub struct WasmGlobalObject;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmInstanceObject: JS-представление экземпляра Wasm (класс — отдельный слой)."] pub struct WasmInstanceObject;
-/// Маркёр типа WasmTrustedInstanceData: доверенные данные экземпляра Wasm (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmTrustedInstanceData;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmTrustedInstanceData: доверенные данные экземпляра Wasm (класс — отдельный слой)."] pub struct WasmTrustedInstanceData;
+/// Маркёр типа WasmTagObject: JS-представление Wasm-тега исключений (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmTagObject;
+/// Маркёр типа WasmExceptionTag: маркер тега исключения в Struct (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmExceptionTag;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmModuleObject: JS-представление Wasm-модуля (класс — отдельный слой)."] pub struct WasmModuleObject;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WasmTableObject: JS-представление Wasm-таблицы (класс — отдельный слой)."] pub struct WasmTableObject;
 /// Маркёр типа Struct: абстрактная база структурных объектов (класс — отдельный слой).
@@ -295,6 +292,8 @@ impl FieldTypeKind for WasmMemoryObject { const IS_SMI: bool = false; const IS_H
 impl FieldTypeKind for WasmGlobalObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WasmInstanceObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WasmTrustedInstanceData { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WasmTagObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WasmExceptionTag { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for ByteArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WeakArrayList { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WasmTableObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }

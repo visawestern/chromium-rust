@@ -85,6 +85,7 @@ pub mod wasm_objects;
 pub mod wasm_memory_global;
 pub mod wasm_global_object;
 pub mod wasm_instance;
+pub mod wasm_tag;
 pub mod thin_string;
 pub mod slots_heap;
 pub mod slots_mem;
