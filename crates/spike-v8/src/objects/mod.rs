@@ -129,6 +129,7 @@ pub mod name_dictionary_enumeration;
 pub mod enum_cache_copy;
 pub mod enum_cache_init;
 pub mod enum_cache;
+pub mod fast_key_accumulator;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
