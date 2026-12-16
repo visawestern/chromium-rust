@@ -205,6 +205,42 @@ pub fn replace_unpaired_surrogates_of(source: &[u16]) -> Vec<u16> {
     result
 }
 
+/// Допустимый ли UTF-8 (Utf8::ValidateEncoding): эквивалент
+/// simdutf::validate_utf8 по RFC 3629. Overlong-формы, суррогаты,
+/// точки сверх U+10FFFF, обрезанные последовательности и битые
+/// продолжения отвергаются.
+pub fn is_valid_utf8_of(bytes: &[u8]) -> bool {
+    let mut index = 0usize;
+    while index < bytes.len() {
+        let first = bytes[index];
+        if first < 0x80 {
+            index += 1;
+            continue;
+        }
+        let (continuations, minimum, mut value) = match first {
+            0xC2..=0xDF => (1usize, 0x80u32, u32::from(first & 0x1F)),
+            0xE0..=0xEF => (2, 0x800, u32::from(first & 0x0F)),
+            0xF0..=0xF4 => (3, 0x10000, u32::from(first & 0x07)),
+            _ => return false,
+        };
+        if index + continuations >= bytes.len() {
+            return false;
+        }
+        for k in 1..=continuations {
+            let b = bytes[index + k];
+            if b & 0xC0 != 0x80 {
+                return false;
+            }
+            value = (value << 6) | u32::from(b & 0x3F);
+        }
+        if value < minimum || value > 0x10FFFF || (0xD800..=0xDFFF).contains(&value) {
+            return false;
+        }
+        index += continuations + 1;
+    }
+    true
+}
+
 /// Допустимая ли кодовая точка (Utf8::IsValidCharacter): не суррогат,
 /// не noncharacter и не замена.
 pub const fn is_valid_character(c: u32) -> bool {
@@ -244,6 +280,34 @@ mod tests {
         assert!(has_unpaired_surrogate_of(&[0xD83D, 0x41]));
         assert!(has_unpaired_surrogate_of(&[0x41, 0xDE00]));
         assert!(has_unpaired_surrogate_of(&[0xD83D, 0xD83D, 0xDE00]));
+    }
+
+    /// Проверяет валидацию UTF-8: корректные последовательности обеих
+    /// длин и отказ для overlong, суррогатов, сверх максимума, обрезанных
+    /// и битых продолжений.
+    #[test]
+    fn valid_utf8() {
+        assert!(is_valid_utf8_of(b""));
+        assert!(is_valid_utf8_of(b"abc"));
+        assert!(is_valid_utf8_of("ä".as_bytes()));
+        assert!(is_valid_utf8_of("\u{4F60}".as_bytes()));
+        assert!(is_valid_utf8_of("\u{1F600}".as_bytes()));
+        assert!(is_valid_utf8_of("a\u{4F60}\u{1F600}z".as_bytes()));
+        // Overlong.
+        assert!(!is_valid_utf8_of(&[0xC0, 0x80]));
+        assert!(!is_valid_utf8_of(&[0xE0, 0x80, 0x80]));
+        assert!(!is_valid_utf8_of(&[0xF0, 0x80, 0x80, 0x80]));
+        // Суррогат.
+        assert!(!is_valid_utf8_of(&[0xED, 0xA0, 0x80]));
+        // Сверх максимума.
+        assert!(!is_valid_utf8_of(&[0xF4, 0x90, 0x80, 0x80]));
+        // Обрезано.
+        assert!(!is_valid_utf8_of(&[0xE4, 0xBD]));
+        // Битое продолжение.
+        assert!(!is_valid_utf8_of(&[0xE4, 0x41, 0xA0]));
+        // Недопустимый свинцовый байт.
+        assert!(!is_valid_utf8_of(&[0x80]));
+        assert!(!is_valid_utf8_of(&[0xF5, 0x80, 0x80, 0x80]));
     }
 
     /// Проверяет замену непарных суррогатов на U+FFFD с сохранением пар.
