@@ -250,6 +250,9 @@ pub fn opcode_name_of(opcode: u32) -> &'static str {
     if let Some(name) = super::wasm_simd_opcodes::simd_opcode_name_of(opcode) {
         return name;
     }
+    if let Some(name) = super::wasm_atomic_opcodes::atomic_opcode_name_of(opcode) {
+        return name;
+    }
     for table in [
         CONTROL_OPCODES,
         MISC_OPCODES,
@@ -309,6 +312,9 @@ mod tests {
         assert_eq!(opcode_name_of(0xfb88), "string.concat");
         assert_eq!(opcode_name_of(0xfbb8), "string.new_utf8_array_try");
         for (opcode, name) in super::super::wasm_simd_opcodes::SIMD_OPCODES {
+            assert_eq!(opcode_name_of(*opcode), *name, "{opcode:#x}");
+        }
+        for (opcode, name) in super::super::wasm_atomic_opcodes::ATOMIC_OPCODES {
             assert_eq!(opcode_name_of(*opcode), *name, "{opcode:#x}");
         }
     }
