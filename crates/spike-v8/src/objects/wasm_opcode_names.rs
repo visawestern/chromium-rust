@@ -241,6 +241,30 @@ pub const GC_OPCODES: &[OpcodeName] = &[
     OpcodeName { opcode: 0xfbb8, name: "string.new_utf8_array_try" },
 ];
 
+/// Операции WasmFX (FOREACH_WASMFX_OPCODE).
+pub const WASMFX_OPCODES: &[OpcodeName] = &[
+    OpcodeName { opcode: 0xe0, name: "cont.new" },
+    OpcodeName { opcode: 0xe1, name: "cont.bind" },
+    OpcodeName { opcode: 0xe2, name: "suspend" },
+    OpcodeName { opcode: 0xe3, name: "resume" },
+    OpcodeName { opcode: 0xe4, name: "resume_throw" },
+    OpcodeName { opcode: 0xe5, name: "resume_throw_ref" },
+    OpcodeName { opcode: 0xe6, name: "switch" },
+];
+
+/// Breakable ли опкод (IsBreakable эталона): block/try/catch/loop/else не
+/// breakable, остальные да.
+pub fn is_breakable_of(opcode: u32) -> bool {
+    const NON_BREAKABLE: [u32; 5] = [
+        0x02, // block
+        0x06, // try
+        0x07, // catch
+        0x03, // loop
+        0x05, // else
+    ];
+    !NON_BREAKABLE.contains(&opcode)
+}
+
 /// Имя операции по покрытым таблицам: «unknown» для префиксов,
 /// «invalid opcode» для прочих неизвестных (как OpcodeName эталона).
 pub fn opcode_name_of(opcode: u32) -> &'static str {
@@ -255,6 +279,11 @@ pub fn opcode_name_of(opcode: u32) -> &'static str {
     }
     if let Some(name) = super::wasm_simple_opcodes::simple_opcode_name_of(opcode) {
         return name;
+    }
+    for entry in WASMFX_OPCODES {
+        if entry.opcode == opcode {
+            return entry.name;
+        }
     }
     for table in [
         CONTROL_OPCODES,
@@ -323,6 +352,25 @@ mod tests {
         for (opcode, name) in super::super::wasm_simple_opcodes::SIMPLE_OPCODES {
             assert_eq!(opcode_name_of(*opcode), *name, "{opcode:#x}");
         }
+        for entry in WASMFX_OPCODES {
+            assert_eq!(opcode_name_of(entry.opcode), entry.name, "{:#x}", entry.opcode);
+        }
+    }
+
+    /// Проверяет IsBreakable: block/try/catch/loop/else не breakable,
+    /// остальные (включая unreachable) breakable; номера взяты из таблицы.
+    #[test]
+    fn breakable() {
+        for name in ["block", "try", "catch", "loop", "else"] {
+            let opcode = CONTROL_OPCODES
+                .iter()
+                .find(|entry| entry.name == name)
+                .expect("опкод есть")
+                .opcode;
+            assert!(!is_breakable_of(opcode), "{name}");
+        }
+        assert!(is_breakable_of(0x00));
+        assert!(is_breakable_of(0x0b));
     }
 
     /// Проверяет неизвестные и префиксные значения.
