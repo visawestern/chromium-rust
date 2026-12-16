@@ -116,6 +116,42 @@ pub const MISC_MEM_OPCODES: &[OpcodeName] = &[
     OpcodeName { opcode: 0x40, name: "memory.grow" },
 ];
 
+/// Числовые и табличные операции с префиксом 0xfc (FOREACH_NUMERIC_OPCODE:
+/// with-sig, wide, variadic).
+pub const NUMERIC_OPCODES: &[OpcodeName] = &[
+    OpcodeName { opcode: 0xfc00, name: "i32.trunc_sat_f32_s" },
+    OpcodeName { opcode: 0xfc01, name: "i32.trunc_sat_f32_u" },
+    OpcodeName { opcode: 0xfc02, name: "i32.trunc_sat_f64_s" },
+    OpcodeName { opcode: 0xfc03, name: "i32.trunc_sat_f64_u" },
+    OpcodeName { opcode: 0xfc04, name: "i64.trunc_sat_f32_s" },
+    OpcodeName { opcode: 0xfc05, name: "i64.trunc_sat_f32_u" },
+    OpcodeName { opcode: 0xfc06, name: "i64.trunc_sat_f64_s" },
+    OpcodeName { opcode: 0xfc07, name: "i64.trunc_sat_f64_u" },
+    OpcodeName { opcode: 0xfc09, name: "data.drop" },
+    OpcodeName { opcode: 0xfc0c, name: "table.init" },
+    OpcodeName { opcode: 0xfc0d, name: "elem.drop" },
+    OpcodeName { opcode: 0xfc0e, name: "table.copy" },
+    OpcodeName { opcode: 0xfc10, name: "table.size" },
+    OpcodeName { opcode: 0xfc13, name: "i64.add128" },
+    OpcodeName { opcode: 0xfc14, name: "i64.sub128" },
+    OpcodeName { opcode: 0xfc15, name: "i64.mul_wide_s" },
+    OpcodeName { opcode: 0xfc16, name: "i64.mul_wide_u" },
+    OpcodeName { opcode: 0xfc08, name: "memory.init" },
+    OpcodeName { opcode: 0xfc0a, name: "memory.copy" },
+    OpcodeName { opcode: 0xfc0b, name: "memory.fill" },
+    OpcodeName { opcode: 0xfc0f, name: "table.grow" },
+    OpcodeName { opcode: 0xfc11, name: "table.fill" },
+];
+
+/// Операции расширения знака (FOREACH_SIGN_EXTENSION_OPCODE).
+pub const SIGN_EXTENSION_OPCODES: &[OpcodeName] = &[
+    OpcodeName { opcode: 0xc0, name: "i32.extend8_s" },
+    OpcodeName { opcode: 0xc1, name: "i32.extend16_s" },
+    OpcodeName { opcode: 0xc2, name: "i64.extend8_s" },
+    OpcodeName { opcode: 0xc3, name: "i64.extend16_s" },
+    OpcodeName { opcode: 0xc4, name: "i64.extend32_s" },
+];
+
 /// Имя операции по покрытым таблицам: «unknown» для префиксов,
 /// «invalid opcode» для прочих неизвестных (как OpcodeName эталона).
 pub fn opcode_name_of(opcode: u32) -> &'static str {
@@ -128,6 +164,8 @@ pub fn opcode_name_of(opcode: u32) -> &'static str {
         LOAD_MEM_OPCODES,
         STORE_MEM_OPCODES,
         MISC_MEM_OPCODES,
+        NUMERIC_OPCODES,
+        SIGN_EXTENSION_OPCODES,
     ] {
         for entry in table {
             if entry.opcode == opcode {
@@ -153,6 +191,8 @@ mod tests {
             LOAD_MEM_OPCODES,
             STORE_MEM_OPCODES,
             MISC_MEM_OPCODES,
+            NUMERIC_OPCODES,
+            SIGN_EXTENSION_OPCODES,
         ] {
             for entry in table {
                 assert_eq!(opcode_name_of(entry.opcode), entry.name, "{:#x}", entry.opcode);
@@ -166,6 +206,10 @@ mod tests {
         assert_eq!(opcode_name_of(0xfc30), "f32.load_f16");
         assert_eq!(opcode_name_of(0x3f), "memory.size");
         assert_eq!(opcode_name_of(0x40), "memory.grow");
+        assert_eq!(opcode_name_of(0xfc00), "i32.trunc_sat_f32_s");
+        assert_eq!(opcode_name_of(0xfc08), "memory.init");
+        assert_eq!(opcode_name_of(0xfc16), "i64.mul_wide_u");
+        assert_eq!(opcode_name_of(0xc0), "i32.extend8_s");
     }
 
     /// Проверяет неизвестные и префиксные значения.
