@@ -172,6 +172,32 @@ pub unsafe fn is_equal_to_impl_of<C: SearchChar>(
     }
 }
 
+/// IsEqualTo<kWholeString> эталона: равенство всей строки запросу.
+///
+/// Вход: `string`; `str`. Выход: равны ли.
+/// Зависимости: [`is_equal_to_impl_of`]. Побочные эффекты: см. там.
+///
+/// # Safety
+/// Строка и достижимые части обязаны быть валидными String; требование
+/// безопасности.
+pub unsafe fn is_equal_to_of<C: SearchChar>(string: Tagged<String>, str: &[C]) -> bool {
+    // SAFETY: контракт функции.
+    unsafe { is_equal_to_impl_of(string, str, EqualityType::WholeString) }
+}
+
+/// IsOneByteEqualTo эталона: целое равенство однобайтному запросу.
+///
+/// Вход: `string`; `str`. Выход: равны ли.
+/// Зависимости: [`is_equal_to_of`]. Побочные эффекты: см. там.
+///
+/// # Safety
+/// Строка и достижимые части обязаны быть валидными String; требование
+/// безопасности.
+pub unsafe fn is_one_byte_equal_to_of(string: Tagged<String>, str: &[u8]) -> bool {
+    // SAFETY: контракт функции.
+    unsafe { is_equal_to_of(string, str) }
+}
+
 /// HasOneBytePrefix эталона: проверка префикса по однобайтному запросу.
 ///
 /// Вход: `string`; `prefix`.
@@ -269,6 +295,23 @@ mod tests {
                     assert!(is_equal_to_impl_of(string, &[0x41u16, 0x4F60], EqualityType::WholeString));
                     assert!(!is_equal_to_impl_of(string, &[0x41u16, 0x42], EqualityType::WholeString));
                     assert!(is_equal_to_impl_of(string, b"A", EqualityType::Prefix));
+                }
+            })
+        });
+    }
+
+    /// Проверяет обёртки: целое равенство и однобайтное равенство.
+    #[test]
+    fn equal_to_wrappers() {
+        with_map(SEQ_ONE_BYTE_STRING_TYPE, |map| {
+            with_string(|string, base| {
+                // SAFETY: карта и строка в валидных буферах.
+                unsafe {
+                    init_one_byte(string, base, map, b"abcdef");
+                    assert!(is_equal_to_of(string, b"abcdef"));
+                    assert!(!is_equal_to_of(string, b"abcde"));
+                    assert!(is_one_byte_equal_to_of(string, b"abcdef"));
+                    assert!(!is_one_byte_equal_to_of(string, b"abcdeg"));
                 }
             })
         });

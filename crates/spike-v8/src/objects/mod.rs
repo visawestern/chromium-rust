@@ -216,6 +216,7 @@ pub mod string_supports_externalization;
 pub mod string_last_index_of;
 pub mod string_is_equal_to;
 pub mod string_get_substitution;
+pub mod string_is_one_byte;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
