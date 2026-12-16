@@ -140,6 +140,7 @@ pub mod add_keys;
 pub mod combine_keys;
 pub mod proxy_keys;
 pub mod proxy_keys_check;
+pub mod array_like;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
