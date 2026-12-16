@@ -187,6 +187,7 @@ pub mod string_body_descriptor;
 pub mod string_in_place_internalizable;
 pub mod string_shape;
 pub mod string_flat_content;
+pub mod string_get_flat_content;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
