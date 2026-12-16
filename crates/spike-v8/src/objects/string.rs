@@ -207,14 +207,96 @@ pub unsafe fn get_char_at(mut string: Tagged<String>, mut index: u32) -> u16 {
     }
 }
 
+/// Плоская ли строка (String::IsFlat эталона): не-cons всегда плоская,
+/// иначе ConsString::IsFlat (пустая вторая часть).
+///
+/// Вход: `string`. Выход: плоская ли строка.
+/// Зависимости: [`super::map::instance_type`], предикат cons,
+/// [`super::cons_string::is_flat`]. Побочные эффекты: нет.
+///
+/// # Safety
+/// Строка обязана быть валидным объектом String; требование безопасности.
+pub unsafe fn is_flat(string: Tagged<String>) -> bool {
+    // SAFETY: контракт функции — валидная строка.
+    unsafe {
+        let map = super::heap_object::map_word_relaxed(string.unchecked_cast()).to_map();
+        let instance_type = super::map::instance_type(map);
+        if !super::instance_type::is_cons_string(instance_type) {
+            return true;
+        }
+        super::cons_string::is_flat(string.unchecked_cast())
+    }
+}
+
+/// Разделяемая ли строка (String::IsShared эталона): форма shared.
+/// DCHECK_IMPLIES с HeapLayout::InAnySharedSpace требует раскладки кучи
+/// и остаётся вызывающему слою.
+///
+/// Вход: `string`. Выход: разделяемая ли строка.
+/// Зависимости: [`super::string_shape::StringShape`].
+/// Побочные эффекты: нет.
+///
+/// # Safety
+/// Строка обязана быть валидным объектом String; требование безопасности.
+pub unsafe fn is_shared(string: Tagged<String>) -> bool {
+    // SAFETY: контракт функции — валидная строка.
+    unsafe { super::string_shape::StringShape::new_from_string(string).is_shared() }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::super::cons_string::K_CONS_STRING_SECOND_OFFSET;
+    use super::super::instance_type::{CONS_TWO_BYTE_STRING_TYPE, SEQ_ONE_BYTE_STRING_TYPE, SHARED_SEQ_ONE_BYTE_STRING_TYPE};
+    use super::super::map::set_instance_type;
+    use super::super::map_word::MapWord;
     use super::super::string::*;
-    use super::super::tagged::{String, Tagged};
+    use super::super::tagged::{Map, String, Tagged};
 
     /// Выровненный буфер строки на 32 байта.
     #[repr(align(8))]
     struct StringBuffer([u8; 48]);
+
+    /// Проверяет IsFlat: не-cons всегда плоская, cons зависит от длины
+    /// второй части.
+    #[test]
+    fn string_is_flat() {
+        let mut map_buf = [0u8; 72];
+        let map = Tagged::<Map>::from_heap_address(std::ptr::addr_of_mut!(map_buf) as usize);
+        let mut buf = StringBuffer([0u8; 48]);
+        let base = std::ptr::addr_of_mut!(buf.0) as usize;
+        let string = Tagged::<String>::from_heap_address(base);
+        let mut right_buf = StringBuffer([0u8; 48]);
+        let right = Tagged::<String>::from_heap_address(std::ptr::addr_of_mut!(right_buf.0) as usize);
+        // SAFETY: карта и строки внутри валидных выровненных буферов.
+        unsafe {
+            set_instance_type(map, CONS_TWO_BYTE_STRING_TYPE);
+            std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+            std::ptr::write((base + K_CONS_STRING_SECOND_OFFSET) as *mut usize, right.ptr());
+            set_length(right, 0);
+            assert!(is_flat(string));
+            set_length(right, 2);
+            assert!(!is_flat(string));
+            set_instance_type(map, SEQ_ONE_BYTE_STRING_TYPE);
+            assert!(is_flat(string));
+        }
+    }
+
+    /// Проверяет IsShared по форме строки.
+    #[test]
+    fn string_is_shared() {
+        let mut map_buf = [0u8; 72];
+        let map = Tagged::<Map>::from_heap_address(std::ptr::addr_of_mut!(map_buf) as usize);
+        let mut buf = StringBuffer([0u8; 48]);
+        let string = Tagged::<String>::from_heap_address(std::ptr::addr_of_mut!(buf.0) as usize);
+        // SAFETY: карта и строка внутри валидных выровненных буферов.
+        unsafe {
+            set_instance_type(map, SHARED_SEQ_ONE_BYTE_STRING_TYPE);
+            std::ptr::write(std::ptr::addr_of_mut!(buf.0) as *mut usize, MapWord::from_map(map).ptr());
+            assert!(is_shared(string));
+            set_instance_type(map, SEQ_ONE_BYTE_STRING_TYPE);
+            assert!(!is_shared(string));
+        }
+    }
 
     /// Проверяет раскладку String, длину и размеры данных с padding.
     #[test]
