@@ -20,8 +20,9 @@ use super::tagged::{Map, Tagged};
 
 /// kInitialCapacity PropertyDictionary эталона.
 pub const K_DICTIONARY_INITIAL_CAPACITY: i32 = 2;
-/// OFFSET_OF_DATA_START(PropertyArray): смещение первого элемента.
-pub const K_PROPERTY_ARRAY_DATA_START: usize = 8;
+/// OFFSET_OF_DATA_START(PropertyArray): смещение первого элемента
+/// (заголовок map + length, согласовано с offset_of_element_at(0)=16).
+pub const K_PROPERTY_ARRAY_DATA_START: usize = 16;
 
 /// Число свойств нового словаря при миграции: реальные плюс
 /// ожидаемые дополнительные, иначе запас на два свойства.

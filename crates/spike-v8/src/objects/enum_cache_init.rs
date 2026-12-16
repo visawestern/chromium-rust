@@ -226,11 +226,11 @@ mod tests {
         assert_eq!(load_by_field_index_of(in_object_double), 5);
         let in_object_smi = FieldStoragePlan { offset_in_words: 3, is_in_object: true, is_double: false, inobject_property_count: 4, first_field_offset_in_storage: 64, storage_offset_bytes: 88 };
         assert_eq!(load_by_field_index_of(in_object_smi), 0);
-        let out_object = FieldStoragePlan { offset_in_words: 2, is_in_object: false, is_double: false, inobject_property_count: 4, first_field_offset_in_storage: 8, storage_offset_bytes: 24 };
-        // 2−1=1; −1−1=−2; u32 <<1 = −4.
-        assert_eq!(load_by_field_index_of(out_object), -4);
-        let out_object_double = FieldStoragePlan { offset_in_words: 2, is_in_object: false, is_double: true, inobject_property_count: 4, first_field_offset_in_storage: 8, storage_offset_bytes: 24 };
-        assert_eq!(load_by_field_index_of(out_object_double), -3);
+        let out_object = FieldStoragePlan { offset_in_words: 2, is_in_object: false, is_double: false, inobject_property_count: 4, first_field_offset_in_storage: 16, storage_offset_bytes: 32 };
+        // 2−2=0; −0−1=−1; u32 <<1 = −2.
+        assert_eq!(load_by_field_index_of(out_object), -2);
+        let out_object_double = FieldStoragePlan { offset_in_words: 2, is_in_object: false, is_double: true, inobject_property_count: 4, first_field_offset_in_storage: 16, storage_offset_bytes: 32 };
+        assert_eq!(load_by_field_index_of(out_object_double), -1);
     }
 
     /// Проверяет план ключей без indices при accessor-записи.
@@ -275,7 +275,7 @@ mod tests {
             let is_symbol = |_word: usize| false;
             let plan = initialize_fast_property_enum_cache_plan_of(map, descriptors, 2, 0, &is_symbol);
             assert_eq!(plan.keys, vec![0xC1, 0xC3]);
-            assert_eq!(plan.indices, Some(vec![0, 0]));
+            assert_eq!(plan.indices, Some(vec![2, 2]));
         }
     }
 
