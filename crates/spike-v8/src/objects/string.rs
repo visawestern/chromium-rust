@@ -228,6 +228,73 @@ pub unsafe fn get_underlying(string: Tagged<String>) -> Tagged<String> {
     }
 }
 
+/// Однобайтное представление строки (String::IsOneByteRepresentation):
+/// тип карты однобайтный.
+///
+/// Вход: `string`. Выход: однобайтное ли представление.
+/// Зависимости: [`super::map::instance_type`], предикат однобайтности.
+/// Побочные эффекты: нет.
+///
+/// # Safety
+/// Строка обязана быть валидным объектом String; требование безопасности.
+pub unsafe fn is_one_byte_representation(string: Tagged<String>) -> bool {
+    // SAFETY: контракт функции — валидная строка.
+    unsafe {
+        let map = super::heap_object::map_word_relaxed(string.unchecked_cast()).to_map();
+        super::instance_type::is_one_byte_string(super::map::instance_type(map))
+    }
+}
+
+/// Двухбайтное представление строки (String::IsTwoByteRepresentation):
+/// тип карты двухбайтный.
+///
+/// Вход: `string`. Выход: двухбайтное ли представление.
+/// Зависимости: [`super::map::instance_type`], предикат двухбайтности.
+/// Побочные эффекты: нет.
+///
+/// # Safety
+/// Строка обязана быть валидным объектом String; требование безопасности.
+pub unsafe fn is_two_byte_representation(string: Tagged<String>) -> bool {
+    // SAFETY: контракт функции — валидная строка.
+    unsafe {
+        let map = super::heap_object::map_word_relaxed(string.unchecked_cast()).to_map();
+        super::instance_type::is_two_byte_string(super::map::instance_type(map))
+    }
+}
+
+/// Однобайтно ли представление подлежащей строки
+/// (String::IsOneByteRepresentationUnderneath): идём через GetUnderlying,
+/// пока тип косвенный, по маске косвенности и кодировки.
+///
+/// Вход: `string`. Выход: кодировка подлежащей строки.
+/// Зависимости: [`is_flat`], [`get_underlying`], [`super::map::instance_type`],
+/// константы instance_type. Побочные эффекты: нет; паника для не-плоской.
+///
+/// # Safety
+/// Строка и достижимые подлежащие обязаны быть валидными String;
+/// требование безопасности.
+pub unsafe fn is_one_byte_representation_underneath(mut string: Tagged<String>) -> bool {
+    // SAFETY: контракт функции — валидная строка и подлежащие.
+    unsafe {
+        loop {
+            assert!(
+                is_flat(string),
+                "IsOneByteRepresentationUnderneath: строка обязана быть плоской"
+            );
+            let map = super::heap_object::map_word_relaxed(string.unchecked_cast()).to_map();
+            let instance_type = super::map::instance_type(map);
+            match instance_type as u32
+                & (super::instance_type::K_IS_INDIRECT_STRING_MASK
+                    | super::instance_type::K_STRING_ENCODING_MASK)
+            {
+                super::instance_type::K_ONE_BYTE_STRING_TAG => return true,
+                super::instance_type::K_TWO_BYTE_STRING_TAG => return false,
+                _ => string = get_underlying(string),
+            }
+        }
+    }
+}
+
 /// Плоская ли строка (String::IsFlat эталона): не-cons всегда плоская,
 /// иначе ConsString::IsFlat (пустая вторая часть).
 ///
@@ -267,7 +334,7 @@ pub unsafe fn is_shared(string: Tagged<String>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::super::cons_string::{K_CONS_STRING_FIRST_OFFSET, K_CONS_STRING_SECOND_OFFSET};
-    use super::super::instance_type::{CONS_TWO_BYTE_STRING_TYPE, SEQ_ONE_BYTE_STRING_TYPE, SHARED_SEQ_ONE_BYTE_STRING_TYPE, SLICED_ONE_BYTE_STRING_TYPE};
+    use super::super::instance_type::{CONS_TWO_BYTE_STRING_TYPE, SEQ_ONE_BYTE_STRING_TYPE, SEQ_TWO_BYTE_STRING_TYPE, SHARED_SEQ_ONE_BYTE_STRING_TYPE, SLICED_ONE_BYTE_STRING_TYPE};
     use super::super::map::set_instance_type;
     use super::super::map_word::MapWord;
     use super::super::sliced_string::K_SLICED_STRING_PARENT_OFFSET;
@@ -278,6 +345,67 @@ mod tests {
     /// Выровненный буфер строки на 32 байта.
     #[repr(align(8))]
     struct StringBuffer([u8; 48]);
+
+    /// Проверяет representation-предикаты по типу строки.
+    #[test]
+    fn string_representation() {
+        let mut map_buf = [0u8; 72];
+        let map = Tagged::<Map>::from_heap_address(std::ptr::addr_of_mut!(map_buf) as usize);
+        let mut buf = StringBuffer([0u8; 48]);
+        let string = Tagged::<String>::from_heap_address(std::ptr::addr_of_mut!(buf.0) as usize);
+        // SAFETY: карта и строка внутри валидных выровненных буферов.
+        unsafe {
+            std::ptr::write(std::ptr::addr_of_mut!(buf.0) as *mut usize, MapWord::from_map(map).ptr());
+            set_instance_type(map, SEQ_ONE_BYTE_STRING_TYPE);
+            assert!(is_one_byte_representation(string));
+            assert!(!is_two_byte_representation(string));
+            set_instance_type(map, SEQ_TWO_BYTE_STRING_TYPE);
+            assert!(!is_one_byte_representation(string));
+            assert!(is_two_byte_representation(string));
+        }
+    }
+
+    /// Проверяет IsOneByteRepresentationUnderneath: прямой тип сразу,
+    /// cons углубляется через GetUnderlying до подлежащей строки.
+    #[test]
+    fn string_one_byte_representation_underneath() {
+        assert_ne!(super::super::instance_type::K_IS_INDIRECT_STRING_TAG, 0);
+        assert_eq!(
+            super::super::instance_type::K_IS_INDIRECT_STRING_MASK
+                & super::super::instance_type::K_STRING_ENCODING_MASK,
+            0
+        );
+        let mut map_buf = [0u8; 72];
+        let map = Tagged::<Map>::from_heap_address(std::ptr::addr_of_mut!(map_buf) as usize);
+        let mut buf = StringBuffer([0u8; 48]);
+        let base = std::ptr::addr_of_mut!(buf.0) as usize;
+        let string = Tagged::<String>::from_heap_address(base);
+        let mut underlying_buf = StringBuffer([0u8; 48]);
+        let underlying = Tagged::<String>::from_heap_address(std::ptr::addr_of_mut!(underlying_buf.0) as usize);
+        let mut right_buf = StringBuffer([0u8; 48]);
+        let right = Tagged::<String>::from_heap_address(std::ptr::addr_of_mut!(right_buf.0) as usize);
+        // SAFETY: карта и строки внутри валидных выровненных буферов.
+        unsafe {
+            std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+            set_instance_type(map, SEQ_ONE_BYTE_STRING_TYPE);
+            assert!(is_one_byte_representation_underneath(string));
+            set_instance_type(map, SEQ_TWO_BYTE_STRING_TYPE);
+            assert!(!is_one_byte_representation_underneath(string));
+            set_instance_type(map, CONS_TWO_BYTE_STRING_TYPE);
+            std::ptr::write((base + K_CONS_STRING_FIRST_OFFSET) as *mut usize, underlying.ptr());
+            std::ptr::write((base + K_CONS_STRING_SECOND_OFFSET) as *mut usize, right.ptr());
+            set_length(right, 0);
+            let underlying_base = std::ptr::addr_of_mut!(underlying_buf.0) as usize;
+            let mut underlying_map_buf = [0u8; 72];
+            let underlying_map =
+                Tagged::<Map>::from_heap_address(std::ptr::addr_of_mut!(underlying_map_buf) as usize);
+            std::ptr::write(underlying_base as *mut usize, MapWord::from_map(underlying_map).ptr());
+            set_instance_type(underlying_map, SEQ_TWO_BYTE_STRING_TYPE);
+            assert!(!is_one_byte_representation_underneath(string));
+            set_instance_type(underlying_map, SEQ_ONE_BYTE_STRING_TYPE);
+            assert!(is_one_byte_representation_underneath(string));
+        }
+    }
 
     /// Проверяет GetUnderlying: общее смещение first/parent/actual и
     /// возврат родителя нарезанной строки.
