@@ -1,4 +1,5 @@
 use super::cons_string_iterator::ConsStringIterator;
+use crate::base::unicode::{utf8_encode_at, utf8_length_of, K_UTF16_NO_PREVIOUS_CHARACTER};
 use super::string_visit_flat::{visit_flat_of, VisitFlatOutcome};
 use super::tagged::{ConsString, String, Tagged};
 
@@ -198,6 +199,65 @@ impl StringCharacterStream {
         self.position += 1;
         value
     }
+
+    /// Число UTF-8 байт для `n_chars` символов (CountUtf8Bytes): поток
+    /// продвигается, одиночные суррогаты считаются по Utf8::Length.
+    ///
+    /// Вход: `n_chars`. Выход: число байт.
+    /// Зависимости: [`Self::has_more`], [`Self::get_next`],
+    /// [`utf8_length_of`]. Побочные эффекты: сдвигает поток.
+    ///
+    /// # Safety
+    /// Поток обязан держать валидную строку; требование безопасности.
+    pub unsafe fn count_utf8_bytes(&mut self, n_chars: u32) -> usize {
+        let mut utf8_bytes = 0usize;
+        let mut remaining_chars = n_chars;
+        let mut last = K_UTF16_NO_PREVIOUS_CHARACTER;
+        // SAFETY: контракт функции.
+        while unsafe { self.has_more() } && remaining_chars != 0 {
+            remaining_chars -= 1;
+            // SAFETY: контракт функции.
+            let character = unsafe { self.get_next() };
+            utf8_bytes += utf8_length_of(character as u32, last) as usize;
+            last = character as i32;
+        }
+        utf8_bytes
+    }
+
+    /// Запись UTF-8 для `n_chars` символов (WriteUtf8Bytes): нулевой символ
+    /// заменяется пробелом, вместимость выхода проверяется как SBXCHECK.
+    ///
+    /// Вход: `n_chars`; `output`. Выход: число записанных байт.
+    /// Зависимости: [`Self::has_more`], [`Self::get_next`],
+    /// [`utf8_length_of`], [`utf8_encode_at`].
+    /// Побочные эффекты: пишет в `output`, сдвигает поток; паника при
+    /// недостатке места.
+    ///
+    /// # Safety
+    /// Поток обязан держать валидную строку; требование безопасности.
+    pub unsafe fn write_utf8_bytes(&mut self, n_chars: u32, output: &mut [u8]) -> usize {
+        let mut pos = 0usize;
+        let mut remaining_chars = n_chars;
+        let mut last = K_UTF16_NO_PREVIOUS_CHARACTER;
+        // SAFETY: контракт функции.
+        while unsafe { self.has_more() } && remaining_chars != 0 {
+            remaining_chars -= 1;
+            // SAFETY: контракт функции.
+            let mut character = unsafe { self.get_next() };
+            if character == 0 {
+                character = b' ' as u16;
+            }
+            let needed = utf8_length_of(character as u32, last) as usize;
+            assert!(
+                needed <= output.len() - pos,
+                "WriteUtf8Bytes: места в выходе достаточно"
+            );
+            pos += utf8_encode_at(output, pos, character as u32, last, false) as usize;
+            last = character as i32;
+        }
+        pos
+    }
+
 }
 
 #[cfg(test)]
@@ -346,6 +406,73 @@ mod tests {
                         }
                     })
                 })
+            })
+        });
+    }
+
+    /// Проверяет подсчёт UTF-8 байт: ASCII, трёхбайтный символ и пара
+    /// суррогатов, а также исчерпанный поток.
+    #[test]
+    fn stream_counts_utf8_bytes() {
+        with_maps(|maps| {
+            with_string(|ascii, ascii_base| {
+                with_string(|wide, wide_base| {
+                    // SAFETY: строки в валидных буферах.
+                    unsafe {
+                        init_leaf(ascii, ascii_base, maps.one_byte, 2);
+                        seq_set_chars(ascii.unchecked_cast(), 0, b"ab");
+                        let mut stream = StringCharacterStream::new();
+                        stream.reset(ascii, 0);
+                        assert_eq!(stream.count_utf8_bytes(2), 2);
+                        assert_eq!(stream.count_utf8_bytes(1), 0);
+                        init_leaf(wide, wide_base, maps.two_byte, 3);
+                        seq_set(wide.unchecked_cast(), 0, 0x4F60);
+                        seq_set(wide.unchecked_cast(), 1, 0xD83D);
+                        seq_set(wide.unchecked_cast(), 2, 0xDE00);
+                        stream.reset(wide, 0);
+                        assert_eq!(stream.count_utf8_bytes(3), 3 + 3 + 1);
+                    }
+                })
+            })
+        });
+    }
+
+    /// Проверяет запись UTF-8: трёхбайтный символ, нулевой символ как
+    /// пробел и возвращаемую длину.
+    #[test]
+    fn stream_writes_utf8_bytes() {
+        with_maps(|maps| {
+            with_string(|wide, wide_base| {
+                // SAFETY: строка в валидном буфере.
+                unsafe {
+                    init_leaf(wide, wide_base, maps.two_byte, 2);
+                    seq_set(wide.unchecked_cast(), 0, 0x4F60);
+                    seq_set(wide.unchecked_cast(), 1, 0);
+                    let mut stream = StringCharacterStream::new();
+                    stream.reset(wide, 0);
+                    let mut output = [0u8; 8];
+                    assert_eq!(stream.write_utf8_bytes(2, &mut output), 4);
+                    assert_eq!(&output[..4], &[0xE4, 0xBD, 0xA0, b' ']);
+                }
+            })
+        });
+    }
+
+    /// Проверяет SBXCHECK вместимости выхода.
+    #[test]
+    #[should_panic]
+    fn stream_write_utf8_bytes_small_output_panics() {
+        with_maps(|maps| {
+            with_string(|ascii, ascii_base| {
+                // SAFETY: строка в валидном буфере.
+                unsafe {
+                    init_leaf(ascii, ascii_base, maps.one_byte, 2);
+                    seq_set_chars(ascii.unchecked_cast(), 0, b"ab");
+                    let mut stream = StringCharacterStream::new();
+                    stream.reset(ascii, 0);
+                    let mut output = [0u8; 1];
+                    let _ = stream.write_utf8_bytes(2, &mut output);
+                }
             })
         });
     }
