@@ -8,7 +8,6 @@ use std::marker::PhantomData;
 use super::tagged_field::FieldTypeKind;
 /// Адрес в смысле `typedef uintptr_t Address` эталона.
 pub type Address = usize;
-
 /// Нулевой адрес (`kNullAddress` эталона).
 pub const K_NULL_ADDRESS: Address = 0;
 /// Тег Smi (`kSmiTag`): значение 0.
@@ -115,16 +114,11 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct AccessorPair;
 /// Маркёр типа WeakArrayList: слабый растущий список (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WeakArrayList;
-/// Маркёр типа LoadHandler: обработчик загрузки несуществующих свойств (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct LoadHandler;
-/// Маркёр типа ObjectBoilerplateDescription: описание литерального объекта (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct ObjectBoilerplateDescription;
-/// Маркёр объединения WeakArrayListOrZero (UnionOf<WeakArrayList, Zero> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WeakArrayListOrZero;
-/// Маркёр объединения FixedArrayOrZeroOrUndefined (UnionOf<FixedArray, Zero, Undefined> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct FixedArrayOrZeroOrUndefined;
-/// Маркёр объединения WeakArrayListOrUndefined (UnionOf<WeakArrayList, Undefined> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WeakArrayListOrUndefined;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа LoadHandler: обработчик загрузки несуществующих свойств (класс — отдельный слой)."] pub struct LoadHandler;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ObjectBoilerplateDescription: описание литерального объекта (класс — отдельный слой)."] pub struct ObjectBoilerplateDescription;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения WeakArrayListOrZero (UnionOf<WeakArrayList, Zero> в эталоне)."] pub struct WeakArrayListOrZero;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения FixedArrayOrZeroOrUndefined (UnionOf<FixedArray, Zero, Undefined> в эталоне)."] pub struct FixedArrayOrZeroOrUndefined;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения WeakArrayListOrUndefined (UnionOf<WeakArrayList, Undefined> в эталоне)."] pub struct WeakArrayListOrUndefined;
 /// Маркёр объединения PrototypeSharedClosureInfoOrUndefined (UnionOf<PrototypeSharedClosureInfo, Undefined> в эталоне).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PrototypeSharedClosureInfoOrUndefined;
 /// Маркёр объединения LoadHandlerOrZero (UnionOf<LoadHandler, Zero> в эталоне).
@@ -133,6 +127,10 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmTypeInfo;
 /// Маркёр типа WasmNull: null-представитель Wasm GC типов (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmNull;
+/// Маркёр типа WasmModuleObject: JS-представление Wasm-модуля (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmModuleObject;
+/// Маркёр типа WasmTableObject: JS-представление Wasm-таблицы (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WasmTableObject;
 /// Маркёр типа Struct: абстрактная база структурных объектов (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Struct;
 /// Маркёр типа Tuple2: пара значений (класс — отдельный слой).
@@ -298,6 +296,8 @@ impl FieldTypeKind for PrototypeSharedClosureInfoOrUndefined { const IS_SMI: boo
 impl FieldTypeKind for LoadHandlerOrZero { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
 impl FieldTypeKind for WasmTypeInfo { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for WasmNull { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WasmModuleObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for WasmTableObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for Code { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for CodeWrapper { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for InstructionStream { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
