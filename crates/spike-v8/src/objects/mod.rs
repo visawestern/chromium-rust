@@ -210,6 +210,7 @@ pub mod string_comparator;
 pub mod string_equals_flat;
 pub mod string_compare;
 pub mod string_search;
+pub mod string_search_boyer_moore;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;

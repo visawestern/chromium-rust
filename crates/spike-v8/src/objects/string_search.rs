@@ -23,6 +23,12 @@ pub trait SearchChar: Copy {
 
     /// Старший байт значения (GetHighestValueByte эталона).
     fn highest_value_byte(self) -> u8;
+
+    /// Усечение как static_cast<Char> эталона.
+    fn from_u16(value: u16) -> Self;
+
+    /// Всё ли содержимое Latin1 (IsOneByteString эталона).
+    fn content_is_one_byte(chars: &[Self]) -> bool;
 }
 
 impl SearchChar for u8 {
@@ -40,6 +46,16 @@ impl SearchChar for u8 {
     fn highest_value_byte(self) -> u8 {
         self
     }
+
+    /// Усечение до байта.
+    fn from_u16(value: u16) -> Self {
+        value as u8
+    }
+
+    /// Однобайтное содержимое всегда Latin1.
+    fn content_is_one_byte(_chars: &[Self]) -> bool {
+        true
+    }
 }
 
 impl SearchChar for u16 {
@@ -56,6 +72,16 @@ impl SearchChar for u16 {
     /// Максимум из младшего и старшего байтов.
     fn highest_value_byte(self) -> u8 {
         std::cmp::max((self & 0xFF) as u8, (self >> 8) as u8)
+    }
+
+    /// Значение без изменений.
+    fn from_u16(value: u16) -> Self {
+        value
+    }
+
+    /// Все ли коды не больше 0xFF.
+    fn content_is_one_byte(chars: &[Self]) -> bool {
+        chars.iter().all(|c| *c <= 0xFF)
     }
 }
 
