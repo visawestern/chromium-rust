@@ -205,6 +205,12 @@ pub fn replace_unpaired_surrogates_of(source: &[u16]) -> Vec<u16> {
     result
 }
 
+/// ASCII-ли строка (IsAscii эталона): эквивалент simdutf::validate_ascii,
+/// все байты меньше 0x80.
+pub fn is_ascii_of(bytes: &[u8]) -> bool {
+    bytes.iter().all(|b| *b < 0x80)
+}
+
 /// Допустимый ли UTF-8 (Utf8::ValidateEncoding): эквивалент
 /// simdutf::validate_utf8 по RFC 3629. Overlong-формы, суррогаты,
 /// точки сверх U+10FFFF, обрезанные последовательности и битые
@@ -280,6 +286,15 @@ mod tests {
         assert!(has_unpaired_surrogate_of(&[0xD83D, 0x41]));
         assert!(has_unpaired_surrogate_of(&[0x41, 0xDE00]));
         assert!(has_unpaired_surrogate_of(&[0xD83D, 0xD83D, 0xDE00]));
+    }
+
+    /// Проверяет ASCII-проверку (эквивалент simdutf::validate_ascii).
+    #[test]
+    fn ascii() {
+        assert!(is_ascii_of(b""));
+        assert!(is_ascii_of(b"hello\n"));
+        assert!(!is_ascii_of(&[0x80]));
+        assert!(!is_ascii_of(b"ab\xFF"));
     }
 
     /// Проверяет валидацию UTF-8: корректные последовательности обеих
