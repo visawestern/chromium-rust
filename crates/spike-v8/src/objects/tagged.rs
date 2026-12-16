@@ -155,30 +155,28 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа TrustedFixedArrayBase: база доверенных фиксированных массивов (класс — отдельный слой)."] pub struct TrustedFixedArrayBase;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа TrustedFixedArray: доверенный массив объектов (класс — отдельный слой)."] pub struct TrustedFixedArray;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа TrustedByteArray: доверенный массив байтов (класс — отдельный слой)."] pub struct TrustedByteArray;
-/// Маркёр типа ProtectedFixedArray: защищённый массив доверенных объектов (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct ProtectedFixedArray;
-/// Маркёр типа FeedbackMetadata: метаданные слотов обратной связи (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct FeedbackMetadata;
-/// Маркёр типа DeoptimizationData: данные деоптимизации поверх ProtectedFixedArray (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct DeoptimizationData;
-/// Маркёр типа InterpreterData: данные интерпретатора функции (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct InterpreterData;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ProtectedFixedArray: защищённый массив доверенных объектов (класс — отдельный слой)."] pub struct ProtectedFixedArray;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FeedbackMetadata: метаданные слотов обратной связи (класс — отдельный слой)."] pub struct FeedbackMetadata;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа DeoptimizationData: данные деоптимизации поверх ProtectedFixedArray (класс — отдельный слой)."] pub struct DeoptimizationData;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа InterpreterData: данные интерпретатора функции (класс — отдельный слой)."] pub struct InterpreterData;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSReceiver: база JS-объектов с полем свойств (класс — отдельный слой)."] pub struct JSReceiver;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSObject: JS-объект с elements (класс — отдельный слой)."] pub struct JSObject;
-/// Маркёр типа JSArrayBuffer: JS-представление ArrayBuffer (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSArrayBuffer;
-/// Маркёр типа JSArrayBufferView: представление вида ArrayBuffer (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSArrayBufferView;
-/// Маркёр типа JSTypedArray: типизированный массив поверх вида (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSTypedArray;
-/// Маркёр типа JSDataView: DataView поверх вида буфера (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSDataView;
-/// Маркёр объединения PropertiesOrHash (UnionOf<SwissNameDictionary, FixedArrayBase, PropertyArray, Smi, GlobalDictionary> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PropertiesOrHash;
+/// Маркёр типа JSArray: JS-массив с length Number (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSArray;
+/// Маркёр типа JSArrayIterator: итератор JS-массива (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSArrayIterator;
+/// Маркёр типа TemplateLiteralObject: объект шаблонного литерала (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct TemplateLiteralObject;
+/// Маркёр типа JSCollectionIterator: итератор коллекции Map/Set (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSCollectionIterator;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSArrayBuffer: JS-представление ArrayBuffer (класс — отдельный слой)."] pub struct JSArrayBuffer;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSArrayBufferView: представление вида ArrayBuffer (класс — отдельный слой)."] pub struct JSArrayBufferView;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSTypedArray: типизированный массив поверх вида (класс — отдельный слой)."] pub struct JSTypedArray;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSDataView: DataView поверх вида буфера (класс — отдельный слой)."] pub struct JSDataView;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения PropertiesOrHash (UnionOf<SwissNameDictionary, FixedArrayBase, PropertyArray, Smi, GlobalDictionary> в эталоне)."] pub struct PropertiesOrHash;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа PropertyArray: spillover-массив свойств JSObject (класс — отдельный слой)."] pub struct PropertyArray;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения AbstractCode (Union<Code, BytecodeArray> в эталоне, не настоящий объект)."] pub struct AbstractCode;
-/// Маркёр типа WeakFixedArray: массив слабых ссылок (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WeakFixedArray;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа WeakFixedArray: массив слабых ссылок (класс — отдельный слой)."] pub struct WeakFixedArray;
 /// Маркёр типа WeakHomomorphicFixedArray: гомоморфный слабый кеш Wasm (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct WeakHomomorphicFixedArray;
 /// Маркёр типа TrustedWeakFixedArray: слабый массив в доверенном пространстве (класс — отдельный слой).
@@ -293,6 +291,10 @@ impl FieldTypeKind for DeoptimizationData { const IS_SMI: bool = false; const IS
 impl FieldTypeKind for InterpreterData { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for JSReceiver { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for JSObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for JSArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for JSArrayIterator { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for TemplateLiteralObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for JSCollectionIterator { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for JSArrayBuffer { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for JSArrayBufferView { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for JSTypedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
