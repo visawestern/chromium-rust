@@ -5,8 +5,8 @@
 //! Выход: имя операции, «unknown» для префиксов или «invalid opcode».
 //! Зависимости: [`super::wasm_opcodes`].
 //! Побочные эффекты: нет.
-//! Покрыты управляющие и прочие операции; остальные подсписки операций
-//! добавляются следующими слоями.
+//! Покрыты управляющие, прочие и операции памяти; остальные подсписки
+//! операций добавляются следующими слоями.
 //! Безопасности: unsafe нет.
 
 
@@ -77,13 +77,58 @@ pub const MISC_OPCODES: &[OpcodeName] = &[
     OpcodeName { opcode: 0xd3, name: "ref.eq" },
 ];
 
+/// Операции загрузки из памяти (FOREACH_LOAD_MEM_OPCODE).
+pub const LOAD_MEM_OPCODES: &[OpcodeName] = &[
+    OpcodeName { opcode: 0x28, name: "i32.load" },
+    OpcodeName { opcode: 0x29, name: "i64.load" },
+    OpcodeName { opcode: 0x2a, name: "f32.load" },
+    OpcodeName { opcode: 0x2b, name: "f64.load" },
+    OpcodeName { opcode: 0x2c, name: "i32.load8_s" },
+    OpcodeName { opcode: 0x2d, name: "i32.load8_u" },
+    OpcodeName { opcode: 0x2e, name: "i32.load16_s" },
+    OpcodeName { opcode: 0x2f, name: "i32.load16_u" },
+    OpcodeName { opcode: 0x30, name: "i64.load8_s" },
+    OpcodeName { opcode: 0x31, name: "i64.load8_u" },
+    OpcodeName { opcode: 0x32, name: "i64.load16_s" },
+    OpcodeName { opcode: 0x33, name: "i64.load16_u" },
+    OpcodeName { opcode: 0x34, name: "i64.load32_s" },
+    OpcodeName { opcode: 0x35, name: "i64.load32_u" },
+    OpcodeName { opcode: 0xfc30, name: "f32.load_f16" },
+];
+
+/// Операции записи в память (FOREACH_STORE_MEM_OPCODE).
+pub const STORE_MEM_OPCODES: &[OpcodeName] = &[
+    OpcodeName { opcode: 0x36, name: "i32.store" },
+    OpcodeName { opcode: 0x37, name: "i64.store" },
+    OpcodeName { opcode: 0x38, name: "f32.store" },
+    OpcodeName { opcode: 0x39, name: "f64.store" },
+    OpcodeName { opcode: 0x3a, name: "i32.store8" },
+    OpcodeName { opcode: 0x3b, name: "i32.store16" },
+    OpcodeName { opcode: 0x3c, name: "i64.store8" },
+    OpcodeName { opcode: 0x3d, name: "i64.store16" },
+    OpcodeName { opcode: 0x3e, name: "i64.store32" },
+    OpcodeName { opcode: 0xfc31, name: "f32.store_f16" },
+];
+
+/// Прочие операции памяти (FOREACH_MISC_MEM_OPCODE).
+pub const MISC_MEM_OPCODES: &[OpcodeName] = &[
+    OpcodeName { opcode: 0x3f, name: "memory.size" },
+    OpcodeName { opcode: 0x40, name: "memory.grow" },
+];
+
 /// Имя операции по покрытым таблицам: «unknown» для префиксов,
 /// «invalid opcode» для прочих неизвестных (как OpcodeName эталона).
 pub fn opcode_name_of(opcode: u32) -> &'static str {
     if is_prefix_opcode(opcode) {
         return "unknown";
     }
-    for table in [CONTROL_OPCODES, MISC_OPCODES] {
+    for table in [
+        CONTROL_OPCODES,
+        MISC_OPCODES,
+        LOAD_MEM_OPCODES,
+        STORE_MEM_OPCODES,
+        MISC_MEM_OPCODES,
+    ] {
         for entry in table {
             if entry.opcode == opcode {
                 return entry.name;
@@ -102,7 +147,13 @@ mod tests {
     fn tables_lookup() {
         assert!(!CONTROL_OPCODES.is_empty());
         assert!(!MISC_OPCODES.is_empty());
-        for table in [CONTROL_OPCODES, MISC_OPCODES] {
+        for table in [
+            CONTROL_OPCODES,
+            MISC_OPCODES,
+            LOAD_MEM_OPCODES,
+            STORE_MEM_OPCODES,
+            MISC_MEM_OPCODES,
+        ] {
             for entry in table {
                 assert_eq!(opcode_name_of(entry.opcode), entry.name, "{:#x}", entry.opcode);
             }
@@ -110,6 +161,11 @@ mod tests {
         assert_eq!(opcode_name_of(0x02), "block");
         assert_eq!(opcode_name_of(0x10), "call");
         assert_eq!(opcode_name_of(0x1b), "select");
+        assert_eq!(opcode_name_of(0x28), "i32.load");
+        assert_eq!(opcode_name_of(0x36), "i32.store");
+        assert_eq!(opcode_name_of(0xfc30), "f32.load_f16");
+        assert_eq!(opcode_name_of(0x3f), "memory.size");
+        assert_eq!(opcode_name_of(0x40), "memory.grow");
     }
 
     /// Проверяет неизвестные и префиксные значения.
