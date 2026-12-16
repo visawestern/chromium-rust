@@ -12,6 +12,7 @@
 
 
 use super::wasm_constants::{K_WASM_MAGIC, K_WASM_VERSION};
+use super::wasm_decoder_leb::{read_leb_u32, LebError};
 
 /// Ошибка чтения примитива.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +36,39 @@ pub enum ModuleHeaderError {
         /// Прочитанное слово.
         found: u32,
     },
+}
+
+/// Ошибка чтения префиксной операции.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrefixedOpcodeError {
+    /// Ошибка LEB-индекса.
+    Leb(LebError),
+    /// Индекс больше 0xfff.
+    InvalidIndex {
+        /// Прочитанный индекс.
+        index: u32,
+    },
+}
+
+/// read_prefixed_opcode эталона: префиксный байт и LEB-индекс; возвращает
+/// (WasmOpcode, длину с префиксом). При недопустимом индексе эталон
+/// возвращает unreachable с нулевой длиной, здесь — ошибку.
+pub fn read_prefixed_opcode_of(
+    bytes: &[u8],
+    position: usize,
+) -> Result<(u32, u32), PrefixedOpcodeError> {
+    let prefix = bytes[position];
+    let result = read_leb_u32(&bytes[position + 1..]).map_err(PrefixedOpcodeError::Leb)?;
+    let index = result.value;
+    let length = result.length + 1;
+    if index > 0xfff {
+        return Err(PrefixedOpcodeError::InvalidIndex { index });
+    }
+    if index > 0xff {
+        Ok(((u32::from(prefix) << 12) | index, length))
+    } else {
+        Ok(((u32::from(prefix) << 8) | index, length))
+    }
 }
 
 /// Минимальная модель Decoder: байты модуля и позиция.
@@ -164,6 +198,7 @@ impl<'a> ByteDecoder<'a> {
 #[cfg(test)]
 mod tests {
     use super::super::wasm_constants::{K_WASM_MAGIC, K_WASM_VERSION};
+    use super::super::wasm_decoder_leb::LebError;
     use super::super::wasm_decoder::*;
 
     /// Проверяет little-endian чтения и переход через конец данных.
@@ -181,6 +216,37 @@ mod tests {
         assert_eq!(decoder.consume_u64(), Ok(0x0807060504030201));
         assert_eq!(decoder.consume_u8(), Ok(0x09));
         assert_eq!(decoder.consume_u8(), Err(DecodeError::ReachedEnd));
+    }
+
+    /// Проверяет чтение префиксной операции: короткий и длинный индекс,
+    /// префикс со смещением, недопустимый индекс и обрезанный LEB.
+    #[test]
+    fn reads_prefixed_opcode() {
+        // Короткий индекс: (0xfd << 8) | 0x0b.
+        assert_eq!(
+            read_prefixed_opcode_of(&[0xfd, 0x0b], 0),
+            Ok((0xfd0b, 2))
+        );
+        // Длинный индекс 0x105: (0xfd << 12) | 0x105.
+        assert_eq!(
+            read_prefixed_opcode_of(&[0xfd, 0x85, 0x02], 0),
+            Ok((0xfd105, 3))
+        );
+        // Позиция не с начала.
+        assert_eq!(
+            read_prefixed_opcode_of(&[0xAA, 0xfd, 0x0b], 1),
+            Ok((0xfd0b, 2))
+        );
+        // Индекс сверх 0xfff недопустим.
+        assert_eq!(
+            read_prefixed_opcode_of(&[0xfd, 0x80, 0x20], 0),
+            Err(PrefixedOpcodeError::InvalidIndex { index: 0x1000 })
+        );
+        // Обрезанный LEB индекса.
+        assert_eq!(
+            read_prefixed_opcode_of(&[0xfd, 0x80], 0),
+            Err(PrefixedOpcodeError::Leb(LebError::ReachedEnd))
+        );
     }
 
     /// Проверяет декодирование заголовка модуля: магия, версия, позиция.
