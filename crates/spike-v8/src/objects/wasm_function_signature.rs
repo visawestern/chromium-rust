@@ -20,6 +20,74 @@ impl V8Hash for ValueType {
     }
 }
 
+/// Построитель сигнатуры (SignatureBuilder эталона): буфер на число
+/// возвратов и параметров, курсоры заполнения.
+#[derive(Debug, Clone)]
+pub struct SignatureBuilder {
+    return_count: usize,
+    parameter_count: usize,
+    returns: Vec<Option<ValueType>>,
+    parameters: Vec<Option<ValueType>>,
+    rcursor: usize,
+    pcursor: usize,
+}
+
+impl SignatureBuilder {
+    /// Создаёт буфер под заданное число возвратов и параметров.
+    pub fn new(return_count: usize, parameter_count: usize) -> Self {
+        Self {
+            return_count,
+            parameter_count,
+            returns: vec![None; return_count],
+            parameters: vec![None; parameter_count],
+            rcursor: 0,
+            pcursor: 0,
+        }
+    }
+
+    /// Добавляет возврат в текущую позицию (DCHECK курсора как assert).
+    pub fn add_return(&mut self, value: ValueType) {
+        assert!(self.rcursor < self.return_count, "SignatureBuilder: возврат в пределах");
+        self.returns[self.rcursor] = Some(value);
+        self.rcursor += 1;
+    }
+
+    /// Добавляет возврат по индексу, продвигая курсор до максимума.
+    pub fn add_return_at(&mut self, index: usize, value: ValueType) {
+        assert!(index < self.return_count, "SignatureBuilder: индекс возврата в пределах");
+        self.returns[index] = Some(value);
+        self.rcursor = self.rcursor.max(index + 1);
+    }
+
+    /// Добавляет параметр в текущую позицию.
+    pub fn add_param(&mut self, value: ValueType) {
+        assert!(self.pcursor < self.parameter_count, "SignatureBuilder: параметр в пределах");
+        self.parameters[self.pcursor] = Some(value);
+        self.pcursor += 1;
+    }
+
+    /// Добавляет параметр по индексу, продвигая курсор до максимума.
+    pub fn add_param_at(&mut self, index: usize, value: ValueType) {
+        assert!(index < self.parameter_count, "SignatureBuilder: индекс параметра в пределах");
+        self.parameters[index] = Some(value);
+        self.pcursor = self.pcursor.max(index + 1);
+    }
+
+    /// Завершает построение: все позиции заполнены (DCHECK эталона).
+    pub fn get(self) -> FunctionSignature {
+        assert_eq!(self.rcursor, self.return_count, "SignatureBuilder: все возвраты заданы");
+        assert_eq!(self.pcursor, self.parameter_count, "SignatureBuilder: все параметры заданы");
+        let mut reps = Vec::with_capacity(self.return_count + self.parameter_count);
+        for value in self.returns {
+            reps.push(value.expect("SignatureBuilder: возврат заполнен"));
+        }
+        for value in self.parameters {
+            reps.push(value.expect("SignatureBuilder: параметр заполнен"));
+        }
+        FunctionSignature::new(self.return_count, self.parameter_count, reps)
+    }
+}
+
 /// Сигнатура функции wasm: возвраты затем параметры в одном векторе.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionSignature {
@@ -41,6 +109,18 @@ impl FunctionSignature {
             parameter_count,
             reps,
         }
+    }
+
+    /// Строит сигнатуру из списков возвратов и параметров (Build эталона).
+    pub fn build(returns: &[ValueType], parameters: &[ValueType]) -> Self {
+        let mut builder = SignatureBuilder::new(returns.len(), parameters.len());
+        for value in returns {
+            builder.add_return(*value);
+        }
+        for value in parameters {
+            builder.add_param(*value);
+        }
+        builder.get()
     }
 
     /// Число возвратов.
@@ -145,6 +225,68 @@ mod tests {
         assert_ne!(a, d);
         assert_eq!(a.hash_value(), b.hash_value());
         assert_ne!(a.hash_value(), d.hash_value());
+    }
+
+    /// Проверяет построитель: последовательное добавление и Get.
+    #[test]
+    fn builder_sequential() {
+        let mut builder = SignatureBuilder::new(1, 2);
+        builder.add_return(i32());
+        builder.add_param(anyref());
+        builder.add_param(i32());
+        assert_eq!(
+            builder.get(),
+            FunctionSignature::new(1, 2, vec![i32(), anyref(), i32()])
+        );
+    }
+
+    /// Проверяет добавление по индексу с продвижением курсора до
+    /// максимума.
+    #[test]
+    fn builder_at_index() {
+        let mut builder = SignatureBuilder::new(2, 1);
+        builder.add_return_at(1, ValueType::primitive(NumericKind::K_F64));
+        builder.add_return_at(0, i32());
+        builder.add_param_at(0, anyref());
+        assert_eq!(
+            builder.get(),
+            FunctionSignature::new(
+                2,
+                1,
+                vec![
+                    i32(),
+                    ValueType::primitive(NumericKind::K_F64),
+                    anyref()
+                ]
+            )
+        );
+    }
+
+    /// Проверяет статический Build.
+    #[test]
+    fn build_signature() {
+        assert_eq!(
+            FunctionSignature::build(&[i32()], &[anyref(), i32()]),
+            FunctionSignature::new(1, 2, vec![i32(), anyref(), i32()])
+        );
+    }
+
+    /// Проверяет DCHECK незаполненности в Get.
+    #[test]
+    #[should_panic]
+    fn builder_incomplete_panics() {
+        let mut builder = SignatureBuilder::new(1, 1);
+        builder.add_return(i32());
+        let _ = builder.get();
+    }
+
+    /// Проверяет DCHECK границ добавления.
+    #[test]
+    #[should_panic]
+    fn builder_overflow_panics() {
+        let mut builder = SignatureBuilder::new(1, 0);
+        builder.add_return(i32());
+        builder.add_return(i32());
     }
 
     /// Проверяет DCHECK числа reps конструктора.
