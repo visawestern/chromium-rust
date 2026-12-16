@@ -11,6 +11,70 @@
 use super::string::length;
 use super::tagged::{String, Tagged};
 
+/// Содержимое прямой строки (FlatContent эталона): окно символов
+/// последовательной строки или пометка внешней строки без чтения данных.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DirectFlatContent {
+    /// Однобайтные символы окна.
+    OneByte(&'static [u8]),
+    /// Двухбайтные символы окна.
+    TwoByte(&'static [u16]),
+    /// Внешняя однобайтная строка: указатель данных остаётся слою кучи.
+    ExternalOneByte,
+    /// Внешняя двухбайтная строка: указатель данных остаётся слою кучи.
+    ExternalTwoByte,
+}
+
+/// TryGetFlatContentFromDirectString эталона: DCHECK границ окна как
+/// assert, затем диспетчеризация конкретного типа; последовательные
+/// строки дают срез символов окна, внешние только помечаются, косвенные
+/// дают None (std::nullopt).
+///
+/// Вход: `string` (прямая строка); `offset`; `length`.
+/// Выход: [`DirectFlatContent`] или None.
+/// Зависимости: [`super::string_shape::StringShape`],
+/// [`super::seq_one_byte_string::chars_slice`],
+/// [`super::seq_two_byte_string::chars_slice`].
+/// Побочные эффекты: нет; паника за границами строки.
+///
+/// # Safety
+/// Строка обязана быть валидной String; требование безопасности.
+pub unsafe fn try_get_flat_content_from_direct_string_of(
+    string: Tagged<String>,
+    offset: u32,
+    length: u32,
+) -> Option<DirectFlatContent> {
+    // SAFETY: контракт функции — валидная строка.
+    unsafe {
+        assert!(
+            offset as u64 + length as u64 <= super::string::length(string) as u64,
+            "TryGetFlatContentFromDirectString: окно в пределах строки"
+        );
+        let shape = super::string_shape::StringShape::new_from_string(string);
+        match shape.specific_type() {
+            super::string_shape::SpecificStringType::SeqOneByte => {
+                let chars = super::seq_one_byte_string::chars_slice(string.unchecked_cast());
+                Some(DirectFlatContent::OneByte(
+                    &chars[offset as usize..(offset + length) as usize],
+                ))
+            }
+            super::string_shape::SpecificStringType::SeqTwoByte => {
+                let chars = super::seq_two_byte_string::chars_slice(string.unchecked_cast());
+                Some(DirectFlatContent::TwoByte(
+                    &chars[offset as usize..(offset + length) as usize],
+                ))
+            }
+            super::string_shape::SpecificStringType::ExternalOneByte => {
+                Some(DirectFlatContent::ExternalOneByte)
+            }
+            super::string_shape::SpecificStringType::ExternalTwoByte => {
+                Some(DirectFlatContent::ExternalTwoByte)
+            }
+            _ => None,
+        }
+    }
+}
+
 /// Окно плоского содержимого строки: подлежащая прямая строка, смещение
 /// и длина исходной строки (FlatContent эталона без вектора символов).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,13 +139,16 @@ pub unsafe fn slow_get_flat_content_plan_of(string: Tagged<String>) -> Option<Fl
 mod tests {
     use super::super::cons_string::{K_CONS_STRING_FIRST_OFFSET, K_CONS_STRING_SECOND_OFFSET};
     use super::super::instance_type::{
-        CONS_TWO_BYTE_STRING_TYPE, INTERNALIZED_TWO_BYTE_STRING_TYPE, SEQ_ONE_BYTE_STRING_TYPE,
+        CONS_TWO_BYTE_STRING_TYPE, EXTERNAL_ONE_BYTE_STRING_TYPE, EXTERNAL_TWO_BYTE_STRING_TYPE,
+        INTERNALIZED_TWO_BYTE_STRING_TYPE, SEQ_ONE_BYTE_STRING_TYPE, SEQ_TWO_BYTE_STRING_TYPE,
         SLICED_ONE_BYTE_STRING_TYPE, THIN_TWO_BYTE_STRING_TYPE,
     };
     use super::super::map::set_instance_type;
     use super::super::map_word::MapWord;
     use super::super::sliced_string::{set_offset, K_SLICED_STRING_PARENT_OFFSET};
-    use super::super::string::set_length;
+    use super::super::seq_one_byte_string::seq_set_chars;
+    use super::super::seq_two_byte_string::seq_set;
+    use super::super::string::{length, set_length};
     use super::super::string_flat_content::*;
     use super::super::tagged::{Map, String, Tagged};
     use super::super::thin_string::K_THIN_STRING_ACTUAL_OFFSET;
@@ -109,6 +176,97 @@ mod tests {
         let base = std::ptr::addr_of_mut!(buf.0) as usize;
         let string = Tagged::<String>::from_heap_address(base);
         f(string, base)
+    }
+
+    /// Проверяет кодировку и окно символов последовательных строк.
+    #[test]
+    fn direct_flat_content_seq() {
+        with_map(SEQ_ONE_BYTE_STRING_TYPE, |map| {
+            with_string(|string, base| {
+                // SAFETY: карта и строка внутри валидных буферов.
+                unsafe {
+                    std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+                    set_length(string, 6);
+                    seq_set_chars(string.unchecked_cast(), 0, b"abcdef");
+                    assert_eq!(
+                        try_get_flat_content_from_direct_string_of(string, 2, 3),
+                        Some(DirectFlatContent::OneByte(b"cde"))
+                    );
+                    assert_eq!(length(string), 6);
+                }
+            })
+        });
+        with_map(SEQ_TWO_BYTE_STRING_TYPE, |map| {
+            with_string(|string, base| {
+                // SAFETY: карта и строка внутри валидных буферов.
+                unsafe {
+                    std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+                    set_length(string, 3);
+                    seq_set(string.unchecked_cast(), 0, 0x4f60);
+                    seq_set(string.unchecked_cast(), 1, 0x597d);
+                    seq_set(string.unchecked_cast(), 2, 0x0041);
+                    assert_eq!(
+                        try_get_flat_content_from_direct_string_of(string, 1, 2),
+                        Some(DirectFlatContent::TwoByte(&[0x597d, 0x0041]))
+                    );
+                }
+            })
+        });
+    }
+
+    /// Проверяет, что внешние строки помечаются без чтения данных, а
+    /// косвенные дают отсутствие содержимого.
+    #[test]
+    fn direct_flat_content_external_and_indirect() {
+        with_map(EXTERNAL_ONE_BYTE_STRING_TYPE, |map| {
+            with_string(|string, base| {
+                // SAFETY: карта и строка внутри валидных буферов.
+                unsafe {
+                    std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+                    assert_eq!(
+                        try_get_flat_content_from_direct_string_of(string, 0, 0),
+                        Some(DirectFlatContent::ExternalOneByte)
+                    );
+                }
+            })
+        });
+        with_map(EXTERNAL_TWO_BYTE_STRING_TYPE, |map| {
+            with_string(|string, base| {
+                // SAFETY: карта и строка внутри валидных буферов.
+                unsafe {
+                    std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+                    assert_eq!(
+                        try_get_flat_content_from_direct_string_of(string, 0, 0),
+                        Some(DirectFlatContent::ExternalTwoByte)
+                    );
+                }
+            })
+        });
+        with_map(CONS_TWO_BYTE_STRING_TYPE, |map| {
+            with_string(|string, base| {
+                // SAFETY: карта и строка внутри валидных буферов.
+                unsafe {
+                    std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+                    assert_eq!(try_get_flat_content_from_direct_string_of(string, 0, 0), None);
+                }
+            })
+        });
+    }
+
+    /// Проверяет DCHECK границ окна.
+    #[test]
+    #[should_panic]
+    fn direct_flat_content_out_of_bounds_panics() {
+        with_map(SEQ_ONE_BYTE_STRING_TYPE, |map| {
+            with_string(|string, base| {
+                // SAFETY: карта и строка внутри валидных буферов.
+                unsafe {
+                    std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+                    set_length(string, 3);
+                    let _ = try_get_flat_content_from_direct_string_of(string, 2, 2);
+                }
+            })
+        });
     }
 
     /// Проверяет SlowGetFlatContent для прямой строки.
