@@ -160,6 +160,7 @@ pub mod descriptor_array_alloc;
 pub mod lab_alloc;
 pub mod allocator_slow;
 pub mod read_only_alloc;
+pub mod heap_allocator_dispatch;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
