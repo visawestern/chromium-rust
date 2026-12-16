@@ -228,6 +228,31 @@ pub unsafe fn get_underlying(string: Tagged<String>) -> Tagged<String> {
     }
 }
 
+/// Чтение символа без guard (String::Get(uint32_t) эталона): DCHECK,
+/// что guard не нужен, затем GetImpl.
+///
+/// Вход: `string`; `index`; `guard` (план доступа раунда 274).
+/// Выход: код символа. Зависимости: [`get_char_at`],
+/// [`super::shared_string_access::AccessGuardPlan`].
+/// Побочные эффекты: паника при нужном guard или индексе за границей.
+///
+/// # Safety
+/// Строка и достижимые части обязаны быть валидными String; требование
+/// безопасности.
+pub unsafe fn get_of(
+    string: Tagged<String>,
+    index: u32,
+    guard: super::shared_string_access::AccessGuardPlan,
+) -> u16 {
+    assert_eq!(
+        guard,
+        super::shared_string_access::AccessGuardPlan::NotNeeded,
+        "String::Get: guard не нужен"
+    );
+    // SAFETY: контракт функции.
+    unsafe { get_char_at(string, index) }
+}
+
 /// Запись символа (String::Set эталона): DCHECK индекса и последовательности
 /// как assert, затем запись в подтип по кодировке.
 ///
@@ -295,6 +320,8 @@ mod tests {
     use super::super::instance_type::{CONS_TWO_BYTE_STRING_TYPE, SEQ_ONE_BYTE_STRING_TYPE, SEQ_TWO_BYTE_STRING_TYPE, SHARED_SEQ_ONE_BYTE_STRING_TYPE, SLICED_ONE_BYTE_STRING_TYPE};
     use super::super::map::set_instance_type;
     use super::super::map_word::MapWord;
+    use super::super::seq_one_byte_string::seq_set_chars;
+    use super::super::shared_string_access::AccessGuardPlan;
     use super::super::sliced_string::K_SLICED_STRING_PARENT_OFFSET;
     use super::super::string::*;
     use super::super::tagged::{Map, String, Tagged};
@@ -323,6 +350,38 @@ mod tests {
         let base = std::ptr::addr_of_mut!(buf.0) as usize;
         let string = Tagged::<String>::from_heap_address(base);
         f(string, base)
+    }
+
+    /// Проверяет Get без guard: чтение символа при NotNeeded.
+    #[test]
+    fn string_get() {
+        with_map(SEQ_ONE_BYTE_STRING_TYPE, |map| {
+            with_string(|string, base| {
+                // SAFETY: карта и строка внутри валидных буферов.
+                unsafe {
+                    std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+                    set_length(string, 3);
+                    seq_set_chars(string.unchecked_cast(), 0, b"abc");
+                    assert_eq!(get_of(string, 1, AccessGuardPlan::NotNeeded), u16::from(b'b'));
+                }
+            })
+        });
+    }
+
+    /// Проверяет DCHECK ненужности guard в Get.
+    #[test]
+    #[should_panic]
+    fn string_get_with_guard_panics() {
+        with_map(SEQ_ONE_BYTE_STRING_TYPE, |map| {
+            with_string(|string, base| {
+                // SAFETY: карта и строка внутри валидных буферов.
+                unsafe {
+                    std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+                    set_length(string, 3);
+                    let _ = get_of(string, 0, AccessGuardPlan::Needed);
+                }
+            })
+        });
     }
 
     /// Проверяет Set: запись символа в последовательные строки обеих
