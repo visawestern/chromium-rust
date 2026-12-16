@@ -96,6 +96,8 @@ pub mod fixed_array_copy;
 pub mod tagged_array_base;
 pub mod fixed_array_new;
 pub mod primitive_array_new;
+pub mod js_array_buffer;
+pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
 pub mod wasm_internal_function;

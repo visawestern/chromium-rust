@@ -49,8 +49,7 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения transitions_or_prototype_info оригинала (Smi, MaybeWeak<Map>, TransitionArray, PrototypeInfo, PrototypeSharedClosureInfo)."] pub struct TransitionsOrPrototypeInfo;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedArrayBase: абстрактная база фиксированных массивов (класс — отдельный слой)."] pub struct FixedArrayBase;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedArray: массив тегированных элементов Object (класс — отдельный слой)."] pub struct FixedArray;
-/// Маркёр типа FixedArrayExact: точный FixedArray без канонизации (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct FixedArrayExact;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedArrayExact: точный FixedArray без канонизации (класс — отдельный слой)."] pub struct FixedArrayExact;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа EmptyFixedArray: пустой FixedArray корней (корневой объект — слой корней)."] pub struct EmptyFixedArray;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа FixedDoubleArray: массив double (класс — отдельный слой)."] pub struct FixedDoubleArray;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа ByteArray: массив байтов без сканирования GC (класс — отдельный слой)."] pub struct ByteArray;
@@ -147,24 +146,15 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа NativeContext: нативный контекст (класс — отдельный слой)."] pub struct NativeContext;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения JSCallable (Union<JSBoundFunction, JSFunction, JSObject, JSProxy, JSWrappedFunction> в эталоне)."] pub struct JSCallable;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения FeedbackCellValue (Union<Undefined, FeedbackVector, ClosureFeedbackCellArray> в эталоне)."] pub struct FeedbackCellValue;
-/// Маркёр объединения PrototypeOrInitialMap (UnionOf<JSReceiver, Map, Tuple2, TheHole> в эталоне).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PrototypeOrInitialMap;
-/// Маркёр типа Code: объект кода с метаданными инструкций (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct Code;
-/// Маркёр типа CodeWrapper: обёртка Code внутри песочницы (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct CodeWrapper;
-/// Маркёр типа InstructionStream: поток инструкций с метаданными (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct InstructionStream;
-/// Маркёр типа BytecodeArray: массив байткода с таблицами (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct BytecodeArray;
-/// Маркёр типа BytecodeWrapper: обёртка BytecodeArray внутри песочницы (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct BytecodeWrapper;
-/// Маркёр типа TrustedFixedArrayBase: база доверенных фиксированных массивов (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct TrustedFixedArrayBase;
-/// Маркёр типа TrustedFixedArray: доверенный массив объектов (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct TrustedFixedArray;
-/// Маркёр типа TrustedByteArray: доверенный массив байтов (класс — отдельный слой).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct TrustedByteArray;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр объединения PrototypeOrInitialMap (UnionOf<JSReceiver, Map, Tuple2, TheHole> в эталоне)."] pub struct PrototypeOrInitialMap;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа Code: объект кода с метаданными инструкций (класс — отдельный слой)."] pub struct Code;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа CodeWrapper: обёртка Code внутри песочницы (класс — отдельный слой)."] pub struct CodeWrapper;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа InstructionStream: поток инструкций с метаданными (класс — отдельный слой)."] pub struct InstructionStream;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа BytecodeArray: массив байткода с таблицами (класс — отдельный слой)."] pub struct BytecodeArray;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа BytecodeWrapper: обёртка BytecodeArray внутри песочницы (класс — отдельный слой)."] pub struct BytecodeWrapper;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа TrustedFixedArrayBase: база доверенных фиксированных массивов (класс — отдельный слой)."] pub struct TrustedFixedArrayBase;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа TrustedFixedArray: доверенный массив объектов (класс — отдельный слой)."] pub struct TrustedFixedArray;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа TrustedByteArray: доверенный массив байтов (класс — отдельный слой)."] pub struct TrustedByteArray;
 /// Маркёр типа ProtectedFixedArray: защищённый массив доверенных объектов (класс — отдельный слой).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct ProtectedFixedArray;
 /// Маркёр типа FeedbackMetadata: метаданные слотов обратной связи (класс — отдельный слой).
@@ -175,6 +165,14 @@ pub const K_FORWARDING_TAG_MASK: Address = 0b11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct InterpreterData;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSReceiver: база JS-объектов с полем свойств (класс — отдельный слой)."] pub struct JSReceiver;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа JSObject: JS-объект с elements (класс — отдельный слой)."] pub struct JSObject;
+/// Маркёр типа JSArrayBuffer: JS-представление ArrayBuffer (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSArrayBuffer;
+/// Маркёр типа JSArrayBufferView: представление вида ArrayBuffer (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSArrayBufferView;
+/// Маркёр типа JSTypedArray: типизированный массив поверх вида (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSTypedArray;
+/// Маркёр типа JSDataView: DataView поверх вида буфера (класс — отдельный слой).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct JSDataView;
 /// Маркёр объединения PropertiesOrHash (UnionOf<SwissNameDictionary, FixedArrayBase, PropertyArray, Smi, GlobalDictionary> в эталоне).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct PropertiesOrHash;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] #[doc = "Маркёр типа PropertyArray: spillover-массив свойств JSObject (класс — отдельный слой)."] pub struct PropertyArray;
@@ -295,6 +293,10 @@ impl FieldTypeKind for DeoptimizationData { const IS_SMI: bool = false; const IS
 impl FieldTypeKind for InterpreterData { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for JSReceiver { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for JSObject { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for JSArrayBuffer { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for JSArrayBufferView { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for JSTypedArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
+impl FieldTypeKind for JSDataView { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for PropertiesOrHash { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
 impl FieldTypeKind for PropertyArray { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = true; }
 impl FieldTypeKind for AbstractCode { const IS_SMI: bool = false; const IS_HEAP_OBJECT: bool = false; }
