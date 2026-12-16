@@ -207,6 +207,27 @@ pub unsafe fn get_char_at(mut string: Tagged<String>, mut index: u32) -> u16 {
     }
 }
 
+/// Строка под обёрткой (String::GetUnderlying эталона): требует плоскую
+/// косвенную строку; поле parent_/first_/actual_ лежит на общем смещении,
+/// поэтому читается доступом SlicedString.
+///
+/// Вход: `string`. Выход: родительская (подлежащая) строка.
+/// Зависимости: [`is_flat`], [`super::string_shape::StringShape`],
+/// [`super::sliced_string::parent`]. Побочные эффекты: нет.
+///
+/// # Safety
+/// Строка обязана быть валидной плоской косвенной String; требование
+/// безопасности.
+pub unsafe fn get_underlying(string: Tagged<String>) -> Tagged<String> {
+    // SAFETY: контракт функции — валидная строка.
+    unsafe {
+        assert!(is_flat(string), "GetUnderlying: строка обязана быть плоской");
+        let shape = super::string_shape::StringShape::new_from_string(string);
+        assert!(shape.is_indirect(), "GetUnderlying: строка обязана быть косвенной");
+        super::sliced_string::parent(string.unchecked_cast())
+    }
+}
+
 /// Плоская ли строка (String::IsFlat эталона): не-cons всегда плоская,
 /// иначе ConsString::IsFlat (пустая вторая часть).
 ///
@@ -245,16 +266,79 @@ pub unsafe fn is_shared(string: Tagged<String>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::cons_string::K_CONS_STRING_SECOND_OFFSET;
-    use super::super::instance_type::{CONS_TWO_BYTE_STRING_TYPE, SEQ_ONE_BYTE_STRING_TYPE, SHARED_SEQ_ONE_BYTE_STRING_TYPE};
+    use super::super::cons_string::{K_CONS_STRING_FIRST_OFFSET, K_CONS_STRING_SECOND_OFFSET};
+    use super::super::instance_type::{CONS_TWO_BYTE_STRING_TYPE, SEQ_ONE_BYTE_STRING_TYPE, SHARED_SEQ_ONE_BYTE_STRING_TYPE, SLICED_ONE_BYTE_STRING_TYPE};
     use super::super::map::set_instance_type;
     use super::super::map_word::MapWord;
+    use super::super::sliced_string::K_SLICED_STRING_PARENT_OFFSET;
     use super::super::string::*;
     use super::super::tagged::{Map, String, Tagged};
+    use super::super::thin_string::K_THIN_STRING_ACTUAL_OFFSET;
 
     /// Выровненный буфер строки на 32 байта.
     #[repr(align(8))]
     struct StringBuffer([u8; 48]);
+
+    /// Проверяет GetUnderlying: общее смещение first/parent/actual и
+    /// возврат родителя нарезанной строки.
+    #[test]
+    fn string_get_underlying() {
+        assert_eq!(K_CONS_STRING_FIRST_OFFSET, K_SLICED_STRING_PARENT_OFFSET);
+        assert_eq!(K_CONS_STRING_FIRST_OFFSET, K_THIN_STRING_ACTUAL_OFFSET);
+        let mut map_buf = [0u8; 72];
+        let map = Tagged::<Map>::from_heap_address(std::ptr::addr_of_mut!(map_buf) as usize);
+        let mut buf = StringBuffer([0u8; 48]);
+        let base = std::ptr::addr_of_mut!(buf.0) as usize;
+        let string = Tagged::<String>::from_heap_address(base);
+        let mut parent_buf = StringBuffer([0u8; 48]);
+        let parent = Tagged::<String>::from_heap_address(std::ptr::addr_of_mut!(parent_buf.0) as usize);
+        // SAFETY: карта и строки внутри валидных выровненных буферов.
+        unsafe {
+            set_instance_type(map, SLICED_ONE_BYTE_STRING_TYPE);
+            std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+            std::ptr::write((base + K_SLICED_STRING_PARENT_OFFSET) as *mut usize, parent.ptr());
+            set_length(parent, 2);
+            assert_eq!(get_underlying(string).ptr(), parent.ptr());
+        }
+    }
+
+    /// Проверяет DCHECK косвенности GetUnderlying: прямая строка паникует.
+    #[test]
+    #[should_panic]
+    fn get_underlying_direct_panics() {
+        let mut map_buf = [0u8; 72];
+        let map = Tagged::<Map>::from_heap_address(std::ptr::addr_of_mut!(map_buf) as usize);
+        let mut buf = StringBuffer([0u8; 48]);
+        let string = Tagged::<String>::from_heap_address(std::ptr::addr_of_mut!(buf.0) as usize);
+        // SAFETY: карта и строка внутри валидных выровненных буферов.
+        unsafe {
+            set_instance_type(map, SEQ_ONE_BYTE_STRING_TYPE);
+            std::ptr::write(std::ptr::addr_of_mut!(buf.0) as *mut usize, MapWord::from_map(map).ptr());
+            let _ = get_underlying(string);
+        }
+    }
+
+    /// Проверяет DCHECK плоской строки GetUnderlying: cons с непустой
+    /// второй частью паникует.
+    #[test]
+    #[should_panic]
+    fn get_underlying_non_flat_panics() {
+        let mut map_buf = [0u8; 72];
+        let map = Tagged::<Map>::from_heap_address(std::ptr::addr_of_mut!(map_buf) as usize);
+        let mut buf = StringBuffer([0u8; 48]);
+        let base = std::ptr::addr_of_mut!(buf.0) as usize;
+        let string = Tagged::<String>::from_heap_address(base);
+        let mut right_buf = StringBuffer([0u8; 48]);
+        let right = Tagged::<String>::from_heap_address(std::ptr::addr_of_mut!(right_buf.0) as usize);
+        // SAFETY: карта и строки внутри валидных выровненных буферов.
+        unsafe {
+            set_instance_type(map, CONS_TWO_BYTE_STRING_TYPE);
+            std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+            std::ptr::write((base + K_CONS_STRING_SECOND_OFFSET) as *mut usize, right.ptr());
+            set_length(right, 2);
+            let _ = get_underlying(string);
+        }
+    }
 
     /// Проверяет IsFlat: не-cons всегда плоская, cons зависит от длины
     /// второй части.
