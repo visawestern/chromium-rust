@@ -190,6 +190,7 @@ pub mod string_flat_content;
 pub mod string_get_flat_content;
 pub mod string_representation;
 pub mod shared_string_access;
+pub mod string_table_counts;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
