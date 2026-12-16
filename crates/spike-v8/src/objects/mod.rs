@@ -212,6 +212,7 @@ pub mod string_compare;
 pub mod string_search;
 pub mod string_search_boyer_moore;
 pub mod string_index_of;
+pub mod string_supports_externalization;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
