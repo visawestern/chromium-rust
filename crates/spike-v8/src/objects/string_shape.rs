@@ -10,6 +10,9 @@
 //! Безопасности: unsafe нет.
 
 
+use super::heap_object::map_word_acquire;
+use super::map::instance_type as map_instance_type;
+use super::tagged::{String, Tagged};
 use super::instance_type::{
     is_cons_string, is_direct_string, is_external_one_byte_string, is_external_string,
     is_external_two_byte_string, is_indirect_string, is_internalized_string, is_one_byte_string,
@@ -35,6 +38,23 @@ impl StringShape {
             instance_type,
             valid: true,
         }
+    }
+
+    /// Конструктор по строке: acquire-чтение map-слова и DCHECK(IsString)
+    /// (StringShape(const Tagged<String>) эталона).
+    ///
+    /// Вход: `string`. Выход: форма.
+    /// Зависимости: [`map_word_acquire`], [`map_instance_type`].
+    /// Побочные эффекты: паника для не-строки.
+    ///
+    /// # Safety
+    /// Объект обязан быть валидной строкой; требование безопасности.
+    pub unsafe fn new_from_string(string: Tagged<String>) -> Self {
+        // SAFETY: контракт функции — валидная строка.
+        let map = unsafe { map_word_acquire(string.unchecked_cast()) }.to_map();
+        // SAFETY: карта валидной строки.
+        let instance_type = unsafe { map_instance_type(map) };
+        Self::new(instance_type)
     }
 
     /// Снимает валидность (debug-метод invalidate эталона; здесь всегда
@@ -142,7 +162,18 @@ impl StringShape {
 #[cfg(test)]
 mod tests {
     use super::super::instance_type::*;
+    use super::super::map::set_instance_type;
+    use super::super::map_word::MapWord;
     use super::super::string_shape::*;
+    use super::super::tagged::{Map, String, Tagged};
+
+    /// Выровненный буфер карты на 72 байта.
+    #[repr(align(8))]
+    struct MapBuffer([u8; 72]);
+
+    /// Выровненный буфер строки на 32 байта.
+    #[repr(align(8))]
+    struct StringBuffer([u8; 32]);
 
     /// Проверяет предикаты формы для последовательной однобайтной строки.
     #[test]
@@ -181,6 +212,26 @@ mod tests {
         let thin = StringShape::new(THIN_TWO_BYTE_STRING_TYPE);
         assert!(thin.is_thin());
         assert!(thin.is_indirect());
+    }
+
+    /// Проверяет конструктор по строке: acquire-чтение карты и предикаты.
+    #[test]
+    fn shape_from_string() {
+        let mut map_buf = MapBuffer([0u8; 72]);
+        let map = Tagged::<Map>::from_heap_address(std::ptr::addr_of_mut!(map_buf.0) as usize);
+        let mut string_buf = StringBuffer([0u8; 32]);
+        let string_base = std::ptr::addr_of_mut!(string_buf.0) as usize;
+        let string = Tagged::<String>::from_heap_address(string_base);
+        // SAFETY: карта и строка внутри валидных выровненных буферов.
+        unsafe {
+            set_instance_type(map, SEQ_ONE_BYTE_STRING_TYPE);
+            std::ptr::write(string_base as *mut usize, MapWord::from_map(map).ptr());
+            let shape = StringShape::new_from_string(string);
+            assert!(shape.is_one_byte());
+            assert!(shape.is_sequential());
+            assert!(!shape.is_shared());
+            assert!(shape.valid());
+        }
     }
 
     /// Проверяет DCHECK(valid()) у IsInternalized после invalidate.

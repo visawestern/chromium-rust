@@ -72,6 +72,23 @@ pub unsafe fn map_word_relaxed(tagged: Tagged<HeapObject>) -> MapWord {
     }
 }
 
+/// Читает map-слово объекта с acquire-упорядочением (map_word с
+/// kAcquireLoad в эталоне).
+///
+/// Вход: `tagged` — указатель на объект.
+/// Выход: первое слово как MapWord.
+/// Зависимости: [`MapWord::from_raw_value`]. Побочные эффекты: нет.
+///
+/// # Safety
+/// Объект обязан быть валидным размещённым HeapObject; требование безопасности.
+pub unsafe fn map_word_acquire(tagged: Tagged<HeapObject>) -> MapWord {
+    // SAFETY: контракт функции — валидный выровненный объект кучи.
+    unsafe {
+        let slot = address_of(tagged) as *const std::sync::atomic::AtomicUsize;
+        MapWord::from_raw_value((*slot).load(Ordering::Acquire))
+    }
+}
+
 /// Записывает forwarding-адрес в map-слово (set_map_word_forwarded в эталоне,
 /// обычная запись корня forward ветки без sandbox/external-config в снимке).
 ///
@@ -140,7 +157,7 @@ pub unsafe fn size_of_object_fixed(tagged: Tagged<HeapObject>) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::super::heap_object::{
-        address_of, from_address, map_word_relaxed, safe_size_from_map_fixed, set_map_word_forwarded,
+        address_of, from_address, map_word_acquire, map_word_relaxed, safe_size_from_map_fixed, set_map_word_forwarded,
         size_from_map_fixed, size_of_object_fixed, SafeHeapObjectSize,
     };
     use super::super::map::{set_instance_size, set_instance_size_in_words};
@@ -164,6 +181,7 @@ mod tests {
         unsafe {
             std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
             assert_eq!(map_word_relaxed(heap_obj).to_map(), map);
+            assert_eq!(map_word_acquire(heap_obj).to_map(), map);
             let target = from_address(base + 0x100);
             set_map_word_forwarded(heap_obj, target);
             let word = map_word_relaxed(heap_obj);
