@@ -58,6 +58,29 @@ pub unsafe fn to_cstring_whole_of(string: Tagged<String>) -> Vec<u8> {
     unsafe { to_cstring_of(string, 0, total) }
 }
 
+/// ToStdString эталона: UTF-8 без завершающего нуля; размер считается
+/// CountUtf8Bytes, затем повторный Reset и WriteUtf8Bytes.
+///
+/// Вход: `string`. Выход: байты UTF-8.
+/// Зависимости: [`StringCharacterStream`], [`string_length`].
+/// Побочные эффекты: паника для внешних строк.
+///
+/// # Safety
+/// Строка и части обязаны быть валидными String; требование безопасности.
+pub unsafe fn to_std_string_of(string: Tagged<String>) -> Vec<u8> {
+    // SAFETY: контракт функции.
+    unsafe {
+        let total = string_length(string);
+        let mut stream = StringCharacterStream::new();
+        stream.reset(string, 0);
+        let utf8_bytes = stream.count_utf8_bytes(total);
+        let mut result = vec![0u8; utf8_bytes];
+        stream.reset(string, 0);
+        stream.write_utf8_bytes(total, &mut result);
+        result
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::cons_string::{K_CONS_STRING_FIRST_OFFSET, K_CONS_STRING_SECOND_OFFSET};
@@ -134,6 +157,7 @@ mod tests {
                                         to_cstring_whole_of(root),
                                         b"ab\xE4\xBD\xA0\0".to_vec()
                                     );
+                                    assert_eq!(to_std_string_of(root), b"ab\xE4\xBD\xA0".to_vec());
                                 }
                             })
                         })
