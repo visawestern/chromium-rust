@@ -125,6 +125,7 @@ pub mod name_dictionary_shrink;
 pub mod name_dictionary_add;
 pub mod name_dictionary_delete;
 pub mod name_dictionary_at_put;
+pub mod name_dictionary_enumeration;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
