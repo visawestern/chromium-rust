@@ -138,6 +138,70 @@ impl WasmTag {
     }
 }
 
+/// Вид импорта/экспорта (ImportExportKindCode эталона).
+pub type ImportExportKindCode = u8;
+
+/// Статическое представление импорта (WasmImport эталона).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WasmImport {
+    /// Имя модуля.
+    pub module_name: WireBytesRef,
+    /// Имя импорта.
+    pub field_name: WireBytesRef,
+    /// Вид импорта.
+    pub kind: ImportExportKindCode,
+    /// Индекс в соответствующем пространстве.
+    pub index: u32,
+}
+
+impl WasmImport {
+    /// Значения по умолчанию полей эталона.
+    pub const fn default_fields() -> Self {
+        Self {
+            module_name: WireBytesRef::empty(),
+            field_name: WireBytesRef::empty(),
+            kind: super::wasm_constants::K_EXTERNAL_FUNCTION,
+            index: 0,
+        }
+    }
+}
+
+impl Default for WasmImport {
+    /// Значения по умолчанию.
+    fn default() -> Self {
+        Self::default_fields()
+    }
+}
+
+/// Статическое представление экспорта (WasmExport эталона).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WasmExport {
+    /// Экспортируемое имя.
+    pub name: WireBytesRef,
+    /// Вид экспорта.
+    pub kind: ImportExportKindCode,
+    /// Индекс в соответствующем пространстве.
+    pub index: u32,
+}
+
+impl WasmExport {
+    /// Значения по умолчанию полей эталона.
+    pub const fn default_fields() -> Self {
+        Self {
+            name: WireBytesRef::empty(),
+            kind: super::wasm_constants::K_EXTERNAL_FUNCTION,
+            index: 0,
+        }
+    }
+}
+
+impl Default for WasmExport {
+    /// Значения по умолчанию.
+    fn default() -> Self {
+        Self::default_fields()
+    }
+}
+
 /// Индекс глобальной переменной в буферах инстанса (union WasmGlobal
 /// эталона).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -197,6 +261,7 @@ mod tests {
     use super::super::wasm_constant_expression::ConstantExpression;
     use super::super::wasm_function_signature::FunctionSignature;
     use super::super::wasm_module_entities::*;
+    use super::super::wasm_constants::{K_EXTERNAL_FUNCTION, K_EXTERNAL_TABLE};
     use super::super::wasm_memory::AddressType;
     use super::super::wasm_module_primitives::{ModuleTypeIndex, WireBytesRef};
     use super::super::wasm_value_type::{GenericKind, NumericKind, SharedFlag, ValueType};
@@ -232,6 +297,37 @@ mod tests {
             ..default_function
         };
         assert!(missing.signature_of(&signatures).is_none());
+    }
+
+    /// Проверяет импорт и экспорт: умолчания и поля.
+    #[test]
+    fn import_export_fields() {
+        let import = WasmImport::default_fields();
+        assert!(import.module_name.is_empty());
+        assert!(import.field_name.is_empty());
+        assert_eq!(import.kind, K_EXTERNAL_FUNCTION);
+        assert_eq!(import.index, 0);
+        let import = WasmImport {
+            module_name: WireBytesRef::new(1, 2),
+            field_name: WireBytesRef::new(3, 4),
+            kind: K_EXTERNAL_TABLE,
+            index: 7,
+        };
+        assert_eq!(import.module_name.end_offset(), 3);
+        assert_eq!(import.field_name.end_offset(), 7);
+        assert_eq!(import.kind, K_EXTERNAL_TABLE);
+        assert_eq!(import.index, 7);
+        let export = WasmExport::default_fields();
+        assert!(export.name.is_empty());
+        assert_eq!(export.kind, K_EXTERNAL_FUNCTION);
+        assert_eq!(export.index, 0);
+        let export = WasmExport {
+            name: WireBytesRef::new(5, 6),
+            kind: K_EXTERNAL_TABLE,
+            index: 9,
+        };
+        assert_eq!(export.name.length(), 6);
+        assert_eq!(export.index, 9);
     }
 
     /// Проверяет поля таблицы модуля и предикат 64-битности.
