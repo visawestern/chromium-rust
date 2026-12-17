@@ -240,6 +240,7 @@ pub mod wasm_signatures;
 pub mod wasm_memory;
 pub mod wasm_module_primitives;
 pub mod wasm_constant_expression;
+pub mod wasm_module_entities;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
