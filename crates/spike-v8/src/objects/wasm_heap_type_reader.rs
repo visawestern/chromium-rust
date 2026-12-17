@@ -33,7 +33,7 @@ use super::wasm_value_type::{
     K_REF_TYPE_KIND_SHIFT,
 };
 use super::wasm_value_type_reader::{
-    read_byte_at, read_u32_at, ValueTypeReadError, ValueTypeReaderOptions,
+    bottom_type, read_byte_at, read_u32_at, ValueTypeReadError, ValueTypeReaderOptions,
 };
 
 /// Читает знаковый LEB33 по позиции; выход — значение и длина.
@@ -47,7 +47,6 @@ fn read_i33_at(bytes: &[u8], position: usize) -> Result<(i64, u32), ValueTypeRea
         Err(error) => Err(ValueTypeReadError::Leb(error)),
     }
 }
-
 
 /// Собирает индексированную ссылку из полей; выход — ValueType.
 fn indexed_heap_type(
@@ -64,7 +63,6 @@ fn indexed_heap_type(
         | ((exactness as u32) << K_IS_EXACT_MASK.trailing_zeros());
     ValueType::from_bits(bits)
 }
-
 
 /// Читает heap-тип (read_heap_type эталона).
 ///
@@ -83,13 +81,13 @@ pub fn read_heap_type_of(
     let mut exactness = Exactness::Inexact;
     let type_index;
     if heap_index < 0 {
-        if heap_index < -64 {
+        if options.validate && heap_index < -64 {
             return Err(ValueTypeReadError::UnknownHeapType(heap_index));
         }
         let mut code = (heap_index as u8) & 0x7f;
         let mut is_shared = SharedFlag::Unshared;
         if code == K_SHARED_FLAG_CODE {
-            if !enabled.contains(WasmEnabledFeature::Shared) {
+            if options.validate && !enabled.contains(WasmEnabledFeature::Shared) {
                 return Err(ValueTypeReadError::FeatureDisabled(
                     WasmEnabledFeature::Shared,
                 ));
@@ -100,7 +98,7 @@ pub fn read_heap_type_of(
         }
         match code {
             K_NO_FUNC_CODE | K_FUNC_REF_CODE => {
-                if is_shared == SharedFlag::Shared {
+                if options.validate && is_shared == SharedFlag::Shared {
                     return Err(ValueTypeReadError::SharedTypeUnsupported);
                 }
                 return Ok((heap_type_from_code_of(code, is_shared), length));
@@ -110,12 +108,13 @@ pub fn read_heap_type_of(
                 return Ok((heap_type_from_code_of(code, is_shared), length));
             }
             K_NO_EXN_CODE | K_EXN_REF_CODE => {
-                if detected.contains(WasmDetectedFeature::LegacyEh)
+                if options.validate
+                    && detected.contains(WasmDetectedFeature::LegacyEh)
                     && !options.allow_mixed_eh_for_testing
                 {
                     return Err(ValueTypeReadError::MixedExceptionHandling);
                 }
-                if is_shared == SharedFlag::Shared {
+                if options.validate && is_shared == SharedFlag::Shared {
                     return Err(ValueTypeReadError::SharedTypeUnsupported);
                 }
                 detected.add(WasmDetectedFeature::Exnref);
@@ -123,29 +122,29 @@ pub fn read_heap_type_of(
             }
             K_STRING_REF_CODE | K_STRING_VIEW_WTF8_CODE | K_STRING_VIEW_WTF16_CODE
             | K_STRING_VIEW_ITER_CODE => {
-                if !enabled.contains(WasmEnabledFeature::Stringref) {
+                if options.validate && !enabled.contains(WasmEnabledFeature::Stringref) {
                     return Err(ValueTypeReadError::FeatureDisabled(
                         WasmEnabledFeature::Stringref,
                     ));
                 }
-                if is_shared == SharedFlag::Shared {
+                if options.validate && is_shared == SharedFlag::Shared {
                     return Err(ValueTypeReadError::SharedTypeUnsupported);
                 }
                 return Ok((heap_type_from_code_of(code, is_shared), length));
             }
             K_NO_CONT_CODE | K_CONT_REF_CODE => {
-                if !enabled.contains(WasmEnabledFeature::Wasmfx) {
+                if options.validate && !enabled.contains(WasmEnabledFeature::Wasmfx) {
                     return Err(ValueTypeReadError::FeatureDisabled(
                         WasmEnabledFeature::Wasmfx,
                     ));
                 }
-                if is_shared == SharedFlag::Shared {
+                if options.validate && is_shared == SharedFlag::Shared {
                     return Err(ValueTypeReadError::SharedTypeUnsupported);
                 }
                 return Ok((heap_type_from_code_of(code, is_shared), length));
             }
             K_WAITQUEUE_REF_CODE | K_NO_WAITQUEUE_CODE => {
-                if !enabled.contains(WasmEnabledFeature::Shared) {
+                if options.validate && !enabled.contains(WasmEnabledFeature::Shared) {
                     return Err(ValueTypeReadError::FeatureDisabled(
                         WasmEnabledFeature::Shared,
                     ));
@@ -153,7 +152,7 @@ pub fn read_heap_type_of(
                 return Ok((heap_type_from_code_of(code, is_shared), length));
             }
             K_EXACT_CODE => {
-                if !enabled.contains(WasmEnabledFeature::CustomDescriptors) {
+                if options.validate && !enabled.contains(WasmEnabledFeature::CustomDescriptors) {
                     return Err(ValueTypeReadError::FeatureDisabled(
                         WasmEnabledFeature::CustomDescriptors,
                     ));
@@ -163,12 +162,17 @@ pub fn read_heap_type_of(
                 exactness = Exactness::Exact;
                 length += index_length;
             }
-            _ => return Err(ValueTypeReadError::UnknownHeapType(heap_index)),
+            _ => {
+                if !options.validate {
+                    return Ok((bottom_type(), length));
+                }
+                return Err(ValueTypeReadError::UnknownHeapType(heap_index));
+            }
         }
     } else {
         type_index = heap_index as u32;
     }
-    if type_index >= K_V8_MAX_WASM_TYPES as u32 {
+    if options.validate && type_index >= K_V8_MAX_WASM_TYPES as u32 {
         return Err(ValueTypeReadError::TypeIndexTooLarge(type_index));
     }
     Ok((
@@ -191,6 +195,7 @@ mod tests {
     };
     use super::super::wasm_heap_type_reader::*;
     use super::super::wasm_leb_helper::write_i32v;
+    use super::super::wasm_value_type::{GenericKind, SharedFlag};
     use super::super::wasm_value_type_reader::{ValueTypeReadError, ValueTypeReaderOptions};
 
     /// Пустой набор обнаруженных возможностей.
@@ -201,6 +206,51 @@ mod tests {
     /// Опции по умолчанию (валидация, SIMD есть).
     fn options() -> ValueTypeReaderOptions {
         ValueTypeReaderOptions::default()
+    }
+
+    /// Опции без валидации (NoValidationTag эталона).
+    fn no_validation() -> ValueTypeReaderOptions {
+        ValueTypeReaderOptions {
+            validate: false,
+            ..options()
+        }
+    }
+
+    /// Без валидации проверки возможностей и предела пропускаются.
+    #[test]
+    fn no_validation_skips_checks() {
+        let (type_of, _) = read_heap_type_of(
+            &[K_SHARED_FLAG_CODE, K_FUNC_REF_CODE],
+            0,
+            none_enabled_features(),
+            &mut detected(),
+            no_validation(),
+        )
+        .unwrap();
+        assert_eq!(type_of.generic_kind(), GenericKind::K_FUNC);
+        assert_eq!(type_of.is_shared(), SharedFlag::Shared);
+
+        let mut bytes = Vec::new();
+        write_i32v(&mut bytes, 1_000_000);
+        let (type_of, _) = read_heap_type_of(
+            &bytes,
+            0,
+            all_enabled_features(),
+            &mut detected(),
+            no_validation(),
+        )
+        .unwrap();
+        assert_eq!(type_of.payload(), 1_000_000);
+
+        let (type_of, _) = read_heap_type_of(
+            &[0x7e],
+            0,
+            all_enabled_features(),
+            &mut detected(),
+            no_validation(),
+        )
+        .unwrap();
+        assert!(type_of.is_bottom());
     }
 
     /// Ошибки heap-типа: shared, exact, неизвестный код и предел индекса.
@@ -264,7 +314,6 @@ mod tests {
         .unwrap_err();
         assert_eq!(error, ValueTypeReadError::TypeIndexTooLarge(1_000_000));
     }
-
 
     /// Обрезанный и переполненный LEB дают ошибки.
     #[test]

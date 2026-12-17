@@ -144,7 +144,6 @@ mod tests {
         assert!(validate_heap_type_of(bottom, None, false).is_ok());
     }
 
-
     /// Populate переносит shared и вид ссылки из определения типа модуля.
     #[test]
     fn populates_from_module() {

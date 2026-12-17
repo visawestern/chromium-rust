@@ -7,10 +7,12 @@
 //! ошибка.
 //! Зависимости: [`super::wasm_decoder_leb`],
 //! [`super::wasm_value_type_reader`], [`super::wasm_value_type_validation`].
-//! Побочные эффекты: заполняет переданную структуру; добавляет exnref в
-//! обнаруженные возможности.
+//! Побочные эффекты: заполняет переданную структуру; обнаруженные
+//! возможности собираются локально (unused_detected_features эталона).
 //! ValidationTag эталона моделируется флагом в опциях чтения; ошибки
-//! декодера заменены вариантами [`LocalDeclsError`].
+//! декодера заменены вариантами [`LocalDeclsError`]. Без валидации порт всё
+//! равно возвращает ошибки на усечённых данных и проверяет предел локальных:
+//! эталон в этих ветках полагается на корректный вход.
 //! Безопасности: unsafe нет.
 
 use super::wasm_feature_sets::{WasmDetectedFeatures, WasmEnabledFeatures};
@@ -40,8 +42,6 @@ pub enum LocalDeclsError {
     InvalidLocalDeclsCount,
     /// Групп больше половины оставшихся байтов.
     LocalDeclsCountTooBig,
-    /// Данные кончились, хотя объявлены ещё группы.
-    ExpectedMoreLocalDecls,
     /// Неверный LEB числа локальных в группе.
     InvalidLocalCount,
     /// Суммарное число локальных больше предела V8.
@@ -59,7 +59,8 @@ pub enum LocalDeclsError {
 /// или ошибка; при успехе структура заполнена. Зависимости:
 /// [`read_u32_at`], [`super::wasm_value_type_reader::read_value_type_of`],
 /// [`validate_value_type_of`], [`populate`]. Побочные эффекты: изменяет
-/// `decls` и набор обнаруженных возможностей.
+/// `decls`; обнаруженные возможности локальны. Паникует, если `decls` уже
+/// заполнена (DCHECK эталона) или параметров больше предела локальных.
 pub fn decode_local_decls(
     enabled: WasmEnabledFeatures,
     decls: &mut BodyLocalDecls,
@@ -68,6 +69,7 @@ pub fn decode_local_decls(
     body: &[u8],
     options: ValueTypeReaderOptions,
 ) -> Result<(), LocalDeclsError> {
+    decls.encoded_size = 0;
     assert!(
         decls.local_types.is_none(),
         "BodyLocalDecls: local_types ещё не выделен"
@@ -86,10 +88,6 @@ pub fn decode_local_decls(
     let mut total_length = entries_length as usize;
     let mut num_locals = parameters.len() as u32;
     for _ in 0..entries {
-        // more() эталона проверяет позицию декодера, которая не сдвигается.
-        if body.is_empty() {
-            return Err(LocalDeclsError::ExpectedMoreLocalDecls);
-        }
         let (count, count_length) =
             read_u32_at(body, total_length).map_err(|_| LocalDeclsError::InvalidLocalCount)?;
         assert!(
@@ -186,7 +184,7 @@ pub fn validate_and_decode_local_decls_for_testing(
 #[cfg(test)]
 mod tests {
     use super::super::wasm_constants::{
-        K_F64_CODE, K_I32_CODE, K_I64_CODE, K_REF_NULL_CODE, K_VOID_CODE,
+        K_EXN_REF_CODE, K_F64_CODE, K_I32_CODE, K_I64_CODE, K_REF_NULL_CODE, K_VOID_CODE,
     };
     use super::super::wasm_feature_sets::all_enabled_features;
     use super::super::wasm_function_body_decoder::*;
@@ -269,7 +267,10 @@ mod tests {
     /// Число групп больше половины оставшихся байтов отклоняется заранее.
     #[test]
     fn rejects_big_entries_count() {
-        let mut decls = BodyLocalDecls::default();
+        let mut decls = BodyLocalDecls {
+            encoded_size: 7,
+            ..BodyLocalDecls::default()
+        };
         let error = decode_local_decls(
             all_enabled_features(),
             &mut decls,
@@ -317,6 +318,40 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error, LocalDeclsError::InvalidLocalCount);
+    }
+
+    /// Пустое тело не содержит даже числа групп.
+    #[test]
+    fn rejects_empty_body() {
+        let mut decls = BodyLocalDecls::default();
+        let error = decode_local_decls(
+            all_enabled_features(),
+            &mut decls,
+            None,
+            &[],
+            &[],
+            no_validation(),
+        )
+        .unwrap_err();
+        assert_eq!(error, LocalDeclsError::InvalidLocalDeclsCount);
+    }
+
+    /// Exnref-локаль читается и не требует индекса типа.
+    #[test]
+    fn decodes_exnref_local() {
+        let module = WasmModule::new();
+        let mut decls = BodyLocalDecls::default();
+        decode_local_decls(
+            all_enabled_features(),
+            &mut decls,
+            Some(&module),
+            &[],
+            &[1, 1, K_EXN_REF_CODE],
+            ValueTypeReaderOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(decls.num_locals, 1);
+        assert!(decls.local_types.unwrap()[0].is_non_nullable());
     }
 
     /// Неизвестный тип локальной отклоняется валидацией чтения.

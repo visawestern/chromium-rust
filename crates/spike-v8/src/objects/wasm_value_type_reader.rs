@@ -41,6 +41,8 @@ pub struct ValueTypeReaderOptions {
     pub hardware_supports_simd: bool,
     /// Флаг wasm_allow_mixed_eh_for_testing эталона.
     pub allow_mixed_eh_for_testing: bool,
+    /// Флаг correctness_fuzzer_suppressions эталона (FATAL без SIMD).
+    pub correctness_fuzzer_suppressions: bool,
 }
 
 impl Default for ValueTypeReaderOptions {
@@ -50,6 +52,7 @@ impl Default for ValueTypeReaderOptions {
             validate: true,
             hardware_supports_simd: true,
             allow_mixed_eh_for_testing: false,
+            correctness_fuzzer_suppressions: false,
         }
     }
 }
@@ -109,7 +112,7 @@ pub(crate) fn read_u32_at(
 }
 
 /// Bottom-тип (kWasmBottom эталона); выход — ValueType.
-fn bottom_type() -> ValueType {
+pub(crate) fn bottom_type() -> ValueType {
     ValueType::generic(
         GenericKind::K_BOTTOM,
         Nullability::Nullable,
@@ -138,7 +141,8 @@ pub fn read_value_type_of(
             return Ok((heap_type_from_code_of(code, SharedFlag::Unshared), 1));
         }
         K_NO_EXN_CODE | K_EXN_REF_CODE => {
-            if detected.contains(WasmDetectedFeature::LegacyEh)
+            if options.validate
+                && detected.contains(WasmDetectedFeature::LegacyEh)
                 && !options.allow_mixed_eh_for_testing
             {
                 return Err(ValueTypeReadError::MixedExceptionHandling);
@@ -156,7 +160,7 @@ pub fn read_value_type_of(
         }
         K_STRING_REF_CODE | K_STRING_VIEW_WTF8_CODE | K_STRING_VIEW_WTF16_CODE
         | K_STRING_VIEW_ITER_CODE => {
-            if !enabled.contains(WasmEnabledFeature::Stringref) {
+            if options.validate && !enabled.contains(WasmEnabledFeature::Stringref) {
                 return Err(ValueTypeReadError::FeatureDisabled(
                     WasmEnabledFeature::Stringref,
                 ));
@@ -172,7 +176,7 @@ pub fn read_value_type_of(
             ));
         }
         K_WAITQUEUE_REF_CODE | K_NO_WAITQUEUE_CODE => {
-            if !enabled.contains(WasmEnabledFeature::Shared) {
+            if options.validate && !enabled.contains(WasmEnabledFeature::Shared) {
                 return Err(ValueTypeReadError::FeatureDisabled(
                     WasmEnabledFeature::Shared,
                 ));
@@ -183,7 +187,7 @@ pub fn read_value_type_of(
             ));
         }
         K_CONT_REF_CODE | K_NO_CONT_CODE => {
-            if !enabled.contains(WasmEnabledFeature::Wasmfx) {
+            if options.validate && !enabled.contains(WasmEnabledFeature::Wasmfx) {
                 return Err(ValueTypeReadError::FeatureDisabled(
                     WasmEnabledFeature::Wasmfx,
                 ));
@@ -215,7 +219,10 @@ pub fn read_value_type_of(
                 detected,
                 options,
             )?;
-            if heap_type.is_string_view() && nullability == Nullability::Nullable {
+            if options.validate
+                && heap_type.is_string_view()
+                && nullability == Nullability::Nullable
+            {
                 return Err(ValueTypeReadError::NullableStringView);
             }
             if heap_type.is_bottom() {
@@ -224,7 +231,10 @@ pub fn read_value_type_of(
             return Ok((heap_type.as_nullable(nullability), length + 1));
         }
         K_S128_CODE => {
-            if !options.hardware_supports_simd {
+            if options.validate && !options.hardware_supports_simd {
+                if options.correctness_fuzzer_suppressions {
+                    panic!("Aborting on missing Wasm SIMD support");
+                }
                 return Err(ValueTypeReadError::SimdUnsupported);
             }
             return Ok((ValueType::primitive(NumericKind::K_S128), 1));
@@ -263,6 +273,84 @@ mod tests {
         ValueTypeReaderOptions::default()
     }
 
+    /// Опции без валидации (NoValidationTag эталона).
+    fn no_validation() -> ValueTypeReaderOptions {
+        ValueTypeReaderOptions {
+            validate: false,
+            ..options()
+        }
+    }
+
+    /// Без валидации проверки возможностей, nullable views, SIMD и EH
+    /// пропускаются.
+    #[test]
+    fn no_validation_skips_checks() {
+        assert!(
+            read_value_type_of(
+                &[K_STRING_REF_CODE],
+                0,
+                none_enabled_features(),
+                &mut detected(),
+                no_validation(),
+            )
+            .is_ok()
+        );
+        assert!(
+            read_value_type_of(
+                &[K_REF_NULL_CODE, K_STRING_VIEW_WTF8_CODE],
+                0,
+                all_enabled_features(),
+                &mut detected(),
+                no_validation(),
+            )
+            .is_ok()
+        );
+        let no_simd = ValueTypeReaderOptions {
+            hardware_supports_simd: false,
+            ..no_validation()
+        };
+        assert!(
+            read_value_type_of(
+                &[K_S128_CODE],
+                0,
+                all_enabled_features(),
+                &mut detected(),
+                no_simd,
+            )
+            .is_ok()
+        );
+        let mut detected_features = detected();
+        detected_features.add(WasmDetectedFeature::LegacyEh);
+        assert!(
+            read_value_type_of(
+                &[K_EXN_REF_CODE],
+                0,
+                all_enabled_features(),
+                &mut detected_features,
+                no_validation(),
+            )
+            .is_ok()
+        );
+    }
+
+    /// Флаг подавления ошибок фаззера превращает отсутствие SIMD в FATAL.
+    #[test]
+    #[should_panic(expected = "Aborting on missing Wasm SIMD support")]
+    fn simd_fuzzer_suppression_panics() {
+        let options = ValueTypeReaderOptions {
+            hardware_supports_simd: false,
+            correctness_fuzzer_suppressions: true,
+            ..options()
+        };
+        let _ = read_value_type_of(
+            &[K_S128_CODE],
+            0,
+            all_enabled_features(),
+            &mut detected(),
+            options,
+        );
+    }
+
     /// Числовые типы читаются одним байтом.
     #[test]
     fn reads_numeric_types() {
@@ -286,7 +374,6 @@ mod tests {
             assert_eq!(length, 1);
         }
     }
-
 
     /// Абстрактные ссылки читаются как nullable, exnref требует поддержки.
     #[test]
@@ -316,7 +403,6 @@ mod tests {
         assert!(type_of.is_non_nullable());
         assert!(detected_features.contains(WasmDetectedFeature::Exnref));
     }
-
 
     /// Смешение старого и нового exception handling отклоняется.
     #[test]
@@ -349,7 +435,6 @@ mod tests {
             .is_ok()
         );
     }
-
 
     /// Stringref и string views: флаг, nullable-запрет и non-null views.
     #[test]
@@ -398,7 +483,6 @@ mod tests {
         assert_eq!(error, ValueTypeReadError::NullableStringView);
     }
 
-
     /// Индексированные ссылки сохраняют индекс, nullable и exactness.
     #[test]
     fn reads_indexed_refs() {
@@ -438,7 +522,6 @@ mod tests {
         assert_eq!(length, 3);
     }
 
-
     /// Неизвестный код value-типа: ошибка при валидации и паника без неё.
     #[test]
     fn invalid_value_type() {
@@ -452,7 +535,6 @@ mod tests {
         .unwrap_err();
         assert_eq!(error, ValueTypeReadError::InvalidValueType(K_VOID_CODE));
     }
-
 
     /// Неизвестный код без валидации паникует (UNREACHABLE эталона).
     #[test]
