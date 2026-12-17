@@ -22,6 +22,7 @@ use super::wasm_module_entities::{
 use super::wasm_module_helpers::{CompilationPriority, WasmDebugSymbols};
 use super::wasm_module_primitives::{CanonicalTypeIndex, ModuleTypeIndex, WireBytesRef};
 use super::wasm_segments::{WasmDataSegment, WasmElemSegment, WasmStringRefLiteral};
+use super::wasm_signature_storage::WasmModuleSignatureStorage;
 use super::wasm_type_definition::{TypeDefinition, TypeDefinitionKind};
 use super::wasm_value_type::{
     SharedFlag, ValueType, K_IS_SHARED_MASK, K_PAYLOAD_MASK, K_PAYLOAD_SHIFT,
@@ -94,6 +95,9 @@ pub struct WasmModule {
     pub debug_symbols: [WasmDebugSymbols; WasmDebugSymbols::K_NUM_TYPES as usize],
     /// Build id.
     pub build_id: WireBytesRef,
+    /// Хранилище сигнатур модуля (mutable в эталоне; мьютекс остаётся
+    /// вызывающему слою).
+    pub signature_storage: WasmModuleSignatureStorage,
 }
 
 impl Default for WasmModule {
@@ -138,6 +142,9 @@ impl WasmModule {
             compilation_priorities: BTreeMap::new(),
             debug_symbols: [WasmDebugSymbols::default(); WasmDebugSymbols::K_NUM_TYPES as usize],
             build_id: WireBytesRef::empty(),
+            signature_storage: WasmModuleSignatureStorage::new(
+                4 * (std::mem::size_of::<FunctionSignature>() + 4),
+            ),
         }
     }
 
@@ -283,6 +290,16 @@ impl WasmModule {
             .unwrap_or_else(CanonicalTypeIndex::invalid)
     }
 
+    /// Хранилище сигнатур модуля.
+    pub fn signature_storage(&self) -> &WasmModuleSignatureStorage {
+        &self.signature_storage
+    }
+
+    /// Изменяемое хранилище сигнатур модуля.
+    pub fn signature_storage_mut(&mut self) -> &mut WasmModuleSignatureStorage {
+        &mut self.signature_storage
+    }
+
     /// Объявленные (не импортированные) функции (declared_functions).
     pub fn declared_functions(&self) -> &[WasmFunction] {
         &self.functions[self.num_imported_functions as usize..]
@@ -397,6 +414,21 @@ mod tests {
     fn type_out_of_bounds_panics() {
         let module = WasmModule::new();
         let _ = module.type_of(ModuleTypeIndex::from_index(0));
+    }
+
+    /// Хранилище сигнатур модуля: пусто, выделение и устойчивый адрес.
+    #[test]
+    fn signature_storage() {
+        let mut module = WasmModule::new();
+        assert_eq!(module.signature_storage().chunk_count(), 0);
+        let handle = module.signature_storage_mut().allocate(8, 8);
+        assert_eq!(module.signature_storage().chunk_count(), 1);
+        assert_eq!(module.signature_storage().get(handle).len(), 8);
+        assert_eq!(module.signature_storage().address_of(handle) % 8, 0);
+        assert!(
+            module.signature_storage().total_reserved_size()
+                >= 4 * (std::mem::size_of::<FunctionSignature>() + 4)
+        );
     }
 
     /// Канонизация значения: неиндексированный тип не меняется,
