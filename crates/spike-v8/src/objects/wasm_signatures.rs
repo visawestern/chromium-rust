@@ -93,6 +93,14 @@ pub const SIMD_SIGNATURES: &[SignatureEntry] = &[
     SignatureEntry { name: "s_is", types: &[ValueType::primitive(NumericKind::K_S128), ValueType::primitive(NumericKind::K_I32), ValueType::primitive(NumericKind::K_S128)] },
 ];
 
+/// Сигнатура по имени из обеих таблиц (не-SIMD и SIMD).
+pub fn signature_entry_of(name: &str) -> Option<&'static SignatureEntry> {
+    SIGNATURES
+        .iter()
+        .chain(SIMD_SIGNATURES)
+        .find(|entry| entry.name == name)
+}
+
 /// Строит FunctionSignature по записи: void-возврат даёт ноль возвратов,
 /// иначе первый тип — возврат; число параметров всегда len − 1.
 pub fn function_signature_of(entry: &SignatureEntry) -> FunctionSignature {
