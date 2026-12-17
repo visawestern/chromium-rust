@@ -24,7 +24,7 @@ use super::wasm_module_primitives::{CanonicalTypeIndex, ModuleTypeIndex, WireByt
 use super::wasm_segments::{WasmDataSegment, WasmElemSegment, WasmStringRefLiteral};
 use super::wasm_type_definition::{TypeDefinition, TypeDefinitionKind};
 use super::wasm_value_type::{
-    SharedFlag, ValueType, K_IS_SHARED_MASK, K_PAYLOAD_SHIFT,
+    SharedFlag, ValueType, K_IS_SHARED_MASK, K_PAYLOAD_MASK, K_PAYLOAD_SHIFT,
     K_REF_TYPE_KIND_SHIFT, K_TYPE_KIND_MASK,
 };
 
@@ -256,6 +256,24 @@ impl WasmModule {
         self.types[index.index() as usize].supertype
     }
 
+    /// Канонический id сигнатуры (canonical_sig_id; DCHECK сигнатуры).
+    pub fn canonical_sig_id(&self, index: ModuleTypeIndex) -> CanonicalTypeIndex {
+        assert!(self.has_signature(index), "WasmModule: сигнатура по индексу");
+        self.canonical_type_id(index)
+    }
+
+    /// Канонизирует тип значения (canonical_type): неиндексированные
+    /// остаются, у индексированных payload заменяется каноническим индексом.
+    pub fn canonical_type(&self, type_of: ValueType) -> ValueType {
+        if !type_of.has_index() {
+            return type_of;
+        }
+        let canonical = self.canonical_type_id(ModuleTypeIndex::from_index(type_of.payload()));
+        ValueType::from_bits(
+            (type_of.bits() & !K_PAYLOAD_MASK) | (canonical.index() << K_PAYLOAD_SHIFT),
+        )
+    }
+
     /// Максимальный канонический индекс типа (недействительный для пустого).
     pub fn max_canonical_type_index(&self) -> CanonicalTypeIndex {
         self.isorecursive_canonical_type_ids
@@ -379,6 +397,43 @@ mod tests {
     fn type_out_of_bounds_panics() {
         let module = WasmModule::new();
         let _ = module.type_of(ModuleTypeIndex::from_index(0));
+    }
+
+    /// Канонизация значения: неиндексированный тип не меняется,
+    /// индексированный получает канонический индекс при сохранении прочих битов.
+    #[test]
+    fn canonical_type_of_value() {
+        use super::super::wasm_value_type::{K_IS_EXACT_MASK, K_PAYLOAD_MASK};
+        let mut module = WasmModule::new();
+        module.add_type_for_testing(TypeDefinition::struct_type(ModuleTypeIndex::from_index(0)));
+        module.isorecursive_canonical_type_ids[0] = CanonicalTypeIndex::from_index(9);
+        let numeric = ValueType::primitive(NumericKind::K_I32);
+        assert_eq!(module.canonical_type(numeric), numeric);
+        let indexed = ValueType::from_bits(
+            super::super::wasm_value_type::K_TYPE_KIND_MASK | K_IS_EXACT_MASK,
+        );
+        let canonical = module.canonical_type(indexed);
+        assert_eq!(canonical.payload(), 9);
+        assert!(canonical.is_exact());
+        assert_eq!(canonical.bits() & !K_PAYLOAD_MASK, indexed.bits() & !K_PAYLOAD_MASK);
+    }
+
+    /// Канонический id сигнатуры совпадает с индексом в таблице.
+    #[test]
+    fn canonical_sig_id() {
+        let mut module = WasmModule::new();
+        module.add_type_for_testing(TypeDefinition::function(
+            FunctionSignature::new(0, 0, vec![]),
+            K_NO_SUPER_TYPE,
+            false,
+            SharedFlag::Unshared,
+        ));
+        module.isorecursive_canonical_type_ids[0] = CanonicalTypeIndex::from_index(3);
+        assert_eq!(
+            module.canonical_sig_id(ModuleTypeIndex::from_index(0)),
+            CanonicalTypeIndex::from_index(3)
+        );
+        assert_eq!(module.max_canonical_type_index(), CanonicalTypeIndex::from_index(3));
     }
 
     /// Проверяет объявленные функции и приоритеты компиляции.
