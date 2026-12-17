@@ -22,7 +22,9 @@ use super::wasm_module_entities::{
 use super::wasm_module_helpers::{CompilationPriority, WasmDebugSymbols};
 use super::wasm_module_primitives::{CanonicalTypeIndex, ModuleTypeIndex, WireBytesRef};
 use super::wasm_segments::{WasmDataSegment, WasmElemSegment, WasmStringRefLiteral};
+use super::wasm_lazily_generated_names::LazilyGeneratedNames;
 use super::wasm_signature_storage::WasmModuleSignatureStorage;
+use super::wasm_type_feedback_storage::TypeFeedbackStorage;
 use super::wasm_type_definition::{TypeDefinition, TypeDefinitionKind};
 use super::wasm_value_type::{
     SharedFlag, ValueType, K_IS_SHARED_MASK, K_PAYLOAD_MASK, K_PAYLOAD_SHIFT,
@@ -98,6 +100,14 @@ pub struct WasmModule {
     /// Хранилище сигнатур модуля (mutable в эталоне; мьютекс остаётся
     /// вызывающему слою).
     pub signature_storage: WasmModuleSignatureStorage,
+    /// Обратная связь типов функций (под мьютексом в эталоне).
+    pub type_feedback: TypeFeedbackStorage,
+    /// Лениво сгенерированные имена функций.
+    pub lazily_generated_names: LazilyGeneratedNames,
+    /// Функции, помеченные для tierup (под мьютексом подсказок в эталоне).
+    pub marked_for_tierup: std::collections::HashSet<u32>,
+    /// Отображение слотов обратной связи на смещения wire-байтов.
+    pub feedback_slots_to_wire_byte_offsets: std::collections::HashMap<u32, Vec<u32>>,
 }
 
 impl Default for WasmModule {
@@ -145,6 +155,10 @@ impl WasmModule {
             signature_storage: WasmModuleSignatureStorage::new(
                 4 * (std::mem::size_of::<FunctionSignature>() + 4),
             ),
+            type_feedback: TypeFeedbackStorage::default(),
+            lazily_generated_names: LazilyGeneratedNames::new(),
+            marked_for_tierup: std::collections::HashSet::new(),
+            feedback_slots_to_wire_byte_offsets: std::collections::HashMap::new(),
         }
     }
 
@@ -288,6 +302,24 @@ impl WasmModule {
             .max()
             .copied()
             .unwrap_or_else(CanonicalTypeIndex::invalid)
+    }
+
+    /// Оценка текущего потребления памяти (EstimateCurrentMemoryConsumption
+    /// эталона): EstimateStoredSize, зарезервированное хранилище сигнатур,
+    /// обратная связь типов, известные импорты, ленивые имена, tierup-множество
+    /// и карта слотов. Мьютексы эталона остаются вызывающему.
+    pub fn estimate_current_memory_consumption_of(&self, aggregate_size: usize) -> usize {
+        let mut result = self.estimate_stored_size_of(aggregate_size);
+        result += self.signature_storage.total_reserved_size();
+        result += self.type_feedback.estimate_current_memory_consumption_of();
+        result += self.num_imported_functions as usize
+            * std::mem::size_of::<super::wasm_well_known_imports::WellKnownImport>();
+        result += self.lazily_generated_names.estimate_current_memory_consumption_of();
+        result += super::wasm_std_object_sizes::hash_set_content_size_of(&self.marked_for_tierup);
+        result += super::wasm_std_object_sizes::hash_map_content_size_of(
+            &self.feedback_slots_to_wire_byte_offsets,
+        );
+        result
     }
 
     /// Оценка памяти модуля (EstimateStoredSize эталона): размер агрегата
@@ -437,6 +469,28 @@ mod tests {
     fn type_out_of_bounds_panics() {
         let module = WasmModule::new();
         let _ = module.type_of(ModuleTypeIndex::from_index(0));
+    }
+
+    /// Оценка текущей памяти: хранилище сигнатур, импорты и tierup-множество
+    /// добавляются к базовой.
+    #[test]
+    fn estimate_current_memory() {
+        let mut module = WasmModule::new();
+        let base = module.estimate_current_memory_consumption_of(100);
+        assert_eq!(base, 100);
+        let handle = module.signature_storage_mut().allocate(8, 8);
+        assert_eq!(handle.length(), 8);
+        let with_storage = module.estimate_current_memory_consumption_of(100);
+        assert!(with_storage > base);
+        module.num_imported_functions = 2;
+        let with_imports = module.estimate_current_memory_consumption_of(100);
+        assert_eq!(
+            with_imports,
+            with_storage
+                + 2 * std::mem::size_of::<super::super::wasm_well_known_imports::WellKnownImport>()
+        );
+        module.marked_for_tierup.insert(1);
+        assert!(module.estimate_current_memory_consumption_of(100) > with_imports);
     }
 
     /// Оценка памяти: размер агрегата плюс ёмкости векторов и карты.

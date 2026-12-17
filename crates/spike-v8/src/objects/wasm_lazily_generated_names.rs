@@ -19,7 +19,7 @@ use super::wasm_module_primitives::WireBytesRef;
 use super::wasm_module_wire_bytes::ModuleWireBytes;
 
 /// Лениво сгенерированные имена функций.
-#[derive(Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LazilyGeneratedNames {
     has_functions: bool,
     function_names: AdaptiveMap<WireBytesRef>,

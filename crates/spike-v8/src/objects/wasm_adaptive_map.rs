@@ -25,6 +25,7 @@ enum Mode {
 }
 
 /// Кривая хранением карта (AdaptiveMap эталона).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdaptiveMap<Value> {
     mode: Mode,
     vector: Vec<Option<Value>>,
@@ -140,6 +141,21 @@ mod tests {
         adaptive.finish_initialization();
         assert!(adaptive.is_set());
         assert_eq!(adaptive.get(5), Some(&50));
+    }
+
+    /// Клонирование, равенство и отладочный вывод.
+    #[test]
+    fn clone_eq_debug() {
+        let mut adaptive = AdaptiveMap::<u32>::new();
+        adaptive.put(1, 2);
+        adaptive.finish_initialization();
+        let clone = adaptive.clone();
+        assert_eq!(clone, adaptive);
+        assert!(!format!("{adaptive:?}").is_empty());
+        let mut other = AdaptiveMap::<u32>::new();
+        other.put(1, 3);
+        other.finish_initialization();
+        assert_ne!(clone, other);
     }
 
     /// Оценка памяти: ёмкость плотного вектора и разреженная карта.
