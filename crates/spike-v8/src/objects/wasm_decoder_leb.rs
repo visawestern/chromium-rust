@@ -10,7 +10,6 @@
 //! трассировка и чтение с продвижением pc_ остаются вызывающему слою.
 //! Безопасности: unsafe нет.
 
-
 /// Ошибка LEB-декодирования.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LebError {

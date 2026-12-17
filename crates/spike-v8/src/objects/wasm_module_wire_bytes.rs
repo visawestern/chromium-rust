@@ -60,6 +60,24 @@ impl<'a> ModuleWireBytes<'a> {
         Some(&self.module_bytes[reference.offset() as usize..reference.end_offset() as usize])
     }
 
+    /// Имя функции по индексу (GetNameOrNull(int, module) эталона).
+    ///
+    /// Вход: индекс функции и модуль с ленивыми именами. Выход: срез имени
+    /// или None. Зависимости: [`super::wasm_module::WasmModule`],
+    /// [`super::wasm_lazily_generated_names::LazilyGeneratedNames`].
+    /// Побочные эффекты: при первом вызове разбирает секцию имён, поэтому
+    /// модуль принимается по `&mut` (в эталоне поле mutable под мьютексом).
+    pub fn get_name_or_null_for_function(
+        &self,
+        func_index: u32,
+        module: &mut super::wasm_module::WasmModule,
+    ) -> Option<&'a [u8]> {
+        let reference = module
+            .lazily_generated_names
+            .lookup_function_name(*self, func_index);
+        self.get_name_or_null(reference)
+    }
+
     /// Байты кода функции (GetFunctionBytes).
     pub fn get_function_bytes(&self, function: &WasmFunction) -> &'a [u8] {
         let code = function.code;
@@ -90,6 +108,30 @@ mod tests {
     /// Байты модуля для тестов.
     fn bytes() -> Vec<u8> {
         (0u8..20).collect()
+    }
+
+    /// Имя функции по индексу через ленивые имена модуля.
+    #[test]
+    fn function_name_from_module() {
+        use super::super::wasm_module::WasmModule;
+        let data = vec![0u8, 0x61, 0x73, 0x6d, 1, 0, 0, 0];
+        let wire = ModuleWireBytes::new(&data);
+        let mut module = WasmModule::new();
+        // Первый поиск разбирает отсутствующую секцию имён.
+        assert!(
+            !module
+                .lazily_generated_names
+                .lookup_function_name(wire, 0)
+                .is_set()
+        );
+        module
+            .lazily_generated_names
+            .add_for_testing(3, WireBytesRef::new(1, 3));
+        assert_eq!(
+            wire.get_name_or_null_for_function(3, &mut module),
+            Some(&data[1..4])
+        );
+        assert_eq!(wire.get_name_or_null_for_function(4, &mut module), None);
     }
 
     /// Длина, границы и равенство по содержимому.

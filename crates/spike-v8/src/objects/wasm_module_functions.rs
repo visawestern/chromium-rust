@@ -31,6 +31,15 @@ pub fn get_wasm_function_offset(module: &WasmModule, func_index: u32) -> i32 {
     functions[func_index as usize].code.offset() as i32
 }
 
+/// Позиция в исходнике (GetSourcePosition): смещение функции плюс смещение
+/// внутри неё. Вход: модуль, индекс функции, смещение от начала функции.
+/// Выход: модульное смещение; для несуществующей функции складывается с −1
+/// (wrapping, как преобразование int в эталоне). Зависимости:
+/// [`get_wasm_function_offset`]. Побочных эффектов нет.
+pub fn get_source_position(module: &WasmModule, func_index: u32, byte_offset: u32) -> i32 {
+    byte_offset.wrapping_add(get_wasm_function_offset(module, func_index) as u32) as i32
+}
+
 /// Ближайшая функция (последняя с смещением не больше данного) бинарным
 /// поиском или −1 (GetNearestWasmFunction).
 pub fn get_nearest_wasm_function(module: &WasmModule, byte_offset: u32) -> i32 {
@@ -110,6 +119,16 @@ mod tests {
         assert_eq!(get_wasm_function_offset(&module, 1), 16);
         assert_eq!(get_wasm_function_offset(&module, 2), 32);
         assert_eq!(get_wasm_function_offset(&module, 3), -1);
+    }
+
+    /// Позиция в исходнике: смещение функции плюс смещение внутри неё.
+    #[test]
+    fn source_position() {
+        let module = module();
+        assert_eq!(get_source_position(&module, 0, 5), 6);
+        assert_eq!(get_source_position(&module, 2, 1), 33);
+        // Несуществующая функция даёт −1 в смещении (wrapping как в int).
+        assert_eq!(get_source_position(&module, 3, 5), 4);
     }
 
     /// Ближайшая функция бинарным поиском.
