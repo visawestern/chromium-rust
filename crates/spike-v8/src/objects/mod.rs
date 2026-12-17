@@ -238,6 +238,7 @@ pub mod wasm_compile_time_imports;
 pub mod wasm_feature_sets;
 pub mod wasm_signatures;
 pub mod wasm_memory;
+pub mod wasm_module_primitives;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
