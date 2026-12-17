@@ -253,6 +253,7 @@ pub mod wasm_array_cont_type;
 pub mod wasm_struct_type;
 pub mod wasm_module;
 pub mod wasm_module_wire_bytes;
+pub mod wasm_result;
 pub mod wasm_value_type_valid;
 pub mod wasm_value_type_name;
 pub mod js_array_buffer_view;
