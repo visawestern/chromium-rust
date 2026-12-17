@@ -265,6 +265,7 @@ pub mod wasm_function_names;
 pub mod wasm_opcode_signatures;
 pub mod wasm_module_functions;
 pub mod wasm_wire_bytes_storage;
+pub mod wasm_lazily_generated_names;
 pub mod wasm_opcode_signature_table;
 pub mod wasm_value_type_valid;
 pub mod wasm_value_type_name;
