@@ -167,6 +167,23 @@ impl WasmValue {
         to[..size].copy_from_slice(&self.bit_pattern[..size]);
     }
 
+    /// Значение-ссылка из непрозрачного адреса слота handle вызывающего
+    /// слоя (IndirectHandle<Object> эталона; разыменование остаётся
+    /// вызывающему).
+    pub fn from_ref(handle_address: usize, type_of: ValueType) -> Self {
+        assert!(type_of.is_ref(), "WasmValue: ссылочный тип для from_ref");
+        Self::from_bytes_of(type_of, &handle_address.to_ne_bytes())
+    }
+
+    /// Адрес слота handle ссылочного значения (to_ref эталона без
+    /// разыменования).
+    pub fn to_ref_address(&self) -> usize {
+        assert!(self.type_of.is_ref(), "WasmValue: to_ref только для ссылки");
+        let mut bytes = [0u8; std::mem::size_of::<usize>()];
+        bytes.copy_from_slice(&self.bit_pattern[..std::mem::size_of::<usize>()]);
+        usize::from_ne_bytes(bytes)
+    }
+
     /// Значение указателя: u64 на 64-битной цели, u32 иначе (ForUintPtr).
     pub fn for_uint_ptr(value: usize) -> Self {
         if std::mem::size_of::<usize>() == 8 {
@@ -260,14 +277,17 @@ impl Default for WasmValue {
 }
 
 impl PartialEq for WasmValue {
-    /// Равенство типа и битового шаблона (только numeric; ссылки
-    /// остаются слою кучи).
+    /// Равенство типа и битового шаблона: для ссылок сравнивается
+    /// представление handle, для числовых — байты размера типа.
     fn eq(&self, other: &Self) -> bool {
         if self.type_of != other.type_of {
             return false;
         }
-        assert!(!self.type_of.is_ref(), "WasmValue: сравнение ссылок у вызывающего слоя");
-        let size = value_kind_size(self.type_of);
+        let size = if self.type_of.is_ref() {
+            std::mem::size_of::<usize>()
+        } else {
+            value_kind_size(self.type_of)
+        };
         self.bit_pattern[..size] == other.bit_pattern[..size]
     }
 }
@@ -411,6 +431,42 @@ mod tests {
         assert!(WasmValue::from_f64(0.0).zero_byte_representation());
         // -0.0 имеет знаковый бит: не все байты нулевые.
         assert!(!WasmValue::from_f64(-0.0).zero_byte_representation());
+    }
+
+    /// Проверяет ссылочное значение: адрес слота handle, равенство по нему.
+    #[test]
+    fn reference_values() {
+        let any_ref = ValueType::generic(
+            super::super::wasm_value_type::GenericKind::K_ANY,
+            super::super::wasm_value_type::Nullability::Nullable,
+            super::super::wasm_value_type::SharedFlag::Unshared,
+        );
+        let value = WasmValue::from_ref(0x1000, any_ref);
+        assert_eq!(value.type_of(), any_ref);
+        assert_eq!(value.to_ref_address(), 0x1000);
+        assert_eq!(value, WasmValue::from_ref(0x1000, any_ref));
+        assert_ne!(value, WasmValue::from_ref(0x2000, any_ref));
+        // Тип отличается: не равны даже при совпадении байтов.
+        let eq_ref = ValueType::generic(
+            super::super::wasm_value_type::GenericKind::K_EQ,
+            super::super::wasm_value_type::Nullability::Nullable,
+            super::super::wasm_value_type::SharedFlag::Unshared,
+        );
+        assert_ne!(value, WasmValue::from_ref(0x1000, eq_ref));
+    }
+
+    /// DCHECK: from_ref только для ссылочного типа.
+    #[test]
+    #[should_panic]
+    fn from_ref_numeric_panics() {
+        let _ = WasmValue::from_ref(0x1000, ValueType::primitive(NumericKind::K_I32));
+    }
+
+    /// DCHECK: адрес ссылки только у ссылочного значения.
+    #[test]
+    #[should_panic]
+    fn to_ref_address_numeric_panics() {
+        let _ = WasmValue::from_i32(1).to_ref_address();
     }
 
     /// Проверяет умолчание: void с нулевым шаблоном.
