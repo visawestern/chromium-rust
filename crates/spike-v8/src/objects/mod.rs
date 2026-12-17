@@ -255,6 +255,7 @@ pub mod wasm_module;
 pub mod wasm_module_wire_bytes;
 pub mod wasm_result;
 pub mod wasm_value_type_encoding;
+pub mod wasm_signature_storage;
 pub mod wasm_value_type_valid;
 pub mod wasm_value_type_name;
 pub mod js_array_buffer_view;
