@@ -4,7 +4,8 @@
 //!
 //! Вход: модуль с каноническими индексами или ValueType.
 //! Выход: булево значение либо StandardType.
-//! Зависимости: [`super::wasm_module`], [`super::wasm_standard_type`],
+//! Зависимости: [`super::wasm_module`], [`super::wasm_module_primitives`],
+//! [`super::wasm_standard_type`],
 //! [`super::wasm_value_type`], [`super::wasm_value_type_encoding`].
 //! Побочные эффекты: нет.
 //! Безопасности: unsafe нет.
@@ -12,8 +13,8 @@
 use super::wasm_module::WasmModule;
 use super::wasm_module_primitives::ModuleTypeIndex;
 use super::wasm_standard_type::StandardType;
-use super::wasm_value_type::{GenericKind, RefTypeKind, ValueType};
-use super::wasm_value_type_encoding::is_null_kind;
+use super::wasm_value_type::{Exactness, GenericKind, RefTypeKind, ValueType};
+use super::wasm_value_type_encoding::{is_none_type_of, is_null_kind};
 
 /// Эквивалентность индексов по равенству или каноническому id
 /// (EquivalentIndices эталона).
@@ -29,6 +30,71 @@ pub fn equivalent_indices(
         return true;
     }
     module.canonical_type_id(index1) == module.canonical_type_id(index2)
+}
+
+/// Родовой GenericKind для StandardType (ToGenericKind эталона).
+///
+/// Вход: StandardType. Выход: GenericKind из таблицы kValueTypeLookupMap.
+/// Зависимости: [`GenericKind`]. Побочные эффекты: нет; паникует для
+/// числового типа (DCHECK эталона).
+pub fn to_generic_kind(type_of: StandardType) -> GenericKind {
+    const LOOKUP: [GenericKind; 24] = [
+        GenericKind::K_VOID,
+        GenericKind::K_TOP,
+        GenericKind::K_BOTTOM,
+        GenericKind::K_EXTERN_STRING,
+        GenericKind::K_NO_CONT,
+        GenericKind::K_NO_EXN,
+        GenericKind::K_NO_EXTERN,
+        GenericKind::K_NO_FUNC,
+        GenericKind::K_NO_WAITQUEUE,
+        GenericKind::K_NONE,
+        GenericKind::K_FUNC,
+        GenericKind::K_ANY,
+        GenericKind::K_EXTERN,
+        GenericKind::K_EXN,
+        GenericKind::K_CONT,
+        GenericKind::K_WAITQUEUE,
+        GenericKind::K_EQ,
+        GenericKind::K_I31,
+        GenericKind::K_STRUCT,
+        GenericKind::K_ARRAY,
+        GenericKind::K_STRING,
+        GenericKind::K_STRING_VIEW_WTF8,
+        GenericKind::K_STRING_VIEW_WTF16,
+        GenericKind::K_STRING_VIEW_ITER,
+    ];
+    assert!(
+        (type_of.index() as usize) < LOOKUP.len(),
+        "ToGenericKind: не числовой StandardType"
+    );
+    LOOKUP[type_of.index() as usize]
+}
+
+/// Точность объединения двух типов (UnionExactness эталона).
+///
+/// Вход: модуль и два ValueType. Выход: Exact, если оба exact с эквивалентным
+/// индексом или exact совместим с none-видом; иначе Inexact (kAnySubtype).
+/// Зависимости: [`equivalent_indices`], [`is_none_type_of`].
+/// Побочных эффектов нет.
+pub fn union_exactness(module: &WasmModule, type1: ValueType, type2: ValueType) -> Exactness {
+    if type1.is_exact() {
+        if type2.is_exact() {
+            let index1 = ModuleTypeIndex::from_index(type1.payload());
+            let index2 = ModuleTypeIndex::from_index(type2.payload());
+            return if equivalent_indices(module, index1, index2) {
+                Exactness::Exact
+            } else {
+                Exactness::Inexact
+            };
+        }
+        if is_none_type_of(type2) {
+            return Exactness::Exact;
+        }
+    } else if type2.is_exact() && is_none_type_of(type1) {
+        return Exactness::Exact;
+    }
+    Exactness::Inexact
 }
 
 /// Приводит тип к StandardType, трактуя индексированные ссылки как родовые
@@ -75,7 +141,7 @@ mod tests {
     use super::super::wasm_subtyping_helpers::*;
     use super::super::wasm_type_definition::TypeDefinition;
     use super::super::wasm_value_type::{
-        GenericKind, Nullability, NumericKind, RefTypeKind, SharedFlag, ValueType,
+        Exactness, GenericKind, Nullability, NumericKind, RefTypeKind, SharedFlag, ValueType,
     };
 
     /// Модуль из трёх типов с каноническими индексами 5, 5 и 6.
@@ -124,6 +190,20 @@ mod tests {
         )
         .value_type();
         assert_eq!(upcast_to_standard_type(function_ref), StandardType::K_FUNC);
+        let array_ref = CanonicalValueType::ref_(
+            CanonicalTypeIndex::from_index(0),
+            SharedFlag::Unshared,
+            RefTypeKind::Array,
+        )
+        .value_type();
+        assert_eq!(upcast_to_standard_type(array_ref), StandardType::K_ARRAY);
+        let cont_ref = CanonicalValueType::ref_(
+            CanonicalTypeIndex::from_index(0),
+            SharedFlag::Unshared,
+            RefTypeKind::Cont,
+        )
+        .value_type();
+        assert_eq!(upcast_to_standard_type(cont_ref), StandardType::K_CONT);
     }
 
     /// Индексированная ссылка прочего вида не имеет StandardType.
@@ -137,6 +217,76 @@ mod tests {
         )
         .value_type();
         let _ = upcast_to_standard_type(other);
+    }
+
+    /// ToGenericKind: каждый родовой StandardType даёт свой GenericKind.
+    #[test]
+    fn generic_kinds() {
+        assert_eq!(to_generic_kind(StandardType::K_VOID), GenericKind::K_VOID);
+        assert_eq!(to_generic_kind(StandardType::K_ANY), GenericKind::K_ANY);
+        assert_eq!(to_generic_kind(StandardType::K_STRUCT), GenericKind::K_STRUCT);
+        assert_eq!(to_generic_kind(StandardType::K_ARRAY), GenericKind::K_ARRAY);
+        assert_eq!(to_generic_kind(StandardType::K_FUNC), GenericKind::K_FUNC);
+        assert_eq!(to_generic_kind(StandardType::K_EXN), GenericKind::K_EXN);
+        assert_eq!(to_generic_kind(StandardType::K_STRING), GenericKind::K_STRING);
+        assert_eq!(
+            to_generic_kind(StandardType::K_STRING_VIEW_WTF8),
+            GenericKind::K_STRING_VIEW_WTF8
+        );
+        assert_eq!(to_generic_kind(StandardType::K_CONT), GenericKind::K_CONT);
+    }
+
+    /// Числовой StandardType не имеет GenericKind (DCHECK эталона).
+    #[test]
+    #[should_panic]
+    fn generic_kind_of_numeric_panics() {
+        let _ = to_generic_kind(StandardType::K_I32);
+    }
+
+    /// UnionExactness: exact сохраняется только для одного индекса или
+    /// exact + none-вида.
+    #[test]
+    fn union_exactness_cases() {
+        let module = module();
+        let exact0 = CanonicalValueType::ref_(
+            CanonicalTypeIndex::from_index(0),
+            SharedFlag::Unshared,
+            RefTypeKind::Struct,
+        )
+        .as_exact(Exactness::Exact)
+        .value_type();
+        let exact1 = CanonicalValueType::ref_(
+            CanonicalTypeIndex::from_index(1),
+            SharedFlag::Unshared,
+            RefTypeKind::Struct,
+        )
+        .as_exact(Exactness::Exact)
+        .value_type();
+        let exact2 = CanonicalValueType::ref_(
+            CanonicalTypeIndex::from_index(2),
+            SharedFlag::Unshared,
+            RefTypeKind::Struct,
+        )
+        .as_exact(Exactness::Exact)
+        .value_type();
+        let plain = CanonicalValueType::ref_(
+            CanonicalTypeIndex::from_index(0),
+            SharedFlag::Unshared,
+            RefTypeKind::Struct,
+        )
+        .value_type();
+        let none = ValueType::generic(
+            GenericKind::K_NONE,
+            Nullability::Nullable,
+            SharedFlag::Unshared,
+        );
+        assert_eq!(union_exactness(&module, exact0, exact0), Exactness::Exact);
+        assert_eq!(union_exactness(&module, exact0, exact1), Exactness::Exact);
+        assert_eq!(union_exactness(&module, exact0, exact2), Exactness::Inexact);
+        assert_eq!(union_exactness(&module, exact0, none), Exactness::Exact);
+        assert_eq!(union_exactness(&module, none, exact2), Exactness::Exact);
+        assert_eq!(union_exactness(&module, exact0, plain), Exactness::Inexact);
+        assert_eq!(union_exactness(&module, plain, plain), Exactness::Inexact);
     }
 
     /// Nullable generic и bottom являются подтипами индексированных типов,
