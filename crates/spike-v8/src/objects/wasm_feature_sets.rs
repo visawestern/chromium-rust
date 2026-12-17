@@ -204,6 +204,40 @@ pub const fn detected_feature_name_of(feature: WasmDetectedFeature) -> &'static 
     }
 }
 
+/// FromFlags эталона: набор по включённым флагам; при jitless флаги
+/// игнорируются, DrumBrake добавляет legacy_eh.
+pub fn enabled_features_from_flags(
+    wasm_jitless: bool,
+    drum_brake: bool,
+    is_flag_enabled: &impl Fn(WasmEnabledFeature) -> bool,
+) -> WasmEnabledFeatures {
+    let mut features = none_enabled_features();
+    if drum_brake && wasm_jitless {
+        features.add(WasmEnabledFeature::LegacyEh);
+    }
+    for feature in WASM_ENABLED_FEATURES {
+        if !wasm_jitless && is_flag_enabled(*feature) {
+            features.add(*feature);
+        }
+    }
+    features
+}
+
+/// FromContext эталона поверх FromFlags: origin trial custom descriptors
+/// добавляется, если не jitless.
+pub fn enabled_features_from_context(
+    wasm_jitless: bool,
+    drum_brake: bool,
+    custom_descriptors_enabled: bool,
+    is_flag_enabled: &impl Fn(WasmEnabledFeature) -> bool,
+) -> WasmEnabledFeatures {
+    let mut features = enabled_features_from_flags(wasm_jitless, drum_brake, is_flag_enabled);
+    if !wasm_jitless && custom_descriptors_enabled {
+        features.add(WasmEnabledFeature::CustomDescriptors);
+    }
+    features
+}
+
 /// Все флаговые возможности (WasmEnabledFeatures::All эталона).
 pub fn all_enabled_features() -> WasmEnabledFeatures {
     EnumSet::from_elements(WASM_ENABLED_FEATURES)
@@ -252,6 +286,41 @@ mod tests {
         assert!(set.contains(WasmDetectedFeature::Gc));
         set.remove(WasmDetectedFeature::Gc);
         assert!(!set.contains(WasmDetectedFeature::Gc));
+    }
+
+    /// Проверяет FromFlags: jitless отключает флаги, DrumBrake добавляет
+    /// legacy_eh.
+    #[test]
+    fn from_flags() {
+        let none = enabled_features_from_flags(false, false, &|_| false);
+        assert_eq!(none.to_integral(), 0);
+        let some = enabled_features_from_flags(false, false, &|feature| {
+            matches!(feature, WasmEnabledFeature::Fp16 | WasmEnabledFeature::Wasmfx)
+        });
+        assert!(some.contains(WasmEnabledFeature::Fp16));
+        assert!(some.contains(WasmEnabledFeature::Wasmfx));
+        assert!(!some.contains(WasmEnabledFeature::LegacyEh));
+        // jitless: флаги игнорируются.
+        let jitless = enabled_features_from_flags(true, false, &|_| true);
+        assert_eq!(jitless.to_integral(), 0);
+        // DrumBrake при jitless добавляет legacy_eh.
+        let drum_brake = enabled_features_from_flags(true, true, &|_| true);
+        assert!(drum_brake.contains(WasmEnabledFeature::LegacyEh));
+        assert_eq!(drum_brake.to_integral().count_ones(), 1);
+    }
+
+    /// Проверяет FromContext: origin trial custom descriptors добавляется
+    /// поверх флагов и не дублируется при jitless.
+    #[test]
+    fn from_context() {
+        let context = enabled_features_from_context(false, false, true, &|_| false);
+        assert!(context.contains(WasmEnabledFeature::CustomDescriptors));
+        let with_flags = enabled_features_from_context(false, false, true, &|feature| {
+            matches!(feature, WasmEnabledFeature::CustomDescriptors)
+        });
+        assert_eq!(with_flags.to_integral(), context.to_integral());
+        let jitless = enabled_features_from_context(true, false, true, &|_| false);
+        assert_eq!(jitless.to_integral(), 0);
     }
 
     /// Проверяет имена возможностей: все непустые и уникальные.
