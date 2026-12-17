@@ -17,4 +17,5 @@ pub mod unicode;
 pub mod ring_buffer;
 pub mod bits_iterator;
 pub mod container_utils;
+pub mod utf8_encoding;
 pub mod vector;
