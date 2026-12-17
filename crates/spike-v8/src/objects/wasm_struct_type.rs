@@ -35,6 +35,11 @@ pub fn value_kind_size_of(type_of: ValueType, tagged_size: u32) -> u32 {
     if type_of.is_ref() {
         return tagged_size;
     }
+    numeric_value_kind_size_of(type_of)
+}
+
+/// Размер числового вида без параметра тега (value_kind_size для numeric).
+pub fn numeric_value_kind_size_of(type_of: ValueType) -> u32 {
     let kind = type_of.numeric_kind();
     if kind.raw() == NumericKind::K_I32.raw() {
         4
