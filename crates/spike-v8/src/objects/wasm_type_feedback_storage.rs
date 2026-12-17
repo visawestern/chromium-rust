@@ -11,7 +11,6 @@
 //! UPDATE_WHEN_CLASS_CHANGES и трассировка не моделируются.
 //! Безопасности: unsafe нет.
 
-
 use std::collections::HashMap;
 
 use super::wasm_call_site_feedback::CallSiteFeedback;
