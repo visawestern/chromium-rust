@@ -11,6 +11,7 @@
 
 
 use super::wasm_canonical_value_type::CanonicalValueType;
+use super::wasm_value_kind::{value_kind_of, ValueKind};
 use super::wasm_value_type::ValueType;
 use crate::base::hashing::{hash32, Hasher, V8Hash};
 
@@ -131,6 +132,50 @@ pub type FunctionSignature = SignatureOf<ValueType>;
 /// Каноническая сигнатура (CanonicalSig).
 pub type CanonicalSignature = SignatureOf<CanonicalValueType>;
 
+/// Возвращаемый вид сигнатуры (WasmReturnTypeFromSignature эталона).
+///
+/// Вход: каноническая сигнатура. Выход: None без возвратов, иначе вид
+/// единственного возврата (DCHECK одного возврата как assert).
+/// Зависимости: [`value_kind_of`]. Побочных эффектов нет.
+pub fn wasm_return_type_from_signature(signature: &CanonicalSignature) -> Option<ValueKind> {
+    if signature.return_count() == 0 {
+        return None;
+    }
+    assert_eq!(
+        signature.return_count(),
+        1,
+        "WasmReturnTypeFromSignature: один возврат"
+    );
+    Some(value_kind_of(signature.get_return(0).value_type()))
+}
+
+/// Совпадают ли числовые типы канонической и обычной сигнатур
+/// (EquivalentNumericSig эталона).
+///
+/// Вход: каноническая и обычная сигнатуры. Выход: true, если счётчики
+/// совпадают, все канонические reps числовые и виды равны. Зависимости:
+/// [`value_kind_of`]. Побочных эффектов нет.
+pub fn equivalent_numeric_sig(
+    canonical: &CanonicalSignature,
+    function: &FunctionSignature,
+) -> bool {
+    if canonical.parameter_count() != function.parameter_count()
+        || canonical.return_count() != function.return_count()
+    {
+        return false;
+    }
+    for (canonical_rep, function_rep) in canonical.all().iter().zip(function.all()) {
+        let canonical_type = canonical_rep.value_type();
+        if !canonical_type.is_numeric() {
+            return false;
+        }
+        if value_kind_of(canonical_type) != value_kind_of(*function_rep) {
+            return false;
+        }
+    }
+    true
+}
+
 impl<T: Copy> SignatureOf<T> {
     /// Конструктор с DCHECK длины reps (число возвратов и параметров).
     pub fn new(return_count: usize, parameter_count: usize, reps: Vec<T>) -> Self {
@@ -232,6 +277,53 @@ mod tests {
     /// Абстрактная ссылка anyref.
     fn anyref() -> ValueType {
         ValueType::from_bits(GenericKind::K_ANY.raw())
+    }
+
+    /// Возвращаемый вид и числовая эквивалентность канонической и обычной
+    /// сигнатур.
+    #[test]
+    fn return_type_and_numeric_equivalence() {
+        use super::super::wasm_canonical_value_type::CanonicalValueType;
+        use super::super::wasm_value_kind::ValueKind;
+
+        let canonical = CanonicalSignature::build(
+            &[CanonicalValueType::primitive(NumericKind::K_I32)],
+            &[
+                CanonicalValueType::primitive(NumericKind::K_I32),
+                CanonicalValueType::primitive(NumericKind::K_F64),
+            ],
+        );
+        assert_eq!(
+            wasm_return_type_from_signature(&canonical),
+            Some(ValueKind::I32)
+        );
+        let empty = CanonicalSignature::build(&[], &[]);
+        assert_eq!(wasm_return_type_from_signature(&empty), None);
+
+        let function = FunctionSignature::build(
+            &[i32()],
+            &[i32(), ValueType::primitive(NumericKind::K_F64)],
+        );
+        assert!(equivalent_numeric_sig(&canonical, &function));
+        let fewer_params = FunctionSignature::build(&[i32()], &[i32()]);
+        assert!(!equivalent_numeric_sig(&canonical, &fewer_params));
+        let different_kind = FunctionSignature::build(
+            &[i32()],
+            &[i32(), ValueType::primitive(NumericKind::K_F32)],
+        );
+        assert!(!equivalent_numeric_sig(&canonical, &different_kind));
+        let reference = CanonicalSignature::build(
+            &[CanonicalValueType::primitive(NumericKind::K_I32)],
+            &[
+                CanonicalValueType::ref_null(
+                    super::super::wasm_module_primitives::CanonicalTypeIndex::from_index(0),
+                    super::super::wasm_value_type::SharedFlag::Unshared,
+                    super::super::wasm_value_type::RefTypeKind::Other,
+                ),
+                CanonicalValueType::primitive(NumericKind::K_F64),
+            ],
+        );
+        assert!(!equivalent_numeric_sig(&reference, &function));
     }
 
     /// Проверяет счётчики, доступ и срезы.

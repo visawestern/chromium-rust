@@ -9,7 +9,6 @@
 //! Побочные эффекты: нет.
 //! Безопасности: unsafe нет.
 
-
 use super::wasm_constants::{
     K_F16_CODE, K_F32_CODE, K_F64_CODE, K_I16_CODE, K_I32_CODE, K_I64_CODE, K_I8_CODE,
     K_REF_CODE, K_REF_NULL_CODE, K_S128_CODE,
