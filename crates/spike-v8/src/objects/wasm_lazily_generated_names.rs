@@ -57,6 +57,12 @@ impl LazilyGeneratedNames {
         self.function_names.get(function_index).is_some()
     }
 
+    /// Оценка памяти имён функций (EstimateCurrentMemoryConsumption
+    /// эталона).
+    pub fn estimate_current_memory_consumption_of(&self) -> usize {
+        self.function_names.estimate_current_memory_consumption_of()
+    }
+
     /// Добавляет имя для тестов (AddForTesting: Put в карту).
     pub fn add_for_testing(&mut self, function_index: u32, name: WireBytesRef) {
         self.function_names.put(function_index, name);
@@ -144,6 +150,15 @@ mod tests {
         names.add_for_testing(5, reference);
         assert!(names.has(5));
         assert_eq!(names.lookup_function_name(wire, 5), reference);
+    }
+
+    /// Оценка памяти имён: пустая карта даёт ноль, добавленная запись больше.
+    #[test]
+    fn memory_estimate() {
+        let mut names = LazilyGeneratedNames::new();
+        assert_eq!(names.estimate_current_memory_consumption_of(), 0);
+        names.add_for_testing(1, WireBytesRef::new(1, 1));
+        assert!(names.estimate_current_memory_consumption_of() > 0);
     }
 
     /// В модуле без секции имён поиск пуст, Has после него работает.

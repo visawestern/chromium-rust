@@ -80,6 +80,20 @@ impl<Value> AdaptiveMap<Value> {
         }
     }
 
+    /// Ёмкость плотного вектора (для проверок оценки памяти).
+    #[doc(hidden)]
+    pub fn vector_capacity_for_testing(&self) -> usize {
+        self.vector.capacity()
+    }
+
+    /// Оценка памяти содержимого (EstimateCurrentMemoryConsumption):
+    /// ёмкость плотного вектора плюс разреженная карта. В эталоне Value
+    /// хранится напрямую, здесь Option<Value> в слотах.
+    pub fn estimate_current_memory_consumption_of(&self) -> usize {
+        super::wasm_std_object_sizes::vector_content_size_of(&self.vector)
+            + super::wasm_std_object_sizes::map_content_size_of(&self.map)
+    }
+
     /// Завершает инициализацию (FinishInitialization): при достаточной
     /// заполненности (count не меньше (max+1)/kLoadFactor) переходит в
     /// плотный вектор длиной max+1, иначе остаётся разреженной картой.
@@ -126,6 +140,27 @@ mod tests {
         adaptive.finish_initialization();
         assert!(adaptive.is_set());
         assert_eq!(adaptive.get(5), Some(&50));
+    }
+
+    /// Оценка памяти: ёмкость плотного вектора и разреженная карта.
+    #[test]
+    fn memory_estimate() {
+        let mut dense = AdaptiveMap::<u32>::new();
+        assert_eq!(dense.estimate_current_memory_consumption_of(), 0);
+        dense.put(3, 7);
+        dense.put(4, 8);
+        dense.finish_initialization();
+        assert_eq!(
+            dense.estimate_current_memory_consumption_of(),
+            dense.vector_capacity_for_testing() * std::mem::size_of::<Option<u32>>()
+        );
+        let mut sparse = AdaptiveMap::<u32>::new();
+        sparse.put(100, 1);
+        sparse.finish_initialization();
+        let expected = std::mem::size_of::<u32>()
+            + std::mem::size_of::<u32>()
+            + 2 * std::mem::size_of::<usize>();
+        assert_eq!(sparse.estimate_current_memory_consumption_of(), expected);
     }
 
     /// Проверяет выбор плотного режима при достаточной заполненности и
