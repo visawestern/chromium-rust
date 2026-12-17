@@ -10,7 +10,74 @@
 
 use super::string::length as string_length;
 use super::string_character_stream::StringCharacterStream;
+use super::string_get_flat_content::{get_flat_content_of, FlatContentOutcome};
+use crate::base::utf8_encoding::{utf8_encode_one_byte_of, utf8_encode_two_byte_of};
 use super::tagged::{String, Tagged};
+
+/// Флаг завершающего нуля (Utf8EncodingFlag::kNullTerminate).
+pub const K_UTF8_ENCODING_NULL_TERMINATE: u32 = 1 << 0;
+/// Флаг замены невалидного (Utf8EncodingFlag::kReplaceInvalid).
+pub const K_UTF8_ENCODING_REPLACE_INVALID: u32 = 1 << 1;
+
+/// WriteUtf8 эталона: плоское содержимое строки кодируется в UTF-8 с
+/// флагами; возвращает (записанные байты, обработанные символы).
+///
+/// Вход: `string`; `buffer`; `capacity`; `flags`.
+/// Выход: пара (байты, символы).
+/// Зависимости: [`get_flat_content_of`], [`utf8_encode_one_byte_of`],
+/// [`utf8_encode_two_byte_of`].
+/// Побочные эффекты: пишет в буфер; паника для внешних строк.
+/// Flatten остаётся вызывающему: строка должна быть уже плоской.
+///
+/// # Safety
+/// Строка и части обязаны быть валидными плоскими String, буфер не
+/// короче ёмкости; требование безопасности.
+pub unsafe fn write_utf8_of(
+    string: Tagged<String>,
+    buffer: &mut [u8],
+    capacity: usize,
+    flags: u32,
+) -> (usize, usize) {
+    // SAFETY: контракт функции.
+    unsafe {
+        assert!(
+            flags & K_UTF8_ENCODING_NULL_TERMINATE == 0 || capacity > 0,
+            "WriteUtf8: при завершающем нуле ёмкость больше нуля"
+        );
+        assert!(
+            capacity == 0 || !buffer.is_empty(),
+            "WriteUtf8: при ёмкости буфер задан"
+        );
+        let write_null = flags & K_UTF8_ENCODING_NULL_TERMINATE != 0;
+        let replace_invalid = flags & K_UTF8_ENCODING_REPLACE_INVALID != 0;
+        match get_flat_content_of(string) {
+            FlatContentOutcome::Content(content) => {
+                assert!(content.is_flat(), "WriteUtf8: плоское содержимое");
+                let result = if content.is_one_byte() {
+                    utf8_encode_one_byte_of(
+                        content.to_one_byte_vector(),
+                        buffer,
+                        capacity,
+                        write_null,
+                        replace_invalid,
+                    )
+                } else {
+                    utf8_encode_two_byte_of(
+                        content.to_uc16_vector(),
+                        buffer,
+                        capacity,
+                        write_null,
+                        replace_invalid,
+                    )
+                };
+                (result.bytes_written, result.characters_processed)
+            }
+            FlatContentOutcome::External { .. } => {
+                panic!("WriteUtf8: данные внешней строки у вызывающего слоя")
+            }
+        }
+    }
+}
 
 /// ToCString(offset, length) эталона: подсчёт нужного размера
 /// (CountUtf8Bytes), буфер с завершающим нулём и запись UTF-8
@@ -84,7 +151,7 @@ pub unsafe fn to_std_string_of(string: Tagged<String>) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::super::cons_string::{K_CONS_STRING_FIRST_OFFSET, K_CONS_STRING_SECOND_OFFSET};
-    use super::super::instance_type::{CONS_TWO_BYTE_STRING_TYPE, SEQ_ONE_BYTE_STRING_TYPE, SEQ_TWO_BYTE_STRING_TYPE};
+    use super::super::instance_type::{CONS_TWO_BYTE_STRING_TYPE, EXTERNAL_ONE_BYTE_STRING_TYPE, SEQ_ONE_BYTE_STRING_TYPE, SEQ_TWO_BYTE_STRING_TYPE};
     use super::super::map::set_instance_type;
     use super::super::map_word::MapWord;
     use super::super::seq_one_byte_string::seq_set_chars;
@@ -163,6 +230,85 @@ mod tests {
                         })
                     })
                 })
+            })
+        });
+    }
+
+    /// Проверяет WriteUtf8: однобайтный и двухбайтный источники,
+    /// завершающий ноль и флаг замены невалидного.
+    #[test]
+    fn write_utf8_strings() {
+        with_map(SEQ_ONE_BYTE_STRING_TYPE, |map| {
+            with_string(|string, base| {
+                // SAFETY: карта и строка в валидных буферах.
+                unsafe {
+                    std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+                    set_length(string, 3);
+                    seq_set_chars(string.unchecked_cast(), 0, b"abc");
+                    let mut buffer = [0u8; 3];
+                    assert_eq!(write_utf8_of(string, &mut buffer, 3, 0), (3, 3));
+                    assert_eq!(&buffer, b"abc");
+                    let mut buffer = [0u8; 4];
+                    assert_eq!(
+                        write_utf8_of(string, &mut buffer, 4, K_UTF8_ENCODING_NULL_TERMINATE),
+                        (4, 3)
+                    );
+                    assert_eq!(&buffer, b"abc\0");
+                }
+            })
+        });
+        with_map(SEQ_TWO_BYTE_STRING_TYPE, |map| {
+            with_string(|string, base| {
+                // SAFETY: карта и строка в валидных буферах.
+                unsafe {
+                    std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+                    set_length(string, 1);
+                    seq_set(string.unchecked_cast(), 0, 0x4F60);
+                    let mut buffer = [0u8; 3];
+                    assert_eq!(write_utf8_of(string, &mut buffer, 3, 0), (3, 1));
+                    assert_eq!(&buffer, &[0xE4, 0xBD, 0xA0]);
+                    seq_set(string.unchecked_cast(), 0, 0xDE00);
+                    let mut buffer = [0u8; 3];
+                    assert_eq!(
+                        write_utf8_of(string, &mut buffer, 3, K_UTF8_ENCODING_REPLACE_INVALID),
+                        (3, 1)
+                    );
+                    assert_eq!(&buffer, &[0xEF, 0xBF, 0xBD]);
+                }
+            })
+        });
+    }
+
+    /// Проверяет DCHECK ёмкости при завершающем нуле.
+    #[test]
+    #[should_panic]
+    fn write_utf8_null_terminate_zero_capacity_panics() {
+        with_map(SEQ_ONE_BYTE_STRING_TYPE, |map| {
+            with_string(|string, base| {
+                // SAFETY: карта и строка в валидных буферах.
+                unsafe {
+                    std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+                    set_length(string, 0);
+                    let mut buffer = [0u8; 1];
+                    let _ = write_utf8_of(string, &mut buffer, 0, K_UTF8_ENCODING_NULL_TERMINATE);
+                }
+            })
+        });
+    }
+
+    /// Проверяет внешнюю строку: данные у вызывающего слоя.
+    #[test]
+    #[should_panic]
+    fn write_utf8_external_panics() {
+        with_map(EXTERNAL_ONE_BYTE_STRING_TYPE, |map| {
+            with_string(|string, base| {
+                // SAFETY: карта и строка в валидных буферах.
+                unsafe {
+                    std::ptr::write(base as *mut usize, MapWord::from_map(map).ptr());
+                    set_length(string, 1);
+                    let mut buffer = [0u8; 1];
+                    let _ = write_utf8_of(string, &mut buffer, 1, 0);
+                }
             })
         });
     }
