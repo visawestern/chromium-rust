@@ -11,7 +11,6 @@
 //! декодированном модуле эталона).
 //! Безопасности: unsafe нет.
 
-use super::wasm_function_signature::FunctionSignature;
 use super::wasm_module::WasmModule;
 use super::wasm_module_primitives::ModuleTypeIndex;
 
@@ -85,9 +84,6 @@ pub fn get_subtyping_depth(module: &WasmModule, type_index: ModuleTypeIndex) -> 
     );
     i32::from(depth)
 }
-
-/// Неиспользуемая сигнатура для проверки единообразия таблицы типов.
-const _SIGNATURE_MARKER: Option<FunctionSignature> = None;
 
 #[cfg(test)]
 mod tests {

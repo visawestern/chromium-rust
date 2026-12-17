@@ -13,6 +13,7 @@
 
 use super::wasm_feature_sets::{WasmEnabledFeature, WasmEnabledFeatures};
 use super::wasm_module_primitives::CanonicalTypeIndex;
+use super::wasm_value_kind::short_name_of;
 use super::wasm_value_type::{
     Exactness, Nullability, NumericKind, RefTypeKind, SharedFlag, ValueType, K_IS_EXACT_MASK,
     K_IS_NULLABLE_MASK, K_IS_SHARED_MASK, K_PAYLOAD_MASK, K_PAYLOAD_SHIFT, K_REF_TYPE_KIND_SHIFT,
@@ -146,6 +147,11 @@ impl CanonicalValueType {
         matches!(self.0.ref_type_kind(), RefTypeKind::Function)
     }
 
+    /// Короткое имя типа (short_name эталона): 'i', 'n', 'r', '*' и т.п.
+    pub fn short_name(self) -> char {
+        short_name_of(self.0)
+    }
+
     /// Как обычный ValueType.
     pub const fn value_type(self) -> ValueType {
         self.0
@@ -161,6 +167,37 @@ mod tests {
         Exactness, GenericKind, Nullability, NumericKind, RefTypeKind, SharedFlag, ValueType,
         K_PAYLOAD_MASK,
     };
+
+    /// Короткое имя: примитив, ссылки и sentinel.
+    #[test]
+    fn short_names() {
+        assert_eq!(
+            CanonicalValueType::primitive(NumericKind::K_I32).short_name(),
+            'i'
+        );
+        assert_eq!(
+            CanonicalValueType::ref_null(
+                CanonicalTypeIndex::from_index(0),
+                SharedFlag::Unshared,
+                RefTypeKind::Other
+            )
+            .short_name(),
+            'n'
+        );
+        assert_eq!(
+            CanonicalValueType::ref_(
+                CanonicalTypeIndex::from_index(0),
+                SharedFlag::Unshared,
+                RefTypeKind::Other
+            )
+            .short_name(),
+            'r'
+        );
+        assert_eq!(
+            CanonicalValueType::from_raw_bit_field(GenericKind::K_BOTTOM.raw()).short_name(),
+            '*'
+        );
+    }
 
     /// Примитив и ref-конструкторы: биты nullable/shared/refkind/индекса.
     #[test]

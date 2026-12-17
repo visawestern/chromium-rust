@@ -6,9 +6,8 @@
 //! Зависимости: [`super::wasm_module_primitives`].
 //! Побочные эффекты: нет.
 //! Печать имени функции реализована через Display (ostream эталона);
-//! WasmName моделируется байтовым срезом UTF-8.
+//! WasmName моделируется байтовым срезом, который должен быть UTF-8.
 //! Безопасности: unsafe нет.
-
 
 use super::wasm_module_primitives::WireBytesRef;
 

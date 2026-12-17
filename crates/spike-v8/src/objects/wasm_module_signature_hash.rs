@@ -5,8 +5,8 @@
 //! Выход: хеш сигнатуры или недействительный хеш для отсутствующей функции.
 //! Зависимости: [`super::wasm_module`], [`super::wasm_module_primitives`].
 //! Побочные эффекты: нет.
-//! TypeCanonicalizer моделируется трейтом-швом: его реализация живёт в слое
-//! канонизации типов, а не в агрегате модуля.
+//! TypeCanonicalizer моделируется трейтом-швом: его реализация остаётся
+//! слою канонизации типов, а не агрегату модуля.
 //! Безопасности: unsafe нет.
 
 use super::wasm_module::WasmModule;
@@ -56,13 +56,17 @@ mod tests {
     use super::super::wasm_type_definition::TypeDefinition;
     use super::super::wasm_value_type::SharedFlag;
 
-    /// Шов канонизатора: фиксированный хеш сигнатуры.
-    struct FixedHash(u64);
+    /// Шов канонизатора: проверяет индекс и возвращает фиксированный хеш.
+    struct FixedHash {
+        expected: CanonicalTypeIndex,
+        hash: u64,
+    }
 
     impl FunctionSignatureHashLookup for FixedHash {
-        /// Возвращает фиксированный хеш.
-        fn lookup_function_signature_hash(&self, _index: CanonicalTypeIndex) -> u64 {
-            self.0
+        /// Сверяет канонический индекс и возвращает хеш.
+        fn lookup_function_signature_hash(&self, index: CanonicalTypeIndex) -> u64 {
+            assert_eq!(index, self.expected);
+            self.hash
         }
     }
 
@@ -76,13 +80,18 @@ mod tests {
             false,
             SharedFlag::Unshared,
         ));
+        module.isorecursive_canonical_type_ids[0] = CanonicalTypeIndex::from_index(7);
         module.functions.push(WasmFunction {
             sig_index: ModuleTypeIndex::from_index(0),
             ..WasmFunction::default_fields()
         });
-        assert_eq!(module.signature_hash_of(&FixedHash(42), 0), 42);
+        let lookup = FixedHash {
+            expected: CanonicalTypeIndex::from_index(7),
+            hash: 42,
+        };
+        assert_eq!(module.signature_hash_of(&lookup, 0), 42);
         assert_eq!(
-            module.signature_hash_of(&FixedHash(42), 1),
+            module.signature_hash_of(&lookup, 1),
             K_INVALID_WASM_SIGNATURE_HASH
         );
     }
