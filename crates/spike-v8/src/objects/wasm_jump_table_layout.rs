@@ -100,7 +100,8 @@ impl JumpTableLayout {
     /// Зависимости: поля раскладки. Побочные эффекты: нет.
     pub const fn size_for_number_of_slots(&self, slot_count: u32) -> u32 {
         slot_count
-            .div_ceil(self.slots_per_line)
+            .wrapping_add(self.slots_per_line.wrapping_sub(1))
+            .wrapping_div(self.slots_per_line)
             .wrapping_mul(self.line_size)
     }
 
@@ -207,7 +208,8 @@ mod tests {
         assert_eq!(layout.jump_slot_index_to_offset(3), 12);
     }
 
-    /// Размер таблицы округляет число слотов вверх до строки.
+    /// Размер таблицы округляет число слотов вверх до строки; переполнение
+    /// суммы оборачивается как в эталоне.
     #[test]
     fn size_for_number_of_slots() {
         let layout = layout();
@@ -215,6 +217,7 @@ mod tests {
         assert_eq!(layout.size_for_number_of_slots(1), 8);
         assert_eq!(layout.size_for_number_of_slots(2), 8);
         assert_eq!(layout.size_for_number_of_slots(3), 16);
+        assert_eq!(layout.size_for_number_of_slots(u32::MAX), 0);
     }
 
     /// Дальняя таблица: прямой и обратный перевод и размер по двум счётчикам.
@@ -226,7 +229,7 @@ mod tests {
         assert_eq!(layout.size_for_number_of_far_jump_slots(2, 2), 64);
         assert_eq!(
             layout.far_jump_slot_index_to_offset(u32::MAX),
-            u32::MAX.wrapping_mul(16)
+            ((u32::MAX as u64 * 16) & 0xFFFF_FFFF) as u32
         );
     }
 
