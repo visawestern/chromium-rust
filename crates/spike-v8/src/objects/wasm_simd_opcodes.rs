@@ -5,8 +5,8 @@
 //! Выход: имя SIMD-операции.
 //! Зависимости: нет.
 //! Побочные эффекты: нет.
-//! Таблица сгенерирована из эталонного заголовка; 236 уникальных номеров
-//! 0xfdXX (relaxed SIMD 0xfd1XX в этот подсписок не входит).
+//! Таблицы сгенерированы из эталонного заголовка: 236 номеров 0xfdXX и 51
+//! relaxed SIMD 0xfd1XX.
 //! Безопасности: unsafe нет.
 
 
@@ -251,12 +251,69 @@ pub const SIMD_OPCODES: &[(u32, &str)] = &[
     (0xfd22, "f64x2.replace_lane"),
 ];
 
+/// Relaxed SIMD-операции (FOREACH_RELAXED_SIMD_OPCODE): номера 0xfd1XX.
+pub const RELAXED_SIMD_OPCODES: &[(u32, &str)] = &[
+    (0xfd100, "i8x16.relaxed_swizzle"),
+    (0xfd101, "i32x4.relaxed_trunc_f32x4_s"),
+    (0xfd102, "i32x4.relaxed_trunc_f32x4_u"),
+    (0xfd105, "f32x4.qfma"),
+    (0xfd106, "f32x4.qfms"),
+    (0xfd107, "f64x2.qfma"),
+    (0xfd108, "f64x2.qfms"),
+    (0xfd109, "i8x16.relaxed_laneselect"),
+    (0xfd10a, "i16x8.relaxed_laneselect"),
+    (0xfd10b, "i32x4.relaxed_laneselect"),
+    (0xfd10c, "i64x2.relaxed_laneselect"),
+    (0xfd10d, "f32x4.relaxed_min"),
+    (0xfd10e, "f32x4.relaxed_max"),
+    (0xfd10f, "f64x2.relaxed_min"),
+    (0xfd110, "f64x2.relaxed_max"),
+    (0xfd111, "i16x8.relaxed_q15mulr_s"),
+    (0xfd112, "i16x8.dot_i8x16_i7x16_s"),
+    (0xfd113, "i32x4.dot_i8x16_i7x16_add_s"),
+    (0xfd120, "f16x8.splat"),
+    (0xfd130, "f16x8.abs"),
+    (0xfd131, "f16x8.neg"),
+    (0xfd132, "f16x8.sqrt"),
+    (0xfd133, "f16x8.ceil"),
+    (0xfd134, "f16x8.floor"),
+    (0xfd135, "f16x8.trunc"),
+    (0xfd136, "f16x8.nearest"),
+    (0xfd137, "f16x8.eq"),
+    (0xfd138, "f16x8.ne"),
+    (0xfd139, "f16x8.lt"),
+    (0xfd13a, "f16x8.gt"),
+    (0xfd13b, "f16x8.le"),
+    (0xfd13c, "f16x8.ge"),
+    (0xfd13d, "f16x8.add"),
+    (0xfd13e, "f16x8.sub"),
+    (0xfd13f, "f16x8.mul"),
+    (0xfd140, "f16x8.div"),
+    (0xfd141, "f16x8.min"),
+    (0xfd142, "f16x8.max"),
+    (0xfd143, "f16x8.pmin"),
+    (0xfd144, "f16x8.pmax"),
+    (0xfd145, "i16x8.trunc_sat_f16x8_s"),
+    (0xfd146, "i16x8.trunc_sat_f16x8_u"),
+    (0xfd147, "f16x8.convert_i16x8_s"),
+    (0xfd148, "f16x8.convert_i16x8_u"),
+    (0xfd149, "f16x8.demote_f32x4_zero"),
+    (0xfd14a, "f16x8.demote_f64x2_zero"),
+    (0xfd14b, "f32x4.promote_low_f16x8"),
+    (0xfd14e, "f16x8.madd"),
+    (0xfd14f, "f16x8.nmadd"),
+    (0xfd121, "f16x8.extract_lane"),
+    (0xfd122, "f16x8.replace_lane"),
+];
+
 /// Имя SIMD-операции по номеру.
 pub fn simd_opcode_name_of(opcode: u32) -> Option<&'static str> {
-    SIMD_OPCODES
-        .iter()
-        .find(|(candidate, _)| *candidate == opcode)
-        .map(|(_, name)| *name)
+    for table in [SIMD_OPCODES, RELAXED_SIMD_OPCODES] {
+        if let Some((_, name)) = table.iter().find(|(candidate, _)| *candidate == opcode) {
+            return Some(*name);
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -274,5 +331,10 @@ mod tests {
         assert_eq!(simd_opcode_name_of(0xfd6b), Some("i8x16.shl"));
         assert_eq!(simd_opcode_name_of(0xfb00), None);
         assert_eq!(simd_opcode_name_of(0x00), None);
+        assert_eq!(RELAXED_SIMD_OPCODES.len(), 51);
+        for (opcode, name) in RELAXED_SIMD_OPCODES {
+            assert_eq!(simd_opcode_name_of(*opcode), Some(*name), "{opcode:#x}");
+        }
+        assert_eq!(simd_opcode_name_of(0xfd100), Some("i8x16.relaxed_swizzle"));
     }
 }
