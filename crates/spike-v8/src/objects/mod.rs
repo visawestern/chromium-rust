@@ -280,6 +280,7 @@ pub mod wasm_value_type_valid;
 pub mod wasm_value_type_reader;
 pub mod wasm_heap_type_reader;
 pub mod wasm_value_type_validation;
+pub mod wasm_function_body_decoder;
 pub mod wasm_value_type_name;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;

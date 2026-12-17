@@ -21,7 +21,7 @@ use super::wasm_constants::{
     K_STRING_VIEW_WTF16_CODE, K_STRING_VIEW_WTF8_CODE, K_STRUCT_REF_CODE,
     K_WAITQUEUE_REF_CODE,
 };
-use super::wasm_decoder_leb::{read_leb_i33, read_leb_u32, LebError};
+use super::wasm_decoder_leb::{read_leb_i33, LebError};
 use super::wasm_feature_sets::{
     WasmDetectedFeature, WasmDetectedFeatures, WasmEnabledFeature, WasmEnabledFeatures,
 };
@@ -33,7 +33,7 @@ use super::wasm_value_type::{
     K_REF_TYPE_KIND_SHIFT,
 };
 use super::wasm_value_type_reader::{
-    read_byte_at, ValueTypeReadError, ValueTypeReaderOptions,
+    read_byte_at, read_u32_at, ValueTypeReadError, ValueTypeReaderOptions,
 };
 
 /// Читает знаковый LEB33 по позиции; выход — значение и длина.
@@ -42,19 +42,6 @@ fn read_i33_at(bytes: &[u8], position: usize) -> Result<(i64, u32), ValueTypeRea
         .get(position..)
         .ok_or(ValueTypeReadError::ReachedEnd)?;
     match read_leb_i33(slice) {
-        Ok(result) => Ok((result.value, result.length)),
-        Err(LebError::ReachedEnd) => Err(ValueTypeReadError::ReachedEnd),
-        Err(error) => Err(ValueTypeReadError::Leb(error)),
-    }
-}
-
-
-/// Читает беззнаковый LEB32 по позиции; выход — значение и длина.
-fn read_u32_at(bytes: &[u8], position: usize) -> Result<(u32, u32), ValueTypeReadError> {
-    let slice = bytes
-        .get(position..)
-        .ok_or(ValueTypeReadError::ReachedEnd)?;
-    match read_leb_u32(slice) {
         Ok(result) => Ok((result.value, result.length)),
         Err(LebError::ReachedEnd) => Err(ValueTypeReadError::ReachedEnd),
         Err(error) => Err(ValueTypeReadError::Leb(error)),
