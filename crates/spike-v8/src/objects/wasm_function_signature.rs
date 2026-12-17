@@ -10,6 +10,7 @@
 //! Безопасности: unsafe нет.
 
 
+use super::wasm_canonical_value_type::CanonicalValueType;
 use super::wasm_value_type::ValueType;
 use crate::base::hashing::{hash32, Hasher, V8Hash};
 
@@ -20,19 +21,29 @@ impl V8Hash for ValueType {
     }
 }
 
+impl V8Hash for CanonicalValueType {
+    /// Хеш канонического типа по сырому 32-битному полю.
+    fn v8_hash(&self) -> usize {
+        hash32(self.value_type().bits()) as usize
+    }
+}
+
 /// Построитель сигнатуры (SignatureBuilder эталона): буфер на число
 /// возвратов и параметров, курсоры заполнения.
 #[derive(Debug, Clone)]
-pub struct SignatureBuilder {
+pub struct SignatureBuilderOf<T> {
     return_count: usize,
     parameter_count: usize,
-    returns: Vec<Option<ValueType>>,
-    parameters: Vec<Option<ValueType>>,
+    returns: Vec<Option<T>>,
+    parameters: Vec<Option<T>>,
     rcursor: usize,
     pcursor: usize,
 }
 
-impl SignatureBuilder {
+/// Построитель сигнатуры wasm-функции.
+pub type SignatureBuilder = SignatureBuilderOf<ValueType>;
+
+impl<T: Copy> SignatureBuilderOf<T> {
     /// Создаёт буфер под заданное число возвратов и параметров.
     pub fn new(return_count: usize, parameter_count: usize) -> Self {
         Self {
@@ -46,37 +57,55 @@ impl SignatureBuilder {
     }
 
     /// Добавляет возврат в текущую позицию (DCHECK курсора как assert).
-    pub fn add_return(&mut self, value: ValueType) {
-        assert!(self.rcursor < self.return_count, "SignatureBuilder: возврат в пределах");
+    pub fn add_return(&mut self, value: T) {
+        assert!(
+            self.rcursor < self.return_count,
+            "SignatureBuilder: возврат в пределах"
+        );
         self.returns[self.rcursor] = Some(value);
         self.rcursor += 1;
     }
 
     /// Добавляет возврат по индексу, продвигая курсор до максимума.
-    pub fn add_return_at(&mut self, index: usize, value: ValueType) {
-        assert!(index < self.return_count, "SignatureBuilder: индекс возврата в пределах");
+    pub fn add_return_at(&mut self, index: usize, value: T) {
+        assert!(
+            index < self.return_count,
+            "SignatureBuilder: индекс возврата в пределах"
+        );
         self.returns[index] = Some(value);
         self.rcursor = self.rcursor.max(index + 1);
     }
 
     /// Добавляет параметр в текущую позицию.
-    pub fn add_param(&mut self, value: ValueType) {
-        assert!(self.pcursor < self.parameter_count, "SignatureBuilder: параметр в пределах");
+    pub fn add_param(&mut self, value: T) {
+        assert!(
+            self.pcursor < self.parameter_count,
+            "SignatureBuilder: параметр в пределах"
+        );
         self.parameters[self.pcursor] = Some(value);
         self.pcursor += 1;
     }
 
     /// Добавляет параметр по индексу, продвигая курсор до максимума.
-    pub fn add_param_at(&mut self, index: usize, value: ValueType) {
-        assert!(index < self.parameter_count, "SignatureBuilder: индекс параметра в пределах");
+    pub fn add_param_at(&mut self, index: usize, value: T) {
+        assert!(
+            index < self.parameter_count,
+            "SignatureBuilder: индекс параметра в пределах"
+        );
         self.parameters[index] = Some(value);
         self.pcursor = self.pcursor.max(index + 1);
     }
 
     /// Завершает построение: все позиции заполнены (DCHECK эталона).
-    pub fn get(self) -> FunctionSignature {
-        assert_eq!(self.rcursor, self.return_count, "SignatureBuilder: все возвраты заданы");
-        assert_eq!(self.pcursor, self.parameter_count, "SignatureBuilder: все параметры заданы");
+    pub fn get(self) -> SignatureOf<T> {
+        assert_eq!(
+            self.rcursor, self.return_count,
+            "SignatureBuilder: все возвраты заданы"
+        );
+        assert_eq!(
+            self.pcursor, self.parameter_count,
+            "SignatureBuilder: все параметры заданы"
+        );
         let mut reps = Vec::with_capacity(self.return_count + self.parameter_count);
         for value in self.returns {
             reps.push(value.expect("SignatureBuilder: возврат заполнен"));
@@ -84,21 +113,27 @@ impl SignatureBuilder {
         for value in self.parameters {
             reps.push(value.expect("SignatureBuilder: параметр заполнен"));
         }
-        FunctionSignature::new(self.return_count, self.parameter_count, reps)
+        SignatureOf::new(self.return_count, self.parameter_count, reps)
     }
 }
 
-/// Сигнатура функции wasm: возвраты затем параметры в одном векторе.
+/// Сигнатура: возвраты затем параметры в одном векторе (Signature<T>
+/// эталона).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FunctionSignature {
+pub struct SignatureOf<T> {
     return_count: usize,
     parameter_count: usize,
-    reps: Vec<ValueType>,
+    reps: Vec<T>,
 }
 
-impl FunctionSignature {
+/// Сигнатура wasm-функции (FunctionSig).
+pub type FunctionSignature = SignatureOf<ValueType>;
+/// Каноническая сигнатура (CanonicalSig).
+pub type CanonicalSignature = SignatureOf<CanonicalValueType>;
+
+impl<T: Copy> SignatureOf<T> {
     /// Конструктор с DCHECK длины reps (число возвратов и параметров).
-    pub fn new(return_count: usize, parameter_count: usize, reps: Vec<ValueType>) -> Self {
+    pub fn new(return_count: usize, parameter_count: usize, reps: Vec<T>) -> Self {
         assert_eq!(
             reps.len(),
             return_count + parameter_count,
@@ -112,8 +147,8 @@ impl FunctionSignature {
     }
 
     /// Строит сигнатуру из списков возвратов и параметров (Build эталона).
-    pub fn build(returns: &[ValueType], parameters: &[ValueType]) -> Self {
-        let mut builder = SignatureBuilder::new(returns.len(), parameters.len());
+    pub fn build(returns: &[T], parameters: &[T]) -> Self {
+        let mut builder = SignatureBuilderOf::new(returns.len(), parameters.len());
         for value in returns {
             builder.add_return(*value);
         }
@@ -134,37 +169,47 @@ impl FunctionSignature {
     }
 
     /// Параметр по индексу (SBXCHECK границ как assert).
-    pub fn get_param(&self, index: usize) -> ValueType {
-        assert!(index < self.parameter_count, "Signature: параметр в пределах");
+    pub fn get_param(&self, index: usize) -> T {
+        assert!(
+            index < self.parameter_count,
+            "Signature: параметр в пределах"
+        );
         self.reps[self.return_count + index]
     }
 
     /// Возврат по индексу (SBXCHECK границ как assert).
-    pub fn get_return(&self, index: usize) -> ValueType {
+    pub fn get_return(&self, index: usize) -> T {
         assert!(index < self.return_count, "Signature: возврат в пределах");
         self.reps[index]
     }
 
-    /// Есть ли элемент среди reps.
-    pub fn contains(&self, element: ValueType) -> bool {
-        self.all().contains(&element)
-    }
-
     /// Параметры срезом.
-    pub fn parameters(&self) -> &[ValueType] {
+    pub fn parameters(&self) -> &[T] {
         &self.reps[self.return_count..]
     }
 
     /// Возвраты срезом.
-    pub fn returns(&self) -> &[ValueType] {
+    pub fn returns(&self) -> &[T] {
         &self.reps[..self.return_count]
     }
 
+}
+
+impl<T> SignatureOf<T> {
     /// Все reps: возвраты затем параметры.
-    pub fn all(&self) -> &[ValueType] {
+    pub fn all(&self) -> &[T] {
         &self.reps
     }
+}
 
+impl<T: PartialEq> SignatureOf<T> {
+    /// Есть ли элемент среди reps.
+    pub fn contains(&self, element: T) -> bool {
+        self.all().contains(&element)
+    }
+}
+
+impl<T: V8Hash> SignatureOf<T> {
     /// hash_value эталона: хеш по числу параметров и всем reps.
     pub fn hash_value(&self) -> usize {
         let mut hasher = Hasher::new();
@@ -287,6 +332,28 @@ mod tests {
         let mut builder = SignatureBuilder::new(1, 0);
         builder.add_return(i32());
         builder.add_return(i32());
+    }
+
+    /// Каноническая сигнатура: та же Signature<T> с CanonicalValueType.
+    #[test]
+    fn canonical_signature() {
+        use super::super::wasm_canonical_value_type::CanonicalValueType;
+        use super::super::wasm_module_primitives::CanonicalTypeIndex;
+        use super::super::wasm_value_type::{RefTypeKind, SharedFlag};
+        let any_ref = CanonicalValueType::ref_null(
+            CanonicalTypeIndex::from_index(2),
+            SharedFlag::Unshared,
+            RefTypeKind::Other,
+        );
+        let signature = CanonicalSignature::new(0, 1, vec![any_ref]);
+        assert_eq!(signature.return_count(), 0);
+        assert_eq!(signature.parameter_count(), 1);
+        assert_eq!(signature.get_param(0), any_ref);
+        assert_eq!(signature.parameters(), &[any_ref]);
+        let mut builder = SignatureBuilderOf::<CanonicalValueType>::new(0, 1);
+        builder.add_param(any_ref);
+        assert_eq!(builder.get(), signature);
+        let _hash = signature.hash_value();
     }
 
     /// Проверяет DCHECK числа reps конструктора.
