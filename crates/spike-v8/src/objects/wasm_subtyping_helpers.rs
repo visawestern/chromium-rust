@@ -1,9 +1,9 @@
 //! Вспомогательные чистые функции `wasm-subtyping.cc` эталона R0:
-//! эквивалентность индексов, приведение типа к StandardType и проверка
-//! generic-подтипа индексированных типов.
+//! эквивалентность индексов, приведение к StandardType, родовой вид,
+//! точность объединения и проверка generic-подтипа индексированных типов.
 //!
-//! Вход: модуль с каноническими индексами или ValueType.
-//! Выход: булево значение либо StandardType.
+//! Вход: модуль с каноническими индексами, StandardType или ValueType.
+//! Выход: булево значение, StandardType, GenericKind или Exactness.
 //! Зависимости: [`super::wasm_module`], [`super::wasm_module_primitives`],
 //! [`super::wasm_standard_type`],
 //! [`super::wasm_value_type`], [`super::wasm_value_type_encoding`].
@@ -73,10 +73,10 @@ pub fn to_generic_kind(type_of: StandardType) -> GenericKind {
 
 /// Точность объединения двух типов (UnionExactness эталона).
 ///
-/// Вход: модуль и два ValueType. Выход: Exact, если оба exact с эквивалентным
-/// индексом или exact совместим с none-видом; иначе Inexact (kAnySubtype).
-/// Зависимости: [`equivalent_indices`], [`is_none_type_of`].
-/// Побочных эффектов нет.
+/// Вход: модуль и два ссылочных ValueType. Выход: Exact, если оба exact с
+/// эквивалентным индексом или exact совместим с none-видом; иначе Inexact
+/// (kAnySubtype). Зависимости: [`equivalent_indices`], [`is_none_type_of`].
+/// Побочные эффекты: паникует на числовом типе (assert в is_none_type_of).
 pub fn union_exactness(module: &WasmModule, type1: ValueType, type2: ValueType) -> Exactness {
     if type1.is_exact() {
         if type2.is_exact() {
@@ -222,18 +222,35 @@ mod tests {
     /// ToGenericKind: каждый родовой StandardType даёт свой GenericKind.
     #[test]
     fn generic_kinds() {
-        assert_eq!(to_generic_kind(StandardType::K_VOID), GenericKind::K_VOID);
-        assert_eq!(to_generic_kind(StandardType::K_ANY), GenericKind::K_ANY);
-        assert_eq!(to_generic_kind(StandardType::K_STRUCT), GenericKind::K_STRUCT);
-        assert_eq!(to_generic_kind(StandardType::K_ARRAY), GenericKind::K_ARRAY);
-        assert_eq!(to_generic_kind(StandardType::K_FUNC), GenericKind::K_FUNC);
-        assert_eq!(to_generic_kind(StandardType::K_EXN), GenericKind::K_EXN);
-        assert_eq!(to_generic_kind(StandardType::K_STRING), GenericKind::K_STRING);
-        assert_eq!(
-            to_generic_kind(StandardType::K_STRING_VIEW_WTF8),
-            GenericKind::K_STRING_VIEW_WTF8
-        );
-        assert_eq!(to_generic_kind(StandardType::K_CONT), GenericKind::K_CONT);
+        let cases = [
+            (StandardType::K_VOID, GenericKind::K_VOID),
+            (StandardType::K_TOP, GenericKind::K_TOP),
+            (StandardType::K_BOTTOM, GenericKind::K_BOTTOM),
+            (StandardType::K_EXTERN_STRING, GenericKind::K_EXTERN_STRING),
+            (StandardType::K_NO_CONT, GenericKind::K_NO_CONT),
+            (StandardType::K_NO_EXN, GenericKind::K_NO_EXN),
+            (StandardType::K_NO_EXTERN, GenericKind::K_NO_EXTERN),
+            (StandardType::K_NO_FUNC, GenericKind::K_NO_FUNC),
+            (StandardType::K_NO_WAITQUEUE, GenericKind::K_NO_WAITQUEUE),
+            (StandardType::K_NONE, GenericKind::K_NONE),
+            (StandardType::K_FUNC, GenericKind::K_FUNC),
+            (StandardType::K_ANY, GenericKind::K_ANY),
+            (StandardType::K_EXTERN, GenericKind::K_EXTERN),
+            (StandardType::K_EXN, GenericKind::K_EXN),
+            (StandardType::K_CONT, GenericKind::K_CONT),
+            (StandardType::K_WAITQUEUE, GenericKind::K_WAITQUEUE),
+            (StandardType::K_EQ, GenericKind::K_EQ),
+            (StandardType::K_I31, GenericKind::K_I31),
+            (StandardType::K_STRUCT, GenericKind::K_STRUCT),
+            (StandardType::K_ARRAY, GenericKind::K_ARRAY),
+            (StandardType::K_STRING, GenericKind::K_STRING),
+            (StandardType::K_STRING_VIEW_WTF8, GenericKind::K_STRING_VIEW_WTF8),
+            (StandardType::K_STRING_VIEW_WTF16, GenericKind::K_STRING_VIEW_WTF16),
+            (StandardType::K_STRING_VIEW_ITER, GenericKind::K_STRING_VIEW_ITER),
+        ];
+        for (standard, generic) in cases {
+            assert_eq!(to_generic_kind(standard), generic);
+        }
     }
 
     /// Числовой StandardType не имеет GenericKind (DCHECK эталона).
@@ -286,6 +303,7 @@ mod tests {
         assert_eq!(union_exactness(&module, exact0, none), Exactness::Exact);
         assert_eq!(union_exactness(&module, none, exact2), Exactness::Exact);
         assert_eq!(union_exactness(&module, exact0, plain), Exactness::Inexact);
+        assert_eq!(union_exactness(&module, plain, exact0), Exactness::Inexact);
         assert_eq!(union_exactness(&module, plain, plain), Exactness::Inexact);
     }
 

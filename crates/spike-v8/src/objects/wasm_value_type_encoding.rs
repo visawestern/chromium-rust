@@ -12,9 +12,35 @@
 
 use super::wasm_constants::{
     K_F16_CODE, K_F32_CODE, K_F64_CODE, K_I16_CODE, K_I32_CODE, K_I64_CODE, K_I8_CODE,
-    K_S128_CODE,
+    K_REF_CODE, K_REF_NULL_CODE, K_S128_CODE,
 };
+use super::wasm_heap_type::value_type_code_generic_of;
 use super::wasm_value_type::{GenericKind, NumericKind, SharedFlag, ValueType};
+
+/// Код первого байта кодировки типа (value_type_code эталона):
+/// numeric, ссылка с нужным heap-типом (ref/ref null) или родовой код.
+///
+/// Вход: ValueType. Выход: байт кодировки. Зависимости:
+/// [`value_type_code_numeric_of`], [`encoding_needs_heap_type_of`],
+/// [`value_type_code_generic_of`]. Побочные эффекты: нет; паникует на
+/// индексированном типе без heap-типа (DCHECK эталона).
+pub fn value_type_code_of(type_of: ValueType) -> u8 {
+    if type_of.is_numeric() {
+        return value_type_code_numeric_of(type_of);
+    }
+    if type_of.is_ref() && encoding_needs_heap_type_of(type_of) {
+        return if type_of.is_nullable() {
+            K_REF_NULL_CODE
+        } else {
+            K_REF_CODE
+        };
+    }
+    assert!(
+        !type_of.has_index(),
+        "value_type_code: индексированный тип требует heap-тип"
+    );
+    value_type_code_generic_of(type_of)
+}
 
 /// Является ли вид null-видом (IsNullKind эталона).
 pub fn is_null_kind(kind: GenericKind) -> bool {
@@ -82,15 +108,40 @@ pub fn value_type_code_numeric_of(type_of: ValueType) -> u8 {
 
 #[cfg(test)]
 mod tests {
+    use super::super::wasm_canonical_value_type::CanonicalValueType;
     use super::super::wasm_constants::{
-        K_F16_CODE, K_F32_CODE, K_F64_CODE, K_I16_CODE, K_I32_CODE, K_I64_CODE, K_I8_CODE,
-        K_S128_CODE,
+        K_F16_CODE, K_F32_CODE, K_F64_CODE, K_FUNC_REF_CODE, K_I16_CODE, K_I32_CODE,
+        K_I64_CODE, K_I8_CODE, K_REF_CODE, K_REF_NULL_CODE, K_S128_CODE,
     };
+    use super::super::wasm_heap_type::heap_type_from_code_of;
+    use super::super::wasm_module_primitives::CanonicalTypeIndex;
     use super::super::wasm_value_type::{
-        GenericKind, Nullability, NumericKind, SharedFlag, ValueType, K_IS_EXACT_MASK,
-        K_TYPE_KIND_MASK,
+        GenericKind, Nullability, NumericKind, RefTypeKind, SharedFlag, ValueType,
+        K_IS_EXACT_MASK, K_TYPE_KIND_MASK,
     };
     use super::super::wasm_value_type_encoding::*;
+
+    /// Код значения: numeric, абстрактная и индексированная ссылки.
+    #[test]
+    fn value_type_codes() {
+        assert_eq!(value_type_code_of(ValueType::primitive(NumericKind::K_I32)), K_I32_CODE);
+        let func = heap_type_from_code_of(K_FUNC_REF_CODE, SharedFlag::Unshared);
+        assert_eq!(value_type_code_of(func), K_FUNC_REF_CODE);
+        let nullable = CanonicalValueType::ref_null(
+            CanonicalTypeIndex::from_index(0),
+            SharedFlag::Unshared,
+            RefTypeKind::Struct,
+        )
+        .value_type();
+        assert_eq!(value_type_code_of(nullable), K_REF_NULL_CODE);
+        let non_null = CanonicalValueType::ref_(
+            CanonicalTypeIndex::from_index(0),
+            SharedFlag::Unshared,
+            RefTypeKind::Struct,
+        )
+        .value_type();
+        assert_eq!(value_type_code_of(non_null), K_REF_CODE);
+    }
 
     /// Числовые типы: код значения, отсутствие heap/shared/exact и none.
     #[test]
