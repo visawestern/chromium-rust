@@ -246,6 +246,7 @@ pub mod wasm_adaptive_map;
 pub mod wasm_value;
 pub mod wasm_heap_type;
 pub mod wasm_init_expr;
+pub mod wasm_module_helpers;
 pub mod wasm_value_type_valid;
 pub mod wasm_value_type_name;
 pub mod js_array_buffer_view;
