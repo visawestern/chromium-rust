@@ -137,6 +137,35 @@ impl LebInt for i64 {
     }
 }
 
+/// 33-битное знаковое значение LEB (IntType i64 с size_in_bits = 33).
+#[derive(Clone, Copy)]
+struct Int33(i64);
+
+impl LebInt for Int33 {
+    /// Разрядность 33.
+    const SIZE_IN_BITS: u32 = 33;
+    /// Тип знаковый.
+    const IS_SIGNED: bool = true;
+
+    /// Ноль.
+    fn zero() -> Self {
+        Self(0)
+    }
+
+    /// Побитное ИЛИ цифры.
+    fn or_shift(self, b: u8, shift: u32) -> Self {
+        Self((self.0 as u64 | (u64::from(b & 0x7f) << shift)) as i64)
+    }
+
+    /// Расширение знака из 33-битного поля после сдвига.
+    fn sign_extend(self, left_shift: u32) -> Self {
+        let shifted = ((self.0 as u64) << left_shift) as i64;
+        // Знак 33-битного значения живёт в бите 32.
+        let sign_extended = (shifted << 31) >> 31;
+        Self(sign_extended >> left_shift)
+    }
+}
+
 /// Общее ядро read_leb эталона: по байту на разряд, проверка длины,
 /// лишних битов последнего байта и расширение знака.
 fn read_leb_of<T: LebInt>(bytes: &[u8]) -> Result<LebResult<T>, LebError> {
@@ -197,6 +226,15 @@ pub fn read_leb_u32(bytes: &[u8]) -> Result<LebResult<u32>, LebError> {
 /// Читает знаковый LEB32.
 pub fn read_leb_i32(bytes: &[u8]) -> Result<LebResult<i32>, LebError> {
     read_leb_of(bytes)
+}
+
+/// Читает знаковый LEB33 (heap type эталона).
+pub fn read_leb_i33(bytes: &[u8]) -> Result<LebResult<i64>, LebError> {
+    let result = read_leb_of::<Int33>(bytes)?;
+    Ok(LebResult {
+        value: result.value.0,
+        length: result.length,
+    })
 }
 
 /// Читает беззнаковый LEB64.
@@ -311,6 +349,40 @@ mod tests {
             })
         );
         assert_eq!(read_leb_i64(&[0x7F]), Ok(LebResult { value: -1, length: 1 }));
+    }
+
+    /// Проверяет знаковый LEB33: границы 33-битного диапазона.
+    #[test]
+    fn reads_i33() {
+        assert_eq!(read_leb_i33(&[0x00]), Ok(LebResult { value: 0, length: 1 }));
+        assert_eq!(read_leb_i33(&[0x7F]), Ok(LebResult { value: -1, length: 1 }));
+        assert_eq!(read_leb_i33(&[0x40]), Ok(LebResult { value: -64, length: 1 }));
+        assert_eq!(
+            read_leb_i33(&[0xBF, 0x7F]),
+            Ok(LebResult {
+                value: -65,
+                length: 2
+            })
+        );
+        assert_eq!(
+            read_leb_i33(&[0xFF, 0xFF, 0xFF, 0xFF, 0x0F]),
+            Ok(LebResult {
+                value: (1i64 << 32) - 1,
+                length: 5
+            })
+        );
+        assert_eq!(
+            read_leb_i33(&[0x80, 0x80, 0x80, 0x80, 0x70]),
+            Ok(LebResult {
+                value: -(1i64 << 32),
+                length: 5
+            })
+        );
+        assert_eq!(read_leb_i33(&[0x80]), Err(LebError::ReachedEnd));
+        assert_eq!(
+            read_leb_i33(&[0x80, 0x80, 0x80, 0x80, 0x80]),
+            Err(LebError::LengthOverflow)
+        );
     }
 
     /// Проверяет круговой обход с записывающим LEBHelper раунда 317.
