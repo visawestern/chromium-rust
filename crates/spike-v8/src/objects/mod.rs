@@ -261,6 +261,7 @@ pub mod wasm_section_header;
 pub mod wasm_section_iterator;
 pub mod wasm_global_offsets;
 pub mod wasm_module_count_checks;
+pub mod wasm_function_names;
 pub mod wasm_value_type_valid;
 pub mod wasm_value_type_name;
 pub mod js_array_buffer_view;
