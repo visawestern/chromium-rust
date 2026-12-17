@@ -243,6 +243,7 @@ pub mod wasm_constant_expression;
 pub mod wasm_module_entities;
 pub mod wasm_segments;
 pub mod wasm_adaptive_map;
+pub mod wasm_value;
 pub mod js_array_buffer_view;
 pub mod transition_array_grow;
 pub mod class_boilerplate;
