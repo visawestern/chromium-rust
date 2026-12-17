@@ -50,6 +50,17 @@ pub enum CompilationEvent {
     FailedCompilation,
 }
 
+/// Callback события компиляции (CompilationEventCallback эталона).
+pub trait CompilationEventCallback {
+    /// Вызывается событием.
+    fn call(&mut self, event: CompilationEvent);
+
+    /// Освобождать ли callback после финального события (по умолчанию да).
+    fn release_after_final_event(&self) -> ReleaseAfterFinalEvent {
+        ReleaseAfterFinalEvent::ReleaseAfterFinalEvent
+    }
+}
+
 /// Освобождать ли callback после финального события
 /// (ReleaseAfterFinalEvent эталона).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,6 +113,52 @@ mod tests {
         let data = [0u8; 4];
         let wire = ModuleWireBytes::new(&data);
         let _ = wire.get_code(WireBytesRef::new(3, 2));
+    }
+
+    /// Callback, собирающий события; политика по умолчанию.
+    struct Collector(Vec<CompilationEvent>);
+
+    impl CompilationEventCallback for Collector {
+        /// Запоминает событие.
+        fn call(&mut self, event: CompilationEvent) {
+            self.0.push(event);
+        }
+    }
+
+    /// Callback, который остаётся после финального события.
+    struct Keeper;
+
+    impl CompilationEventCallback for Keeper {
+        /// Ничего не делает.
+        fn call(&mut self, _event: CompilationEvent) {}
+
+        /// Просит сохранить callback.
+        fn release_after_final_event(&self) -> ReleaseAfterFinalEvent {
+            ReleaseAfterFinalEvent::KeepAfterFinalEvent
+        }
+    }
+
+    /// Проверяет вызовы callback и политику освобождения.
+    #[test]
+    fn callbacks() {
+        let mut collector = Collector(Vec::new());
+        collector.call(CompilationEvent::FinishedCompilationChunk);
+        collector.call(CompilationEvent::FailedCompilation);
+        assert_eq!(
+            collector.0,
+            vec![
+                CompilationEvent::FinishedCompilationChunk,
+                CompilationEvent::FailedCompilation
+            ]
+        );
+        assert_eq!(
+            collector.release_after_final_event(),
+            ReleaseAfterFinalEvent::ReleaseAfterFinalEvent
+        );
+        assert_eq!(
+            Keeper.release_after_final_event(),
+            ReleaseAfterFinalEvent::KeepAfterFinalEvent
+        );
     }
 
     /// События и политика освобождения различаются.
