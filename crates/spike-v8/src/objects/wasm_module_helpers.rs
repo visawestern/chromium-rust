@@ -5,8 +5,8 @@
 //! Выход: структуры данных и равенство цели вызова.
 //! Зависимости: [`super::wasm_module_primitives`].
 //! Побочные эффекты: нет.
-//! Печать имени функции (ostream) остаётся вызывающему слою;
-//! WasmName моделируется байтовым срезом.
+//! Печать имени функции реализована через Display (ostream эталона);
+//! WasmName моделируется байтовым срезом UTF-8.
 //! Безопасности: unsafe нет.
 
 
@@ -67,6 +67,19 @@ pub struct WasmFunctionName<'a> {
     pub name: &'a [u8],
 }
 
+impl std::fmt::Display for WasmFunctionName<'_> {
+    /// Печатает #индекс, затем :имя или ? при пустом имени (operator<<
+    /// эталона). Имя обязано быть UTF-8 (требование wasm).
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "#{}", self.func_index)?;
+        if self.name.is_empty() {
+            return write!(formatter, "?");
+        }
+        let name = std::str::from_utf8(self.name).expect("WasmFunctionName: имя UTF-8");
+        write!(formatter, ":{name}")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::wasm_module_helpers::*;
@@ -114,6 +127,21 @@ mod tests {
                 call_frequency_percent: 80
             }
         );
+    }
+
+    /// Имя функции печатается как #индекс:байты или #индекс? без имени.
+    #[test]
+    fn function_name_display() {
+        let named = WasmFunctionName {
+            func_index: 2,
+            name: b"foo",
+        };
+        assert_eq!(format!("{named}"), "#2:foo");
+        let unnamed = WasmFunctionName {
+            func_index: 7,
+            name: b"",
+        };
+        assert_eq!(format!("{unnamed}"), "#7?");
     }
 
     /// Проверяет имя функции: индекс и байты имени.

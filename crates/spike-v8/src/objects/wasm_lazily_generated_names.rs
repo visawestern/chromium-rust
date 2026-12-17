@@ -12,7 +12,6 @@
 //! секции имён нет).
 //! Безопасности: unsafe нет.
 
-
 use super::wasm_adaptive_map::AdaptiveMap;
 use super::wasm_function_names::decode_function_names;
 use super::wasm_module_primitives::WireBytesRef;

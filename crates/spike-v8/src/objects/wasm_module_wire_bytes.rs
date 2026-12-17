@@ -4,15 +4,15 @@
 //! Вход: байты модуля или их диапазон.
 //! Выход: срез байтов, длина, проверка границ, имена и байты функции.
 //! Зависимости: [`super::wasm_module_primitives`],
-//! [`super::wasm_module_entities`].
-//! Побочные эффекты: нет.
-//! start()/end() эталона моделируются границами среза module_bytes;
-//! имена функций через lazily generated names остаются вызывающему.
+//! [`super::wasm_module_entities`], [`super::wasm_module`].
+//! Побочные эффекты: GetNameOrNull(int, module) при первом вызове разбирает
+//! секцию имён и меняет ленивые имена модуля.
+//! start()/end() эталона моделируются границами среза module_bytes; WasmName
+//! моделируется байтовым срезом.
 //! Безопасности: unsafe нет.
 
 use super::wasm_module_entities::WasmFunction;
 use super::wasm_module_primitives::WireBytesRef;
-
 
 /// Обёртка над wire-байтами модуля (ModuleWireBytes эталона).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
