@@ -143,6 +143,67 @@ pub const WASM_NON_FLAG_FEATURES: &[WasmDetectedFeature] = &[
     WasmDetectedFeature::GcAllocation,
 ];
 
+/// Имя флаговой возможности (name(WasmEnabledFeature) эталона).
+pub const fn enabled_feature_name_of(feature: WasmEnabledFeature) -> &'static str {
+    match feature {
+        WasmEnabledFeature::InstructionTracing => "instruction_tracing",
+        WasmEnabledFeature::Shared => "shared",
+        WasmEnabledFeature::Fp16 => "fp16",
+        WasmEnabledFeature::MemoryControl => "memory_control",
+        WasmEnabledFeature::Wasmfx => "wasmfx",
+        WasmEnabledFeature::CompilationHints => "compilation_hints",
+        WasmEnabledFeature::GrowableStacks => "growable_stacks",
+        WasmEnabledFeature::CompactImports => "compact_imports",
+        WasmEnabledFeature::Stringref => "stringref",
+        WasmEnabledFeature::ImportedStringsUtf8 => "imported_strings_utf8",
+        WasmEnabledFeature::AcquireRelease => "acquire_release",
+        WasmEnabledFeature::CustomDescriptors => "custom_descriptors",
+        WasmEnabledFeature::WideArithmetic => "wide_arithmetic",
+        WasmEnabledFeature::LegacyEh => "legacy_eh",
+    }
+}
+
+/// Имя обнаруженной возможности (name(WasmDetectedFeature) эталона).
+pub const fn detected_feature_name_of(feature: WasmDetectedFeature) -> &'static str {
+    match feature {
+        WasmDetectedFeature::InstructionTracing => "instruction_tracing",
+        WasmDetectedFeature::Shared => "shared",
+        WasmDetectedFeature::Fp16 => "fp16",
+        WasmDetectedFeature::MemoryControl => "memory_control",
+        WasmDetectedFeature::Wasmfx => "wasmfx",
+        WasmDetectedFeature::CompilationHints => "compilation_hints",
+        WasmDetectedFeature::GrowableStacks => "growable_stacks",
+        WasmDetectedFeature::CompactImports => "compact_imports",
+        WasmDetectedFeature::Stringref => "stringref",
+        WasmDetectedFeature::ImportedStringsUtf8 => "imported_strings_utf8",
+        WasmDetectedFeature::AcquireRelease => "acquire_release",
+        WasmDetectedFeature::CustomDescriptors => "custom_descriptors",
+        WasmDetectedFeature::WideArithmetic => "wide_arithmetic",
+        WasmDetectedFeature::LegacyEh => "legacy_eh",
+        WasmDetectedFeature::SharedMemory => "shared_memory",
+        WasmDetectedFeature::Reftypes => "reftypes",
+        WasmDetectedFeature::Simd => "simd",
+        WasmDetectedFeature::Threads => "threads",
+        WasmDetectedFeature::ReturnCall => "return_call",
+        WasmDetectedFeature::ExtendedConst => "extended_const",
+        WasmDetectedFeature::RelaxedSimd => "relaxed_simd",
+        WasmDetectedFeature::Gc => "gc",
+        WasmDetectedFeature::ImportedStrings => "imported_strings",
+        WasmDetectedFeature::TypedFuncref => "typed_funcref",
+        WasmDetectedFeature::MultiMemory => "multi_memory",
+        WasmDetectedFeature::MultiValue => "multi_value",
+        WasmDetectedFeature::Memory64 => "memory64",
+        WasmDetectedFeature::BulkMemory => "bulk_memory",
+        WasmDetectedFeature::MutableGlobals => "mutable_globals",
+        WasmDetectedFeature::NonTrappingFloatToInt => "non_trapping_float_to_int",
+        WasmDetectedFeature::SignExtensionOps => "sign_extension_ops",
+        WasmDetectedFeature::Jspi => "jspi",
+        WasmDetectedFeature::Exnref => "exnref",
+        WasmDetectedFeature::BranchHinting => "branch_hinting",
+        WasmDetectedFeature::GcAllocation => "gc_allocation",
+    }
+}
+
 /// Все флаговые возможности (WasmEnabledFeatures::All эталона).
 pub fn all_enabled_features() -> WasmEnabledFeatures {
     EnumSet::from_elements(WASM_ENABLED_FEATURES)
@@ -191,6 +252,29 @@ mod tests {
         assert!(set.contains(WasmDetectedFeature::Gc));
         set.remove(WasmDetectedFeature::Gc);
         assert!(!set.contains(WasmDetectedFeature::Gc));
+    }
+
+    /// Проверяет имена возможностей: все непустые и уникальные.
+    #[test]
+    fn feature_names() {
+        let enabled: Vec<&str> = WASM_ENABLED_FEATURES
+            .iter()
+            .map(|feature| enabled_feature_name_of(*feature))
+            .collect();
+        assert_eq!(enabled.len(), 14);
+        assert_eq!(enabled[0], "instruction_tracing");
+        assert_eq!(enabled[13], "legacy_eh");
+        assert!(enabled.iter().all(|name| !name.is_empty()));
+        let mut detected: Vec<&str> = WASM_NON_FLAG_FEATURES
+            .iter()
+            .map(|feature| detected_feature_name_of(*feature))
+            .collect();
+        assert_eq!(detected[0], "shared_memory");
+        assert_eq!(detected[20], "gc_allocation");
+        detected.extend(enabled);
+        let unique: std::collections::BTreeSet<&str> = detected.iter().copied().collect();
+        assert_eq!(unique.len(), detected.len());
+        assert_eq!(detected.len(), 35);
     }
 
     /// Проверяет порядок индексов: 14 флаговых, затем 21 нефлаговая.
