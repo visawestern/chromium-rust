@@ -69,6 +69,75 @@ impl Default for WasmFunction {
     }
 }
 
+/// Статическое представление таблицы модуля (WasmTable эталона).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WasmTable {
+    /// Тип элемента.
+    pub type_of: ValueType,
+    /// Начальный размер.
+    pub initial_size: u32,
+    /// Объявленный максимум (во время выполнения ограничен 32 битами).
+    pub maximum_size: u64,
+    /// Задан ли максимум.
+    pub has_maximum_size: bool,
+    /// Тип адреса.
+    pub address_type: super::wasm_memory::AddressType,
+    /// Разделяемая ли таблица.
+    pub shared: SharedFlag,
+    /// Импортирована ли.
+    pub imported: bool,
+    /// Экспортирована ли.
+    pub exported: bool,
+    /// Начальное значение элемента.
+    pub initial_value: ConstantExpression,
+}
+
+impl WasmTable {
+    /// Значения по умолчанию полей эталона.
+    pub const fn default_fields() -> Self {
+        Self {
+            type_of: ValueType::from_bits(super::wasm_value_type::GenericKind::K_VOID.raw()),
+            initial_size: 0,
+            maximum_size: 0,
+            has_maximum_size: false,
+            address_type: super::wasm_memory::AddressType::I32,
+            shared: SharedFlag::Unshared,
+            imported: false,
+            exported: false,
+            initial_value: ConstantExpression::empty(),
+        }
+    }
+
+    /// 64-битная ли адресация таблицы (is_table64).
+    pub const fn is_table64(&self) -> bool {
+        matches!(self.address_type, super::wasm_memory::AddressType::I64)
+    }
+}
+
+impl Default for WasmTable {
+    /// Значения по умолчанию.
+    fn default() -> Self {
+        Self::default_fields()
+    }
+}
+
+/// Статическое представление тега (WasmTag эталона): сигнатура по индексу.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WasmTag {
+    /// Индекс сигнатуры в таблице сигнатур.
+    pub sig_index: ModuleTypeIndex,
+}
+
+impl WasmTag {
+    /// Сигнатура тега по таблице (ToFunctionSig эталона).
+    pub fn to_function_sig<'a>(
+        &self,
+        signatures: &'a [FunctionSignature],
+    ) -> Option<&'a FunctionSignature> {
+        signatures.get(self.sig_index.index() as usize)
+    }
+}
+
 /// Индекс глобальной переменной в буферах инстанса (union WasmGlobal
 /// эталона).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,6 +197,7 @@ mod tests {
     use super::super::wasm_constant_expression::ConstantExpression;
     use super::super::wasm_function_signature::FunctionSignature;
     use super::super::wasm_module_entities::*;
+    use super::super::wasm_memory::AddressType;
     use super::super::wasm_module_primitives::{ModuleTypeIndex, WireBytesRef};
     use super::super::wasm_value_type::{GenericKind, NumericKind, SharedFlag, ValueType};
 
@@ -162,6 +232,44 @@ mod tests {
             ..default_function
         };
         assert!(missing.signature_of(&signatures).is_none());
+    }
+
+    /// Проверяет поля таблицы модуля и предикат 64-битности.
+    #[test]
+    fn table_fields() {
+        let table = WasmTable::default_fields();
+        assert_eq!(table.type_of, ValueType::from_bits(GenericKind::K_VOID.raw()));
+        assert_eq!(table.initial_size, 0);
+        assert_eq!(table.maximum_size, 0);
+        assert!(!table.has_maximum_size);
+        assert_eq!(table.address_type, AddressType::I32);
+        assert_eq!(table.shared, SharedFlag::Unshared);
+        assert!(!table.imported);
+        assert!(!table.exported);
+        assert!(!table.initial_value.is_set());
+        assert!(!table.is_table64());
+        let table64 = WasmTable {
+            address_type: AddressType::I64,
+            has_maximum_size: true,
+            maximum_size: u64::from(u32::MAX) + 1,
+            ..table
+        };
+        assert!(table64.is_table64());
+        assert_eq!(table64.maximum_size, u64::from(u32::MAX) + 1);
+    }
+
+    /// Проверяет тег: разрешение сигнатуры по индексу и отсутствие.
+    #[test]
+    fn tag_fields() {
+        let signatures = [FunctionSignature::new(0, 1, vec![ValueType::primitive(NumericKind::K_I32)])];
+        let tag = WasmTag {
+            sig_index: ModuleTypeIndex::from_index(0),
+        };
+        assert_eq!(tag.to_function_sig(&signatures), Some(&signatures[0]));
+        let missing = WasmTag {
+            sig_index: ModuleTypeIndex::from_index(2),
+        };
+        assert_eq!(missing.to_function_sig(&signatures), None);
     }
 
     /// Проверяет поля глобальной переменной по умолчанию и индекс буфера.
