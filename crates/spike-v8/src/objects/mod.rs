@@ -272,6 +272,7 @@ pub mod wasm_canonical_value_type;
 pub mod wasm_type_descriptor_checks;
 pub mod wasm_limits;
 pub mod wasm_std_object_sizes;
+pub mod wasm_call_site_feedback;
 pub mod wasm_opcode_signature_table;
 pub mod wasm_value_type_valid;
 pub mod wasm_value_type_name;
