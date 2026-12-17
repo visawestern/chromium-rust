@@ -290,6 +290,29 @@ impl WasmModule {
             .unwrap_or_else(CanonicalTypeIndex::invalid)
     }
 
+    /// Оценка памяти модуля (EstimateStoredSize эталона): размер агрегата
+    /// (параметр, так как размеры структур порта отличаются) плюс содержимое
+    /// смоделированных векторов и карты приоритетов. Поля branch_hints,
+    /// instruction_frequencies, call_targets и inst_traces не смоделированы.
+    pub fn estimate_stored_size_of(&self, aggregate_size: usize) -> usize {
+        aggregate_size
+            + super::wasm_std_object_sizes::vector_content_size_of(&self.types)
+            + super::wasm_std_object_sizes::vector_content_size_of(
+                &self.isorecursive_canonical_type_ids,
+            )
+            + super::wasm_std_object_sizes::vector_content_size_of(&self.functions)
+            + super::wasm_std_object_sizes::vector_content_size_of(&self.globals)
+            + super::wasm_std_object_sizes::vector_content_size_of(&self.data_segments)
+            + super::wasm_std_object_sizes::vector_content_size_of(&self.tables)
+            + super::wasm_std_object_sizes::vector_content_size_of(&self.memories)
+            + super::wasm_std_object_sizes::vector_content_size_of(&self.import_table)
+            + super::wasm_std_object_sizes::vector_content_size_of(&self.export_table)
+            + super::wasm_std_object_sizes::vector_content_size_of(&self.tags)
+            + super::wasm_std_object_sizes::vector_content_size_of(&self.stringref_literals)
+            + super::wasm_std_object_sizes::vector_content_size_of(&self.elem_segments)
+            + super::wasm_std_object_sizes::map_content_size_of(&self.compilation_priorities)
+    }
+
     /// Хранилище сигнатур модуля.
     pub fn signature_storage(&self) -> &WasmModuleSignatureStorage {
         &self.signature_storage
@@ -414,6 +437,31 @@ mod tests {
     fn type_out_of_bounds_panics() {
         let module = WasmModule::new();
         let _ = module.type_of(ModuleTypeIndex::from_index(0));
+    }
+
+    /// Оценка памяти: размер агрегата плюс ёмкости векторов и карты.
+    #[test]
+    fn estimate_stored_size() {
+        let mut module = WasmModule::new();
+        assert_eq!(module.estimate_stored_size_of(100), 100);
+        module.functions = Vec::with_capacity(2);
+        module.functions.push(WasmFunction::default_fields());
+        let functions_size = 2 * std::mem::size_of::<WasmFunction>();
+        assert_eq!(module.estimate_stored_size_of(100), 100 + functions_size);
+        module.compilation_priorities.insert(
+            1,
+            CompilationPriority {
+                compilation_priority: 1,
+                optimization_priority: 2,
+            },
+        );
+        let map_size = std::mem::size_of::<u32>()
+            + std::mem::size_of::<CompilationPriority>()
+            + 2 * std::mem::size_of::<usize>();
+        assert_eq!(
+            module.estimate_stored_size_of(100),
+            100 + functions_size + map_size
+        );
     }
 
     /// Хранилище сигнатур модуля: пусто, выделение и устойчивый адрес.
