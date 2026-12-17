@@ -263,6 +263,7 @@ pub mod wasm_global_offsets;
 pub mod wasm_module_count_checks;
 pub mod wasm_function_names;
 pub mod wasm_opcode_signatures;
+pub mod wasm_module_functions;
 pub mod wasm_opcode_signature_table;
 pub mod wasm_value_type_valid;
 pub mod wasm_value_type_name;
