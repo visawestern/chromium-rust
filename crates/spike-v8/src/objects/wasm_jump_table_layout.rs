@@ -7,7 +7,8 @@
 //! Побочные эффекты: нет.
 //! Архитектурно-зависимые константы эталона передаются полями
 //! [`JumpTableLayout`]; выбор значений для конкретной архитектуры остаётся
-//! конфигурации сборки.
+//! конфигурации сборки. Покрыты основная таблица, дальняя таблица и таблица
+//! ленивой компиляции.
 //! Безопасности: unsafe нет.
 
 use super::wasm_module::WasmModule;
@@ -24,15 +25,19 @@ pub struct JumpTableLayout {
     pub slots_per_line: u32,
     /// Размер слота дальней таблицы.
     pub far_slot_size: u32,
+    /// Размер слота таблицы ленивой компиляции.
+    pub lazy_compile_slot_size: u32,
 }
 
 impl JumpTableLayout {
-    /// Раскладка из параметров; нули недопустимы (деления).
+    /// Раскладка из параметров; нули недопустимы (деления), а число слотов в
+    /// строке обязано равняться line_size / slot_size (static_assert эталона).
     pub const fn new(
         line_size: u32,
         slot_size: u32,
         slots_per_line: u32,
         far_slot_size: u32,
+        lazy_compile_slot_size: u32,
     ) -> Self {
         assert!(line_size > 0, "JumpTableLayout: line_size больше нуля");
         assert!(slot_size > 0, "JumpTableLayout: slot_size больше нуля");
@@ -41,14 +46,23 @@ impl JumpTableLayout {
             "JumpTableLayout: slots_per_line больше нуля"
         );
         assert!(
+            slots_per_line == line_size / slot_size,
+            "JumpTableLayout: slots_per_line = line_size / slot_size"
+        );
+        assert!(
             far_slot_size > 0,
             "JumpTableLayout: far_slot_size больше нуля"
+        );
+        assert!(
+            lazy_compile_slot_size > 0,
+            "JumpTableLayout: lazy_compile_slot_size больше нуля"
         );
         Self {
             line_size,
             slot_size,
             slots_per_line,
             far_slot_size,
+            lazy_compile_slot_size,
         }
     }
 
@@ -63,7 +77,9 @@ impl JumpTableLayout {
             line_offset.is_multiple_of(self.slot_size),
             "SlotOffsetToIndex: смещение кратно размеру слота"
         );
-        line_index * self.slots_per_line + line_offset / self.slot_size
+        line_index
+            .wrapping_mul(self.slots_per_line)
+            .wrapping_add(line_offset / self.slot_size)
     }
 
     /// Индекс слота → смещение в таблице (JumpSlotIndexToOffset).
@@ -73,7 +89,9 @@ impl JumpTableLayout {
     pub const fn jump_slot_index_to_offset(&self, slot_index: u32) -> u32 {
         let line_index = slot_index / self.slots_per_line;
         let line_offset = (slot_index % self.slots_per_line) * self.slot_size;
-        line_index * self.line_size + line_offset
+        line_index
+            .wrapping_mul(self.line_size)
+            .wrapping_add(line_offset)
     }
 
     /// Размер таблицы для числа слотов (SizeForNumberOfSlots).
@@ -81,7 +99,9 @@ impl JumpTableLayout {
     /// Вход: число слотов. Выход: размер с округлением вверх до строки.
     /// Зависимости: поля раскладки. Побочные эффекты: нет.
     pub const fn size_for_number_of_slots(&self, slot_count: u32) -> u32 {
-        slot_count.div_ceil(self.slots_per_line) * self.line_size
+        slot_count
+            .div_ceil(self.slots_per_line)
+            .wrapping_mul(self.line_size)
     }
 
     /// Индекс дальнего слота → смещение (FarJumpSlotIndexToOffset).
@@ -89,7 +109,7 @@ impl JumpTableLayout {
     /// Вход: индекс. Выход: смещение. Зависимости: far_slot_size.
     /// Побочные эффекты: нет.
     pub const fn far_jump_slot_index_to_offset(&self, slot_index: u32) -> u32 {
-        slot_index * self.far_slot_size
+        slot_index.wrapping_mul(self.far_slot_size)
     }
 
     /// Смещение дальнего слота → индекс (FarJumpSlotOffsetToIndex).
@@ -106,10 +126,33 @@ impl JumpTableLayout {
 
     /// Размер дальней таблицы (SizeForNumberOfFarJumpSlots).
     ///
-    /// Вход: число записей. Выход: размер. Зависимости: far_slot_size.
-    /// Побочные эффекты: нет.
-    pub const fn size_for_number_of_far_jump_slots(&self, num_entries: u32) -> u32 {
-        num_entries * self.far_slot_size
+    /// Вход: число runtime- и function-записей. Выход: размер. Зависимости:
+    /// far_slot_size. Побочные эффекты: нет.
+    pub const fn size_for_number_of_far_jump_slots(
+        &self,
+        num_runtime_slots: u32,
+        num_function_slots: u32,
+    ) -> u32 {
+        num_runtime_slots
+            .wrapping_add(num_function_slots)
+            .wrapping_mul(self.far_slot_size)
+    }
+
+    /// Индекс слота → смещение в таблице ленивой компиляции
+    /// (LazyCompileSlotIndexToOffset).
+    ///
+    /// Вход: индекс слота. Выход: смещение. Зависимости:
+    /// lazy_compile_slot_size. Побочные эффекты: нет.
+    pub const fn lazy_compile_slot_index_to_offset(&self, slot_index: u32) -> u32 {
+        slot_index.wrapping_mul(self.lazy_compile_slot_size)
+    }
+
+    /// Размер таблицы ленивой компиляции (SizeForNumberOfLazyFunctions).
+    ///
+    /// Вход: число функций. Выход: размер. Зависимости:
+    /// lazy_compile_slot_size. Побочные эффекты: нет.
+    pub const fn size_for_number_of_lazy_functions(&self, slot_count: u32) -> u32 {
+        slot_count.wrapping_mul(self.lazy_compile_slot_size)
     }
 }
 
@@ -118,11 +161,7 @@ impl JumpTableLayout {
 /// Вход: модуль, индекс функции и раскладка. Выход: смещение слота для
 /// объявленной функции. Зависимости: [`declared_function_index_of`],
 /// [`JumpTableLayout::jump_slot_index_to_offset`]. Побочные эффекты: нет.
-pub fn jump_table_offset(
-    module: &WasmModule,
-    func_index: u32,
-    layout: JumpTableLayout,
-) -> u32 {
+pub fn jump_table_offset(module: &WasmModule, func_index: u32, layout: JumpTableLayout) -> u32 {
     layout.jump_slot_index_to_offset(declared_function_index_of(
         module.num_imported_functions,
         module.num_declared_functions,
@@ -130,15 +169,15 @@ pub fn jump_table_offset(
     ))
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::super::wasm_jump_table_layout::*;
     use super::super::wasm_module::WasmModule;
 
-    /// Простая раскладка: 2 слота по 4 байта в строке 8 байт, дальний слот 16.
+    /// Простая раскладка: 2 слота по 4 байта в строке 8 байт, дальний слот
+    /// 16, слот ленивой компиляции 10.
     fn layout() -> JumpTableLayout {
-        JumpTableLayout::new(8, 4, 2, 16)
+        JumpTableLayout::new(8, 4, 2, 16, 10)
     }
 
     /// Перевод смещения строки в индекс слота.
@@ -178,13 +217,32 @@ mod tests {
         assert_eq!(layout.size_for_number_of_slots(3), 16);
     }
 
-    /// Дальняя таблица: прямой и обратный перевод и размер.
+    /// Дальняя таблица: прямой и обратный перевод и размер по двум счётчикам.
     #[test]
     fn far_jump_table() {
         let layout = layout();
         assert_eq!(layout.far_jump_slot_index_to_offset(3), 48);
         assert_eq!(layout.far_jump_slot_offset_to_index(48), 3);
-        assert_eq!(layout.size_for_number_of_far_jump_slots(4), 64);
+        assert_eq!(layout.size_for_number_of_far_jump_slots(2, 2), 64);
+        assert_eq!(
+            layout.far_jump_slot_index_to_offset(u32::MAX),
+            u32::MAX.wrapping_mul(16)
+        );
+    }
+
+    /// Ленивая таблица компиляции: перевод индекса и размер.
+    #[test]
+    fn lazy_compile_table() {
+        let layout = layout();
+        assert_eq!(layout.lazy_compile_slot_index_to_offset(3), 30);
+        assert_eq!(layout.size_for_number_of_lazy_functions(4), 40);
+    }
+
+    /// slots_per_line обязан совпадать с line_size / slot_size.
+    #[test]
+    #[should_panic]
+    fn inconsistent_layout_panics() {
+        let _ = JumpTableLayout::new(8, 4, 3, 16, 10);
     }
 
     /// Смещение невыровненного дальнего слота нарушает DCHECK.
