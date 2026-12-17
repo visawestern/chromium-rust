@@ -197,6 +197,93 @@ pub fn is_compile_time_import(import: WellKnownImport) -> bool {
         && import.raw() <= WellKnownImport::K_LAST_COMPILE_TIME_IMPORT.raw()
 }
 
+/// Имя статуса для отладки (WellKnownImportName эталона); неизвестный код
+/// паникует (UNREACHABLE).
+pub fn well_known_import_name_of(import: WellKnownImport) -> &'static str {
+    match import {
+        WellKnownImport::K_UNINSTANTIATED => "uninstantiated",
+        WellKnownImport::K_GENERIC => "generic",
+        WellKnownImport::K_LINK_ERROR => "LinkError",
+        WellKnownImport::K_DATA_VIEW_GET_BIG_INT64 => "DataView.getBigInt64",
+        WellKnownImport::K_DATA_VIEW_GET_BIG_UINT64 => "DataView.getBigUint64",
+        WellKnownImport::K_DATA_VIEW_GET_FLOAT32 => "DataView.getFloat32",
+        WellKnownImport::K_DATA_VIEW_GET_FLOAT64 => "DataView.getFloat64",
+        WellKnownImport::K_DATA_VIEW_GET_INT8 => "DataView.getInt8",
+        WellKnownImport::K_DATA_VIEW_GET_INT16 => "DataView.getInt16",
+        WellKnownImport::K_DATA_VIEW_GET_INT32 => "DataView.getInt32",
+        WellKnownImport::K_DATA_VIEW_GET_UINT8 => "DataView.getUint8",
+        WellKnownImport::K_DATA_VIEW_GET_UINT16 => "DataView.getUint16",
+        WellKnownImport::K_DATA_VIEW_GET_UINT32 => "DataView.getUint32",
+        WellKnownImport::K_DATA_VIEW_SET_BIG_INT64 => "DataView.setBigInt64",
+        WellKnownImport::K_DATA_VIEW_SET_BIG_UINT64 => "DataView.setBigUint64",
+        WellKnownImport::K_DATA_VIEW_SET_FLOAT32 => "DataView.setFloat32",
+        WellKnownImport::K_DATA_VIEW_SET_FLOAT64 => "DataView.setFloat64",
+        WellKnownImport::K_DATA_VIEW_SET_INT8 => "DataView.setInt8",
+        WellKnownImport::K_DATA_VIEW_SET_INT16 => "DataView.setInt16",
+        WellKnownImport::K_DATA_VIEW_SET_INT32 => "DataView.setInt32",
+        WellKnownImport::K_DATA_VIEW_SET_UINT8 => "DataView.setUint8",
+        WellKnownImport::K_DATA_VIEW_SET_UINT16 => "DataView.setUint16",
+        WellKnownImport::K_DATA_VIEW_SET_UINT32 => "DataView.setUint32",
+        WellKnownImport::K_DATA_VIEW_BYTE_LENGTH => "DataView.byteLength",
+        WellKnownImport::K_MATH_F64_ACOS => "Math.acos",
+        WellKnownImport::K_MATH_F64_ASIN => "Math.asin",
+        WellKnownImport::K_MATH_F64_ATAN => "Math.atan",
+        WellKnownImport::K_MATH_F64_ATAN2 => "Math.atan2",
+        WellKnownImport::K_MATH_F64_COS => "Math.cos",
+        WellKnownImport::K_MATH_F64_SIN => "Math.sin",
+        WellKnownImport::K_MATH_F64_TAN => "Math.tan",
+        WellKnownImport::K_MATH_F64_EXP => "Math.exp",
+        WellKnownImport::K_MATH_F64_LOG => "Math.log",
+        WellKnownImport::K_MATH_F64_POW => "Math.pow",
+        WellKnownImport::K_MATH_F64_SQRT => "Math.sqrt",
+        WellKnownImport::K_DOUBLE_TO_STRING => "DoubleToString",
+        WellKnownImport::K_INT_TO_STRING => "IntToString",
+        WellKnownImport::K_PARSE_FLOAT => "ParseFloat",
+        WellKnownImport::K_STRING_INDEX_OF => "String.indexOf",
+        WellKnownImport::K_STRING_INDEX_OF_IMPORTED => "String.indexOf",
+        WellKnownImport::K_STRING_TO_LOCALE_LOWER_CASE_STRINGREF => "String.toLocaleLowerCase",
+        WellKnownImport::K_STRING_TO_LOWER_CASE_STRINGREF => "String.toLowerCase",
+        WellKnownImport::K_STRING_TO_LOWER_CASE_IMPORTED => "String.toLowerCase",
+        WellKnownImport::K_STRING_CAST => "js-string:cast",
+        WellKnownImport::K_STRING_CAST_SHARED => "js-string:cast",
+        WellKnownImport::K_STRING_CHAR_CODE_AT => "js-string:charCodeAt",
+        WellKnownImport::K_STRING_CHAR_CODE_AT_SHARED => "js-string:charCodeAt",
+        WellKnownImport::K_STRING_CODE_POINT_AT => "js-string:codePointAt",
+        WellKnownImport::K_STRING_CODE_POINT_AT_SHARED => "js-string:codePointAt",
+        WellKnownImport::K_STRING_COMPARE => "js-string:compare",
+        WellKnownImport::K_STRING_COMPARE_SHARED => "js-string:compare",
+        WellKnownImport::K_STRING_CONCAT => "js-string:concat",
+        WellKnownImport::K_STRING_CONCAT_SHARED => "js-string:concat",
+        WellKnownImport::K_STRING_EQUALS => "js-string:equals",
+        WellKnownImport::K_STRING_EQUALS_SHARED => "js-string:equals",
+        WellKnownImport::K_STRING_FROM_CHAR_CODE => "js-string:fromCharCode",
+        WellKnownImport::K_STRING_FROM_CHAR_CODE_SHARED => "js-string:fromCharCode",
+        WellKnownImport::K_STRING_FROM_CODE_POINT => "js-string:fromCodePoint",
+        WellKnownImport::K_STRING_FROM_CODE_POINT_SHARED => "js-string:fromCodePoint",
+        WellKnownImport::K_STRING_FROM_UTF8_ARRAY => "text-decoder:decodeStringFromUTF8Array",
+        WellKnownImport::K_STRING_FROM_UTF8_ARRAY_SHARED => "text-decoder:decodeStringFromUTF8Array",
+        WellKnownImport::K_STRING_FROM_WTF16_ARRAY => "js-string:fromCharCodeArray",
+        WellKnownImport::K_STRING_FROM_WTF16_ARRAY_SHARED => "js-string:fromCharCodeArray",
+        WellKnownImport::K_STRING_INTO_UTF8_ARRAY => "text-encoder:encodeStringIntoUTF8Array",
+        WellKnownImport::K_STRING_INTO_UTF8_ARRAY_SHARED => "text-encoder:encodeStringIntoUTF8Array",
+        WellKnownImport::K_STRING_TO_UTF8_ARRAY => "text-encoder:encodeStringToUTF8Array",
+        WellKnownImport::K_STRING_TO_UTF8_ARRAY_SHARED => "text-encoder:encodeStringToUTF8Array",
+        WellKnownImport::K_STRING_LENGTH => "js-string:length",
+        WellKnownImport::K_STRING_LENGTH_SHARED => "js-string:length",
+        WellKnownImport::K_STRING_MEASURE_UTF8 => "text-encoder:measureStringAsUTF8",
+        WellKnownImport::K_STRING_MEASURE_UTF8_SHARED => "text-encoder:measureStringAsUTF8",
+        WellKnownImport::K_STRING_SUBSTRING => "js-string:substring",
+        WellKnownImport::K_STRING_SUBSTRING_SHARED => "js-string:substring",
+        WellKnownImport::K_STRING_TEST => "js-string:test",
+        WellKnownImport::K_STRING_TEST_SHARED => "js-string:test",
+        WellKnownImport::K_STRING_TO_WTF16_ARRAY => "js-string:intoCharCodeArray",
+        WellKnownImport::K_STRING_TO_WTF16_ARRAY_SHARED => "js-string:intoCharCodeArray",
+        WellKnownImport::K_CONFIGURE_ALL_PROTOTYPES => "js-prototypes:configureAll",
+        WellKnownImport::K_FAST_APICALL => "fast API call",
+        _ => panic!("WellKnownImportName: неизвестный код"),
+    }
+}
+
 /// Результат обновления статусов (UpdateResult эталона).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UpdateResult {
@@ -321,6 +408,43 @@ mod tests {
         assert!(is_compile_time_import(WellKnownImport::K_LAST_COMPILE_TIME_IMPORT));
         assert!(!is_compile_time_import(WellKnownImport::K_GENERIC));
         assert!(!is_compile_time_import(WellKnownImport::K_MATH_F64_COS));
+    }
+
+    /// Имена статусов: базовые, алиасы, все известные коды.
+    #[test]
+    fn import_names() {
+        assert_eq!(
+            well_known_import_name_of(WellKnownImport::K_UNINSTANTIATED),
+            "uninstantiated"
+        );
+        assert_eq!(well_known_import_name_of(WellKnownImport::K_GENERIC), "generic");
+        assert_eq!(well_known_import_name_of(WellKnownImport::K_LINK_ERROR), "LinkError");
+        assert_eq!(
+            well_known_import_name_of(WellKnownImport::K_STRING_CAST),
+            well_known_import_name_of(WellKnownImport::K_FIRST_COMPILE_TIME_IMPORT)
+        );
+        assert_eq!(
+            well_known_import_name_of(WellKnownImport::K_DATA_VIEW_GET_INT32),
+            "DataView.getInt32"
+        );
+        assert_eq!(
+            well_known_import_name_of(WellKnownImport::K_CONFIGURE_ALL_PROTOTYPES),
+            "js-prototypes:configureAll"
+        );
+        assert_eq!(
+            well_known_import_name_of(WellKnownImport::K_FAST_APICALL),
+            "fast API call"
+        );
+        for raw in 0..=WellKnownImport::K_FAST_APICALL.raw() {
+            assert!(!well_known_import_name_of(WellKnownImport::from_raw(raw)).is_empty());
+        }
+    }
+
+    /// Неизвестный код имени паникует (UNREACHABLE эталона).
+    #[test]
+    #[should_panic]
+    fn unknown_import_name_panics() {
+        let _ = well_known_import_name_of(WellKnownImport::from_raw(200));
     }
 
     /// Проверяет инициализацию по размеру и доступ с границей.
