@@ -10,7 +10,6 @@
 //! Равенство эталона по bit field моделируется derive(PartialEq).
 //! Безопасности: unsafe нет.
 
-
 use super::wasm_feature_sets::{WasmEnabledFeature, WasmEnabledFeatures};
 use super::wasm_module_primitives::CanonicalTypeIndex;
 use super::wasm_value_kind::short_name_of;

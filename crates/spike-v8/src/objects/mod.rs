@@ -254,6 +254,7 @@ pub mod wasm_struct_type;
 pub mod wasm_module;
 pub mod wasm_module_signature_hash;
 pub mod wasm_print_signature;
+pub mod wasm_feedback_constants;
 pub mod wasm_module_wire_bytes;
 pub mod wasm_result;
 pub mod wasm_value_type_encoding;

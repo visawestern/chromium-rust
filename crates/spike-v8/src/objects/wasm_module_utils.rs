@@ -3,11 +3,13 @@
 //!
 //! Вход: байты имени или индексы функций модуля.
 //! Выход: усечённое имя с многоточием либо индекс объявленной функции.
-//! Зависимости: нет.
+//! Зависимости: [`super::hash_seed`], [`super::string_hasher`].
 //! Побочные эффекты: нет.
 //! Фиксированный буфер эталона моделируется вариантом перечисления.
 //! Безопасности: unsafe нет.
 
+use super::hash_seed::HashSeed;
+use super::string_hasher::hash_sequential_u8;
 
 /// Имя, усечённое до лимита с многоточием (TruncatedUserString эталона).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,9 +76,38 @@ pub fn declared_function_index_of(
     declared_index
 }
 
+/// Хеш wire-байтов модуля (GetWireBytesHash эталона).
+///
+/// Вход: байты модуля. Выход: 32-битный хеш Name::raw_hash_field.
+/// Зависимости: [`hash_sequential_u8`], [`HashSeed::default`].
+/// Побочных эффектов нет.
+pub fn get_wire_bytes_hash(wire_bytes: &[u8]) -> u32 {
+    hash_sequential_u8(wire_bytes, &HashSeed::default(), None)
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::wasm_module_utils::*;
+
+    /// Хеш wire-байтов: делегирование стандартному сиду и различие данных.
+    #[test]
+    fn wire_bytes_hash() {
+        use super::super::hash_seed::HashSeed;
+        use super::super::string_hasher::hash_sequential_u8;
+        let seed = HashSeed::default();
+        assert_eq!(
+            get_wire_bytes_hash(b"hello"),
+            hash_sequential_u8(b"hello", &seed, None)
+        );
+        assert_eq!(
+            get_wire_bytes_hash(b""),
+            hash_sequential_u8(b"", &seed, None)
+        );
+        assert_ne!(
+            get_wire_bytes_hash(b"hello"),
+            get_wire_bytes_hash(b"hellp")
+        );
+    }
 
     /// Короткое имя не усекается.
     #[test]
