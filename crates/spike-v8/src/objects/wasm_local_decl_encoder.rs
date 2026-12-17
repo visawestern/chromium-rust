@@ -5,7 +5,7 @@
 //! Выход: байты секции локальных и её размер.
 //! Зависимости: [`super::wasm_leb_helper`],
 //! [`super::wasm_value_type_encoding`], [`super::wasm_value_type`],
-//! [`super::wasm_heap_type`].
+//! [`super::wasm_heap_type`], [`super::wasm_constants`].
 //! Побочные эффекты: AddLocals меняет накопленные группы.
 //! Указатель сигнатуры эталона моделируется числом параметров; буфер Emit
 //! возвращается как Vec.
@@ -25,17 +25,27 @@ use super::wasm_value_type_encoding::{
 pub struct LocalDeclEncoder {
     local_decls: Vec<(u32, ValueType)>,
     total: u32,
-    parameter_count: u32,
+    signature: Option<u32>,
 }
 
 impl LocalDeclEncoder {
-    /// Энкодер для сигнатуры с числом параметров.
-    pub const fn new(parameter_count: u32) -> Self {
+    /// Энкодер для необязательной сигнатуры с числом параметров.
+    pub const fn new(signature: Option<u32>) -> Self {
         Self {
             local_decls: Vec::new(),
             total: 0,
-            parameter_count,
+            signature,
         }
+    }
+
+    /// Есть ли сигнатура (has_sig эталона).
+    pub const fn has_sig(&self) -> bool {
+        self.signature.is_some()
+    }
+
+    /// Устанавливает сигнатуру по числу параметров (set_sig эталона).
+    pub fn set_sig(&mut self, signature: Option<u32>) {
+        self.signature = signature;
     }
 
     /// Добавляет локальные (AddLocals эталона).
@@ -45,7 +55,7 @@ impl LocalDeclEncoder {
     /// Побочные эффекты: сливает соседнюю группу того же типа и добавляет
     /// новую; счётчики оборачиваются как uint32_t.
     pub fn add_locals(&mut self, mut count: u32, type_of: ValueType) -> u32 {
-        let result = self.total.wrapping_add(self.parameter_count);
+        let result = self.total.wrapping_add(self.signature.unwrap_or(0));
         self.total = self.total.wrapping_add(count);
         if let Some((last_count, last_type)) = self.local_decls.last().copied() {
             if last_type == type_of {
@@ -121,11 +131,22 @@ mod tests {
         ValueType::primitive(NumericKind::K_I64)
     }
 
+    /// Сигнатура необязательна: has_sig и set_sig меняют поправку индекса.
+    #[test]
+    fn signature_is_optional() {
+        let mut encoder = LocalDeclEncoder::new(None);
+        assert!(!encoder.has_sig());
+        assert_eq!(encoder.add_locals(1, i32_type()), 0);
+        encoder.set_sig(Some(3));
+        assert!(encoder.has_sig());
+        assert_eq!(encoder.add_locals(1, i32_type()), 4);
+    }
+
     /// AddLocals возвращает индекс первого нового локального (с учётом
     /// параметров) и сливает соседнюю группу того же типа.
     #[test]
     fn add_locals_merges() {
-        let mut encoder = LocalDeclEncoder::new(2);
+        let mut encoder = LocalDeclEncoder::new(Some(2));
         assert_eq!(encoder.add_locals(3, i32_type()), 2);
         assert_eq!(encoder.add_locals(2, i32_type()), 5);
         assert_eq!(encoder.add_locals(1, i64_type()), 7);
@@ -136,11 +157,11 @@ mod tests {
     /// Пустой энкодер и размер групп.
     #[test]
     fn size_and_emit() {
-        let empty = LocalDeclEncoder::new(0);
+        let empty = LocalDeclEncoder::new(None);
         assert_eq!(empty.emit(), vec![0]);
         assert_eq!(empty.size(), 1);
 
-        let mut encoder = LocalDeclEncoder::new(0);
+        let mut encoder = LocalDeclEncoder::new(None);
         encoder.add_locals(1, i32_type());
         encoder.add_locals(2, i64_type());
         assert_eq!(encoder.emit(), vec![2, 1, 0x7f, 2, 0x7e]);
@@ -155,7 +176,7 @@ mod tests {
             super::super::wasm_value_type::Nullability::Nullable,
             SharedFlag::Shared,
         );
-        let mut encoder = LocalDeclEncoder::new(0);
+        let mut encoder = LocalDeclEncoder::new(None);
         encoder.add_locals(1, type_of);
         assert_eq!(encoder.emit(), vec![1, 1, 0x63, 0x65, 0x70]);
         assert_eq!(encoder.size(), 5);
@@ -171,7 +192,7 @@ mod tests {
         )
         .as_exact(Exactness::Exact)
         .value_type();
-        let mut encoder = LocalDeclEncoder::new(0);
+        let mut encoder = LocalDeclEncoder::new(None);
         encoder.add_locals(1, type_of);
         assert_eq!(encoder.emit(), vec![1, 1, 0x63, 0x62, 3]);
         assert_eq!(encoder.size(), 5);

@@ -3,8 +3,8 @@
 //!
 //! Вход: ValueType.
 //! Выход: нужен ли heap-тип/shared/exact, является ли null-видом, код
-//! числового типа.
-//! Зависимости: [`super::wasm_value_type`],
+//! числового типа и общий код значения.
+//! Зависимости: [`super::wasm_value_type`], [`super::wasm_heap_type`],
 //! [`super::wasm_constants`].
 //! Побочные эффекты: нет.
 //! Безопасности: unsafe нет.
