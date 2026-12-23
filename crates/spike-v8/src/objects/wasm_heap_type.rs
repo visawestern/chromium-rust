@@ -54,7 +54,7 @@ pub fn heap_type_from_code_of(code: u8, shared: SharedFlag) -> ValueType {
             return ValueType::generic(*kind, Nullability::Nullable, shared);
         }
     }
-    ValueType::from_bits(GenericKind::K_BOTTOM.raw() | ((shared as u32) << 4))
+    ValueType::from_bits(GenericKind::K_BOTTOM.raw())
 }
 
 /// ValueTypeBase::value_type_code_generic эталона: код обобщённого вида;
@@ -105,6 +105,9 @@ mod tests {
         }
         let bottom = heap_type_from_code_of(0x00, SharedFlag::Unshared);
         assert_eq!(bottom.generic_kind(), GenericKind::K_BOTTOM);
+        let shared_bottom = heap_type_from_code_of(0x00, SharedFlag::Shared);
+        assert_eq!(shared_bottom.generic_kind(), GenericKind::K_BOTTOM);
+        assert_eq!(shared_bottom.is_shared(), SharedFlag::Unshared);
         let shared_func = heap_type_from_code_of(0x70, SharedFlag::Shared);
         assert_eq!(shared_func.generic_kind(), GenericKind::K_FUNC);
         assert_eq!(shared_func.is_shared(), SharedFlag::Shared);

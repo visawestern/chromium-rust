@@ -1,11 +1,13 @@
-//! Объединение wasm-типов (`Union` и `TypeInModule` в `wasm-subtyping.cc`)
-//! эталона R0.
+//! Операции над wasm-типами (`Union`, `Intersection` и `TypeInModule` в
+//! `wasm-subtyping.cc`) эталона R0.
 //!
 //! Вход: два ValueType и модуль.
-//! Выход: тип-объединение вместе с модулем.
+//! Выход: тип-объединение или пересечение вместе с модулем.
 //! Зависимости: [`super::wasm_heap_common_ancestor`],
-//! [`super::wasm_module`], [`super::wasm_subtyping_helpers`],
-//! [`super::wasm_value_type`], [`super::wasm_value_type_reader`].
+//! [`super::wasm_module`], [`super::wasm_null_sentinel`],
+//! [`super::wasm_subtyping`], [`super::wasm_subtyping_helpers`],
+//! [`super::wasm_value_type`], [`super::wasm_value_type_encoding`],
+//! [`super::wasm_value_type_reader`].
 //! Побочные эффекты: нет.
 //! DCHECK эталона сохранены как assert.
 //! Безопасности: unsafe нет.
@@ -119,8 +121,10 @@ pub fn union<'a>(
 /// Пересечение двух типов (Intersection эталона).
 ///
 /// Вход: два ValueType и модуль. Выход: наибольший общий подтип (bottom для
-/// несовместимых). Зависимости: [`is_heap_subtype_of`], [`to_null_sentinel`],
-/// [`is_none_type_of`], [`bottom_type`]. Побочных эффектов нет.
+/// несовместимых). Зависимости: [`top_type`], [`is_heap_subtype_of`],
+/// [`to_null_sentinel`], [`is_none_type_of`], [`bottom_type`].
+/// Побочных эффектов нет; паникует при нарушении DCHECK эталона в
+/// to_null_sentinel/is_heap_subtype_of.
 pub fn intersection<'a>(
     type1: ValueType,
     type2: ValueType,
@@ -321,6 +325,7 @@ mod tests {
         let func = heap_type_from_code_of(K_FUNC_REF_CODE, SharedFlag::Unshared);
         let top = super::top_type();
         assert_eq!(intersection(top, func, &module).type_of, func);
+        assert_eq!(intersection(func, top, &module).type_of, func);
 
         let nofunc = heap_type_from_code_of(
             super::super::wasm_constants::K_NO_FUNC_CODE,
@@ -354,5 +359,12 @@ mod tests {
             &structs,
         );
         assert_eq!(common_null.type_of.generic_kind(), GenericKind::K_NONE);
+        let extern_ref = heap_type_from_code_of(
+            super::super::wasm_constants::K_EXTERN_REF_CODE,
+            SharedFlag::Unshared,
+        );
+        assert!(intersection(func, extern_ref, &module)
+            .type_of
+            .is_bottom());
     }
 }
