@@ -392,6 +392,27 @@ impl<'a> SourcePositionTableIterator<'a> {
     }
 }
 
+/// Последняя позиция исходника перед смещением кода
+/// (WasmCode::GetSourcePositionBefore эталона).
+///
+/// Вход: закодированная таблица позиций и смещение кода. Выход: сырая
+/// позиция исходника (0, если записей перед смещением нет).
+/// Зависимости: [`SourcePositionTableIterator`].
+/// Побочных эффектов нет; обёртка WasmCode остаётся вызывающему слою.
+pub fn get_source_position_before(source_positions: &[u8], code_offset: i32) -> i64 {
+    let mut iterator = SourcePositionTableIterator::new(
+        source_positions,
+        IterationFilter::All,
+        FunctionEntryFilter::DontSkipFunctionEntry,
+    );
+    let mut position = 0;
+    while !iterator.done() && iterator.code_offset() < code_offset {
+        position = iterator.source_position_raw();
+        iterator.advance();
+    }
+    position
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::source_position_table::*;
@@ -519,5 +540,19 @@ mod tests {
         let bytes = [0x80u8];
         let mut index = 0usize;
         let _ = decode_uint(&bytes, &mut index);
+    }
+
+    /// Позиция перед смещением: границы записей и отсутствие подходящих.
+    #[test]
+    fn source_position_before_offset() {
+        let mut builder = SourcePositionTableBuilder::new();
+        builder.add_position(0, 100, true, true);
+        builder.add_position(5, 150, false, true);
+        let bytes = builder.to_bytes();
+        assert_eq!(get_source_position_before(&bytes, -1), 0);
+        assert_eq!(get_source_position_before(&bytes, 0), 0);
+        assert_eq!(get_source_position_before(&bytes, 1), 100);
+        assert_eq!(get_source_position_before(&bytes, 5), 100);
+        assert_eq!(get_source_position_before(&bytes, 6), 150);
     }
 }

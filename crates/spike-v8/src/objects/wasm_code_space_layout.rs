@@ -172,7 +172,8 @@ pub fn reservation_size_for_wrappers(
 /// Разбивает диапазон по принадлежащим code space регионам
 /// (SplitRangeByReservationsIfNeeded эталона).
 ///
-/// Вход: диапазон, список регионов code space и флаг необходимости разбиения.
+/// Вход: диапазон, список регионов code space (отсортирован по возрастанию
+/// адреса) и флаг необходимости разбиения.
 /// Выход: диапазон целиком либо пересечения в обратном порядке.
 /// Зависимости: [`AddressRegion`]. Побочные эффекты: нет; паникует, если
 /// пересечения не покрывают диапазон (DCHECK эталона).
@@ -332,6 +333,34 @@ mod tests {
                 AddressRegion::new(150, 100),
                 AddressRegion::new(100, 50),
             ]
+        );
+    }
+
+    /// Разбиение: регион вне диапазона пропускается, регион шире диапазона
+    /// обрезается.
+    #[test]
+    fn split_range_edges() {
+        let range = AddressRegion::new(100, 100);
+        let owned = [AddressRegion::new(100, 100), AddressRegion::new(300, 50)];
+        assert_eq!(
+            split_range_by_reservations_if_needed(range, &owned, true),
+            vec![range]
+        );
+        let wider = [AddressRegion::new(50, 200)];
+        assert_eq!(
+            split_range_by_reservations_if_needed(range, &wider, true),
+            vec![range]
+        );
+    }
+
+    /// Неполное покрытие нарушает DCHECK эталона.
+    #[test]
+    #[should_panic]
+    fn split_range_incomplete_panics() {
+        let _ = split_range_by_reservations_if_needed(
+            AddressRegion::new(100, 100),
+            &[AddressRegion::new(100, 50)],
+            true,
         );
     }
 
