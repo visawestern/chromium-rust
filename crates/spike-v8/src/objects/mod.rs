@@ -70,6 +70,7 @@ pub mod interpreter_data;
 pub mod js_object;
 pub mod source_position_table;
 pub mod source_position_offsets;
+pub mod source_position_info;
 pub mod property_array;
 pub mod abstract_code;
 pub mod code_metadata;

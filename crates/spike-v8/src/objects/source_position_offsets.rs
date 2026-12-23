@@ -6,8 +6,8 @@
 //! байты inlining-позиций и id.
 //! Выход: внешняя ли позиция, внешняя позиция и её line/file_id, скриптовое
 //! смещение, смещение перед кодом, id инлайнинга и его максимум, известность
-//! позиции, JSON-строка, декодированная inlining-позиция и обновлённые сырые
-//! значения.
+//! позиции, встроенность позиции, строки JSON и печати, декодированная
+//! inlining-позиция и обновлённые сырые значения.
 //! Зависимости: [`super::source_position_table`].
 //! Побочные эффекты: нет.
 //! Поля SourcePosition: 1 бит external; при external 20 бит line со сдвигом
@@ -356,6 +356,9 @@ mod tests {
         assert_eq!(source_position_with_script_offset(0, -1), 0);
         assert_eq!(source_position_with_inlining_id(0, -1), 0);
         assert_eq!(source_position_max_inlining_id(), (1 << 16) - 1);
+        assert!(!source_position_is_inlined(external));
+        assert!(source_position_is_inlined(with_inlining));
+        assert!(!source_position_is_inlined(0));
     }
 
     /// JSON внешней и JavaScript-позиции.
@@ -365,6 +368,11 @@ mod tests {
         assert_eq!(
             source_position_print_json(external),
             "{ \"line\" : 123,   \"fileId\" : 7,   \"inliningId\" : -1}"
+        );
+        let external_inlined = source_position_with_inlining_id(external, 5);
+        assert_eq!(
+            source_position_print_json(external_inlined),
+            "{ \"line\" : 123,   \"fileId\" : 7,   \"inliningId\" : 5}"
         );
         let javascript =
             source_position_with_script_offset(source_position_with_inlining_id(0, 5), 100);
