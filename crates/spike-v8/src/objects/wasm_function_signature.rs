@@ -2,8 +2,11 @@
 //! R0: счётчики, доступ к возвратам и параметрам, срезы, равенство и хеш.
 //!
 //! Вход: числа возвратов/параметров и их представления ValueType.
-//! Выход: сигнатура функции с доступом и хешем.
-//! Зависимости: [`super::wasm_value_type`], [`crate::base::hashing`].
+//! Выход: сигнатура функции с доступом, хешем, возвращаемым видом и
+//! числовой эквивалентностью.
+//! Зависимости: [`super::wasm_canonical_value_type`],
+//! [`super::wasm_value_kind`], [`super::wasm_value_type`],
+//! [`crate::base::hashing`].
 //! Побочные эффекты: нет; паника при неверном числе reps и границах.
 //! В эталоне reps живут во внешнем хранилище/зоне; в Rust сигнатура
 //! владеет вектором.
@@ -12,7 +15,7 @@
 
 use super::wasm_canonical_value_type::CanonicalValueType;
 use super::wasm_value_kind::{value_kind_of, ValueKind};
-use super::wasm_value_type::ValueType;
+use super::wasm_value_type::{NumericKind, ValueType};
 use crate::base::hashing::{hash32, Hasher, V8Hash};
 
 impl V8Hash for ValueType {
@@ -176,6 +179,70 @@ pub fn equivalent_numeric_sig(
     true
 }
 
+/// Заменяет вхождения типа в сигнатуре (ReplaceTypeInSig эталона).
+///
+/// Вход: сигнатура, заменяемый и новый типы, число замен на вхождение.
+/// Выход: та же сигнатура (копия), если вхождений нет, иначе новая с
+/// размноженными заменами. Зависимости: [`SignatureBuilderOf`].
+/// Побочных эффектов нет; паникует при нулевом числе замен.
+pub fn replace_type_in_sig(
+    signature: &FunctionSignature,
+    from: ValueType,
+    to: ValueType,
+    num_replacements: usize,
+) -> FunctionSignature {
+    let param_occurrences = signature
+        .parameters()
+        .iter()
+        .filter(|type_of| **type_of == from)
+        .count();
+    let return_occurrences = signature
+        .returns()
+        .iter()
+        .filter(|type_of| **type_of == from)
+        .count();
+    if param_occurrences == 0 && return_occurrences == 0 {
+        return signature.clone();
+    }
+    assert!(num_replacements > 0, "ReplaceTypeInSig: замены больше нуля");
+    let mut builder = SignatureBuilderOf::new(
+        signature.return_count() + return_occurrences * (num_replacements - 1),
+        signature.parameter_count() + param_occurrences * (num_replacements - 1),
+    );
+    for result in signature.returns() {
+        if *result == from {
+            for _ in 0..num_replacements {
+                builder.add_return(to);
+            }
+        } else {
+            builder.add_return(*result);
+        }
+    }
+    for parameter in signature.parameters() {
+        if *parameter == from {
+            for _ in 0..num_replacements {
+                builder.add_param(to);
+            }
+        } else {
+            builder.add_param(*parameter);
+        }
+    }
+    builder.get()
+}
+
+/// Сигнатура с i64, размноженным в два i32 (GetI32Sig эталона).
+///
+/// Вход: сигнатура. Выход: сигнатура с заменой i64 → два i32.
+/// Зависимости: [`replace_type_in_sig`]. Побочных эффектов нет.
+pub fn get_i32_sig(signature: &FunctionSignature) -> FunctionSignature {
+    replace_type_in_sig(
+        signature,
+        ValueType::primitive(NumericKind::K_I64),
+        ValueType::primitive(NumericKind::K_I32),
+        2,
+    )
+}
+
 impl<T: Copy> SignatureOf<T> {
     /// Конструктор с DCHECK длины reps (число возвратов и параметров).
     pub fn new(return_count: usize, parameter_count: usize, reps: Vec<T>) -> Self {
@@ -324,6 +391,41 @@ mod tests {
             ],
         );
         assert!(!equivalent_numeric_sig(&reference, &function));
+        let different_returns = FunctionSignature::build(
+            &[],
+            &[i32(), ValueType::primitive(NumericKind::K_F64)],
+        );
+        assert!(!equivalent_numeric_sig(&canonical, &different_returns));
+    }
+
+    /// Замена типа размножает вхождения, отсутствие вхождений возвращает
+    /// копию, GetI32Sig заменяет i64 на два i32.
+    #[test]
+    fn replace_type_and_get_i32() {
+        let i64_type = ValueType::primitive(NumericKind::K_I64);
+        let f64_type = ValueType::primitive(NumericKind::K_F64);
+        let signature = FunctionSignature::build(&[i64_type], &[i64_type, f64_type]);
+        let replaced = replace_type_in_sig(&signature, i64_type, i32(), 2);
+        assert_eq!(replaced.returns(), &[i32(), i32()]);
+        assert_eq!(replaced.parameters(), &[i32(), i32(), f64_type]);
+        let unchanged = replace_type_in_sig(&signature, anyref(), i32(), 2);
+        assert_eq!(unchanged, signature);
+        assert_eq!(get_i32_sig(&signature), replaced);
+    }
+
+    /// Более одного возврата нарушает DCHECK эталона.
+    #[test]
+    #[should_panic]
+    fn multiple_returns_panic() {
+        use super::super::wasm_canonical_value_type::CanonicalValueType;
+        let signature = CanonicalSignature::build(
+            &[
+                CanonicalValueType::primitive(NumericKind::K_I32),
+                CanonicalValueType::primitive(NumericKind::K_I32),
+            ],
+            &[],
+        );
+        let _ = wasm_return_type_from_signature(&signature);
     }
 
     /// Проверяет счётчики, доступ и срезы.
