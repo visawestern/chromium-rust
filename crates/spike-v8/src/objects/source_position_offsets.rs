@@ -1,5 +1,6 @@
-//! `SourcePosition::ScriptOffset` и `WasmCode::GetSourceOffsetBefore`
-//! (`source-position.h`, `wasm-code-manager.cc`) эталона R0.
+//! `SourcePosition::ScriptOffset`, `WasmCode::GetSourceOffsetBefore` и
+//! `WasmCode::GetInliningPosition` (`source-position.h`,
+//! `wasm-code-manager.cc`) эталона R0.
 //!
 //! Вход: сырая позиция или закодированная таблица позиций и смещение кода.
 //! Выход: внешняя ли позиция, скриптовое смещение, смещение перед кодом.
@@ -49,12 +50,14 @@ pub fn get_source_offset_before(source_positions: &[u8], code_offset: i32) -> i3
 ///
 /// Вход: байты inlining_positions и id. Выход: (int, bool, сырая
 /// SourcePosition). Зависимости: нет. Побочные эффекты: нет; паникует на
-/// обрезанном элементе (DCHECK границ эталона).
+/// обрезанном элементе. DCHECK начала эталона сохранён, вторая проверка
+/// добавлена для безопасного чтения элемента.
 pub fn get_inlining_position(inlining_positions: &[u8], inlining_id: usize) -> (i32, bool, i64) {
-    const ELEMENT_SIZE: usize = std::mem::size_of::<i32>()
-        + std::mem::size_of::<bool>()
-        + std::mem::size_of::<i64>();
-    let start = ELEMENT_SIZE * inlining_id;
+    const ELEMENT_SIZE: usize =
+        std::mem::size_of::<i32>() + std::mem::size_of::<bool>() + std::mem::size_of::<i64>();
+    let Some(start) = ELEMENT_SIZE.checked_mul(inlining_id) else {
+        panic!("GetInliningPosition: смещение элемента без переполнения");
+    };
     assert!(
         start <= inlining_positions.len(),
         "GetInliningPosition: начало в пределах"
@@ -144,5 +147,19 @@ mod tests {
     #[should_panic]
     fn inlining_position_truncated_panics() {
         let _ = get_inlining_position(&[0u8; 4], 0);
+    }
+
+    /// Начало за пределами буфера нарушает DCHECK эталона.
+    #[test]
+    #[should_panic]
+    fn inlining_position_start_out_of_bounds_panics() {
+        let _ = get_inlining_position(&[0u8; 4], 100);
+    }
+
+    /// Переполнение смещения элемента паникует.
+    #[test]
+    #[should_panic]
+    fn inlining_position_overflow_panics() {
+        let _ = get_inlining_position(&[0u8; 4], usize::MAX);
     }
 }

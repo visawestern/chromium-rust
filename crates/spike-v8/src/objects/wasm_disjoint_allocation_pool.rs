@@ -36,6 +36,22 @@ impl AddressRegion {
         self.size == 0
     }
 
+    /// Содержит ли адрес (contains(Address) эталона).
+    pub const fn contains_address(&self, address: usize) -> bool {
+        address.wrapping_sub(self.begin) < self.size
+    }
+
+    /// Содержит ли диапазон (contains(Address, size) эталона).
+    pub const fn contains_range(&self, address: usize, size: usize) -> bool {
+        let offset = address.wrapping_sub(self.begin);
+        offset < self.size && offset.wrapping_add(size) <= self.size
+    }
+
+    /// Содержит ли регион (contains(AddressRegion) эталона).
+    pub const fn contains_region(&self, region: AddressRegion) -> bool {
+        self.contains_range(region.begin, region.size)
+    }
+
     /// Пересечение с другим регионом (GetOverlap эталона).
     pub const fn overlap(&self, other: Self) -> Self {
         let overlap_start = if self.begin > other.begin {
@@ -218,6 +234,15 @@ mod tests {
         assert_eq!(region(10, 5).overlap(region(12, 10)), region(12, 3));
         assert_eq!(region(10, 5).overlap(region(20, 1)), region(20, 0));
         assert!(region(10, 0).is_empty());
+        let outer = region(10, 5);
+        assert!(outer.contains_address(10));
+        assert!(outer.contains_address(14));
+        assert!(!outer.contains_address(9));
+        assert!(!outer.contains_address(15));
+        assert!(outer.contains_range(12, 3));
+        assert!(!outer.contains_range(12, 4));
+        assert!(outer.contains_region(region(12, 2)));
+        assert!(!outer.contains_region(region(9, 1)));
     }
 
     /// Выделение с начала, из остатка и отказ.
