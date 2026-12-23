@@ -32,8 +32,10 @@ pub fn source_position_is_external(raw: i64) -> bool {
 /// JSON-представление позиции (SourcePosition::PrintJson эталона).
 ///
 /// Вход: сырое значение. Выход: строка с line/fileId/inliningId для внешней
-/// или scriptOffset/inliningId для JavaScript. Зависимости: декодеры полей.
-/// Побочных эффектов нет.
+/// или scriptOffset/inliningId для JavaScript. Зависимости:
+/// [`source_position_is_external`], [`source_position_external_line`],
+/// [`source_position_external_file_id`], [`source_position_inlining_id`],
+/// [`source_position_script_offset`]. Побочных эффектов нет.
 pub fn source_position_print_json(raw: i64) -> String {
     if source_position_is_external(raw) {
         format!(
@@ -48,6 +50,42 @@ pub fn source_position_print_json(raw: i64) -> String {
             source_position_script_offset(raw),
             source_position_inlining_id(raw)
         )
+    }
+}
+
+/// Встроена ли позиция (SourcePosition::isInlined эталона): не внешняя и
+/// inlining id не −1.
+///
+/// Вход: сырое значение. Выход: признак. Зависимости:
+/// [`source_position_is_external`], [`source_position_inlining_id`].
+/// Побочных эффектов нет.
+pub fn source_position_is_inlined(raw: i64) -> bool {
+    if source_position_is_external(raw) {
+        return false;
+    }
+    source_position_inlining_id(raw) != -1
+}
+
+/// Печать позиции (operator<< для SourcePosition эталона) как строка.
+///
+/// Вход: сырое значение. Выход: «<inlined(id):…>» или «<not inlined:…>» с
+/// line/fileId либо scriptOffset. Зависимости: [`source_position_is_inlined`],
+/// [`source_position_is_external`], декодеры полей. Побочных эффектов нет.
+pub fn source_position_display(raw: i64) -> String {
+    let prefix = if source_position_is_inlined(raw) {
+        format!("<inlined({}):", source_position_inlining_id(raw))
+    } else {
+        String::from("<not inlined:")
+    };
+    if source_position_is_external(raw) {
+        format!(
+            "{}{}, {}>",
+            prefix,
+            source_position_external_line(raw),
+            source_position_external_file_id(raw)
+        )
+    } else {
+        format!("{}{}>", prefix, source_position_script_offset(raw))
     }
 }
 
@@ -318,13 +356,41 @@ mod tests {
         assert_eq!(source_position_with_script_offset(0, -1), 0);
         assert_eq!(source_position_with_inlining_id(0, -1), 0);
         assert_eq!(source_position_max_inlining_id(), (1 << 16) - 1);
+    }
+
+    /// JSON внешней и JavaScript-позиции.
+    #[test]
+    fn json_positions() {
+        let external = source_position_external(123, 7);
         assert_eq!(
             source_position_print_json(external),
             "{ \"line\" : 123,   \"fileId\" : 7,   \"inliningId\" : -1}"
         );
+        let javascript =
+            source_position_with_script_offset(source_position_with_inlining_id(0, 5), 100);
         assert_eq!(
             source_position_print_json(javascript),
             "{ \"scriptOffset\" : 100,   \"inliningId\" : 5}"
+        );
+    }
+
+    /// Печать: внешняя, встроенная и обычная позиции.
+    #[test]
+    fn displays_positions() {
+        assert_eq!(
+            source_position_display(source_position_external(123, 7)),
+            "<not inlined:123, 7>"
+        );
+        assert_eq!(
+            source_position_display(source_position_with_script_offset(
+                source_position_with_inlining_id(0, 5),
+                100
+            )),
+            "<inlined(5):100>"
+        );
+        assert_eq!(
+            source_position_display(source_position_with_script_offset(0, 100)),
+            "<not inlined:100>"
         );
     }
 
