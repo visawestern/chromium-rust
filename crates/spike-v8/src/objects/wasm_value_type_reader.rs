@@ -113,11 +113,7 @@ pub(crate) fn read_u32_at(
 
 /// Bottom-тип (kWasmBottom эталона); выход — ValueType.
 pub(crate) fn bottom_type() -> ValueType {
-    ValueType::generic(
-        GenericKind::K_BOTTOM,
-        Nullability::Nullable,
-        SharedFlag::Unshared,
-    )
+    ValueType::from_bits(GenericKind::K_BOTTOM.raw())
 }
 
 /// Читает value-тип (read_value_type эталона).

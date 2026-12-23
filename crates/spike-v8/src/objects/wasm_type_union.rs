@@ -12,7 +12,10 @@
 
 use super::wasm_heap_common_ancestor::{common_ancestor, common_ancestor_with_abstract};
 use super::wasm_module::WasmModule;
+use super::wasm_null_sentinel::to_null_sentinel;
+use super::wasm_subtyping::is_heap_subtype_of;
 use super::wasm_subtyping_helpers::union_exactness;
+use super::wasm_value_type_encoding::is_none_type_of;
 use super::wasm_value_type::{
     GenericKind, Nullability, SharedFlag, ValueType, K_IS_NULLABLE_MASK, K_IS_REF_MASK,
 };
@@ -113,6 +116,78 @@ pub fn union<'a>(
     }
 }
 
+/// Пересечение двух типов (Intersection эталона).
+///
+/// Вход: два ValueType и модуль. Выход: наибольший общий подтип (bottom для
+/// несовместимых). Зависимости: [`is_heap_subtype_of`], [`to_null_sentinel`],
+/// [`is_none_type_of`], [`bottom_type`]. Побочных эффектов нет.
+pub fn intersection<'a>(
+    type1: ValueType,
+    type2: ValueType,
+    module: &'a WasmModule,
+) -> TypeInModule<'a> {
+    if type1 == top_type() {
+        return TypeInModule {
+            type_of: type2,
+            module,
+        };
+    }
+    if type2 == top_type() {
+        return TypeInModule {
+            type_of: type1,
+            module,
+        };
+    }
+    if !type1.is_ref() || !type2.is_ref() {
+        return TypeInModule {
+            type_of: if type1 == type2 { type1 } else { bottom_type() },
+            module,
+        };
+    }
+    let nullability = if type1.is_nullable() && type2.is_nullable() {
+        Nullability::Nullable
+    } else {
+        Nullability::NonNullable
+    };
+    if nullability == Nullability::NonNullable
+        && (is_none_type_of(type1) || is_none_type_of(type2))
+    {
+        return TypeInModule {
+            type_of: bottom_type(),
+            module,
+        };
+    }
+    if is_heap_subtype_of(type1, type2, module) {
+        return TypeInModule {
+            type_of: type1.as_nullable(nullability),
+            module,
+        };
+    }
+    if is_heap_subtype_of(type2, type1, module) {
+        return TypeInModule {
+            type_of: type2.as_nullable(nullability),
+            module,
+        };
+    }
+    if nullability == Nullability::NonNullable {
+        return TypeInModule {
+            type_of: bottom_type(),
+            module,
+        };
+    }
+    let null_type1 = to_null_sentinel(type1, module);
+    if null_type1 == to_null_sentinel(type2, module) {
+        return TypeInModule {
+            type_of: null_type1,
+            module,
+        };
+    }
+    TypeInModule {
+        type_of: bottom_type(),
+        module,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::wasm_canonical_value_type::CanonicalValueType;
@@ -162,12 +237,11 @@ mod tests {
         )
         .type_of
         .is_top());
-        let bottom = ValueType::generic(
-            GenericKind::K_BOTTOM,
-            Nullability::Nullable,
-            SharedFlag::Unshared,
-        );
+        let bottom = ValueType::from_bits(GenericKind::K_BOTTOM.raw());
         assert_eq!(union(bottom, i32_type(), &module).type_of, i32_type());
+        assert_eq!(union(i32_type(), bottom, &module).type_of, i32_type());
+        let top = super::top_type();
+        assert!(union(top, i32_type(), &module).type_of.is_top());
     }
 
     /// Ссылки: одинаковая heap-часть, разные семейства и exact+none.
@@ -189,7 +263,23 @@ mod tests {
             SharedFlag::Unshared,
         );
         assert!(union(func, extern_ref, &module).type_of.is_top());
+        let shared_func = ValueType::from_bits(
+            func.bits() | super::super::wasm_value_type::K_IS_SHARED_MASK,
+        );
+        assert!(union(func, shared_func, &module).type_of.is_top());
 
+        let mut chain = WasmModule::new();
+        for _ in 0..2 {
+            chain.add_type_for_testing(TypeDefinition::function(
+                super::super::wasm_function_signature::FunctionSignature::build(&[], &[]),
+                super::super::wasm_module_primitives::K_NO_SUPER_TYPE,
+                false,
+                SharedFlag::Unshared,
+            ));
+        }
+        assert!(!union(indexed(0, &chain), indexed(1, &chain), &chain)
+            .type_of
+            .is_bottom());
         let none = ValueType::generic(
             GenericKind::K_NONE,
             Nullability::Nullable,
@@ -210,5 +300,59 @@ mod tests {
             union(none, struct_indexed, &module).type_of.payload(),
             struct_indexed.payload()
         );
+    }
+
+    /// Пересечение: числа, top, подтип, non-null none и общий null.
+    #[test]
+    fn intersection_cases() {
+        let module = WasmModule::new();
+        assert_eq!(
+            intersection(i32_type(), i32_type(), &module).type_of,
+            i32_type()
+        );
+        assert!(intersection(
+            i32_type(),
+            ValueType::primitive(NumericKind::K_I64),
+            &module
+        )
+        .type_of
+        .is_bottom());
+
+        let func = heap_type_from_code_of(K_FUNC_REF_CODE, SharedFlag::Unshared);
+        let top = super::top_type();
+        assert_eq!(intersection(top, func, &module).type_of, func);
+
+        let nofunc = heap_type_from_code_of(
+            super::super::wasm_constants::K_NO_FUNC_CODE,
+            SharedFlag::Unshared,
+        );
+        assert_eq!(
+            intersection(nofunc, func, &module).type_of.generic_kind(),
+            GenericKind::K_NO_FUNC
+        );
+
+        let none = ValueType::generic(
+            GenericKind::K_NONE,
+            Nullability::Nullable,
+            SharedFlag::Unshared,
+        );
+        let mut structs = WasmModule::new();
+        structs.add_type_for_testing(TypeDefinition::struct_type(
+            super::super::wasm_module_primitives::ModuleTypeIndex::from_index(0),
+        ));
+        structs.add_type_for_testing(TypeDefinition::array_type(
+            super::super::wasm_module_primitives::ModuleTypeIndex::from_index(0),
+        ));
+        structs.isorecursive_canonical_type_ids[0] = CanonicalTypeIndex::from_index(10);
+        structs.isorecursive_canonical_type_ids[1] = CanonicalTypeIndex::from_index(11);
+        assert!(intersection(indexed(0, &structs), none.as_non_null(), &structs)
+            .type_of
+            .is_bottom());
+        let common_null = intersection(
+            indexed(0, &structs).as_nullable(Nullability::Nullable),
+            indexed(1, &structs).as_nullable(Nullability::Nullable),
+            &structs,
+        );
+        assert_eq!(common_null.type_of.generic_kind(), GenericKind::K_NONE);
     }
 }

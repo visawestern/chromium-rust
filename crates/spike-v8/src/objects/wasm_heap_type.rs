@@ -54,7 +54,7 @@ pub fn heap_type_from_code_of(code: u8, shared: SharedFlag) -> ValueType {
             return ValueType::generic(*kind, Nullability::Nullable, shared);
         }
     }
-    ValueType::generic(GenericKind::K_BOTTOM, Nullability::Nullable, shared)
+    ValueType::from_bits(GenericKind::K_BOTTOM.raw() | ((shared as u32) << 4))
 }
 
 /// ValueTypeBase::value_type_code_generic эталона: код обобщённого вида;
