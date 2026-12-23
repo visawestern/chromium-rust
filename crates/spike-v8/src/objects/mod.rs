@@ -91,6 +91,7 @@ pub mod wasm_disjoint_allocation_pool;
 pub mod wasm_code_space_layout;
 pub mod wasm_code_kind;
 pub mod wasm_module_builder_types;
+pub mod wasm_function_builder_emit;
 pub mod wasm_section_emitter;
 pub mod wasm_tag;
 pub mod wasm_dispatch_table;

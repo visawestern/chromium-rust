@@ -167,9 +167,10 @@ pub fn emit_section(code: u8, buffer: &mut Vec<u8>) -> usize {
 ///
 /// Вход: буфер и смещение из [`emit_section`]. Выход: нет.
 /// Зависимости: [`patch_u32v`]. Побочные эффекты: меняет placeholder на
-/// длину содержимого после него; паникует при смещении без пяти байт.
+/// длину содержимого после него; паникует при смещении без пяти байт и если
+/// длина не помещается в u32.
 pub fn fixup_section(buffer: &mut [u8], start: usize) {
-    let value = (buffer.len() - start - K_PADDED_VAR_INT32_SIZE) as u32;
+    let value = length_as_u32(buffer.len() - start - K_PADDED_VAR_INT32_SIZE);
     patch_u32v(buffer, start, value);
 }
 
