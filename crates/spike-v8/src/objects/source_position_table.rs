@@ -567,5 +567,4 @@ mod tests {
         assert_eq!(get_source_position_before(&bytes, 10), 150);
         assert_eq!(get_source_offset_before(&bytes, 6), 74);
     }
-
 }

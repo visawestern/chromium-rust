@@ -45,13 +45,47 @@ pub fn get_source_offset_before(source_positions: &[u8], code_offset: i32) -> i3
     source_position_script_offset(get_source_position_before(source_positions, code_offset))
 }
 
+/// Декодирует позицию инлайнинга (WasmCode::GetInliningPosition эталона).
+///
+/// Вход: байты inlining_positions и id. Выход: (int, bool, сырая
+/// SourcePosition). Зависимости: нет. Побочные эффекты: нет; паникует на
+/// обрезанном элементе (DCHECK границ эталона).
+pub fn get_inlining_position(inlining_positions: &[u8], inlining_id: usize) -> (i32, bool, i64) {
+    const ELEMENT_SIZE: usize = std::mem::size_of::<i32>()
+        + std::mem::size_of::<bool>()
+        + std::mem::size_of::<i64>();
+    let start = ELEMENT_SIZE * inlining_id;
+    assert!(
+        start <= inlining_positions.len(),
+        "GetInliningPosition: начало в пределах"
+    );
+    assert!(
+        start + ELEMENT_SIZE <= inlining_positions.len(),
+        "GetInliningPosition: элемент целиком"
+    );
+    let mut offset = start;
+    let first = i32::from_le_bytes(
+        inlining_positions[offset..offset + 4]
+            .try_into()
+            .expect("GetInliningPosition: int"),
+    );
+    offset += 4;
+    let second = inlining_positions[offset] != 0;
+    offset += 1;
+    let raw = i64::from_le_bytes(
+        inlining_positions[offset..offset + 8]
+            .try_into()
+            .expect("GetInliningPosition: SourcePosition"),
+    );
+    (first, second, raw)
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::source_position_offsets::*;
     use super::super::source_position_table::{
-        FunctionEntryFilter, IterationFilter, PositionTableEntry,
-        SourcePositionTableBuilder, SourcePositionTableIterator,
-        K_FUNCTION_ENTRY_BYTECODE_OFFSET,
+        FunctionEntryFilter, IterationFilter, PositionTableEntry, SourcePositionTableBuilder,
+        SourcePositionTableIterator, K_FUNCTION_ENTRY_BYTECODE_OFFSET,
     };
 
     /// Внешняя позиция и ScriptOffset для JavaScript-позиции.
@@ -89,5 +123,26 @@ mod tests {
         );
         assert!(!iterator.done());
         assert_eq!(get_source_offset_before(&bytes, 6), 74);
+    }
+
+    /// GetInliningPosition читает элементы подряд и паникует на обрезанном.
+    #[test]
+    fn inlining_position() {
+        let mut bytes = Vec::new();
+        bytes.extend((-7i32).to_le_bytes());
+        bytes.push(1);
+        bytes.extend(150i64.to_le_bytes());
+        bytes.extend(9i32.to_le_bytes());
+        bytes.push(0);
+        bytes.extend(0i64.to_le_bytes());
+        assert_eq!(get_inlining_position(&bytes, 0), (-7, true, 150));
+        assert_eq!(get_inlining_position(&bytes, 1), (9, false, 0));
+    }
+
+    /// Обрезанный элемент инлайнинга нарушает DCHECK.
+    #[test]
+    #[should_panic]
+    fn inlining_position_truncated_panics() {
+        let _ = get_inlining_position(&[0u8; 4], 0);
     }
 }
