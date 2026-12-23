@@ -16,6 +16,9 @@ use super::wasm_subtyping_helpers::{
 };
 use super::wasm_value_type::{ValueType, K_IS_NULLABLE_MASK, K_IS_REF_MASK};
 
+/// Маска равенства HeapType эталона: без nullable и IsRef-бита.
+const HEAP_MASK: u32 = !(K_IS_NULLABLE_MASK | K_IS_REF_MASK);
+
 /// Общая часть проверки для value/heap типов (IsSubtypeOf_CommonImpl
 /// эталона).
 ///
@@ -63,8 +66,9 @@ fn is_subtype_of_impl_heap(
     super_module: &WasmModule,
 ) -> bool {
     assert!(
-        subtype != supertype || !std::ptr::eq(sub_module, super_module),
-        "IsSubtypeOfImpl: разные типы или модули"
+        (subtype.bits() & HEAP_MASK) != (supertype.bits() & HEAP_MASK)
+            || !std::ptr::eq(sub_module, super_module),
+        "IsSubtypeOfImpl: разные heap-типы или модули"
     );
     if let Some(result) = is_subtype_of_common_impl(subtype, supertype) {
         return result;
@@ -112,8 +116,7 @@ fn is_subtype_of_impl_value(
     if subtype.is_nullable() && !supertype.is_nullable() {
         return false;
     }
-    let heap_mask = !(K_IS_NULLABLE_MASK | K_IS_REF_MASK);
-    let same_heap = (subtype.bits() & heap_mask) == (supertype.bits() & heap_mask);
+    let same_heap = (subtype.bits() & HEAP_MASK) == (supertype.bits() & HEAP_MASK);
     if same_heap && std::ptr::eq(sub_module, super_module) {
         return true;
     }
@@ -137,7 +140,8 @@ pub fn is_subtype_of(subtype: ValueType, supertype: ValueType, module: &WasmModu
 /// (IsSubtypeOfImpl с sub_module/super_module эталона).
 ///
 /// Вход: два ValueType и модули подтипа и надтипа. Выход: признак подтипа;
-/// равные типы дают true сразу. Зависимости: [`is_subtype_of_impl_value`].
+/// равные типы в одном модуле дают true сразу (индексы разных модулей
+/// несравнимы напрямую). Зависимости: [`is_subtype_of_impl_value`].
 /// Побочных эффектов нет.
 pub fn is_subtype_of_in_modules(
     subtype: ValueType,
@@ -145,7 +149,7 @@ pub fn is_subtype_of_in_modules(
     sub_module: &WasmModule,
     super_module: &WasmModule,
 ) -> bool {
-    if subtype == supertype {
+    if subtype == supertype && std::ptr::eq(sub_module, super_module) {
         return true;
     }
     is_subtype_of_impl_value(subtype, supertype, sub_module, super_module)
@@ -158,7 +162,7 @@ pub fn is_subtype_of_in_modules(
 /// true сразу. Зависимости: [`is_subtype_of_impl_heap`].
 /// Побочных эффектов нет.
 pub fn is_heap_subtype_of(subtype: ValueType, supertype: ValueType, module: &WasmModule) -> bool {
-    if subtype == supertype {
+    if (subtype.bits() & HEAP_MASK) == (supertype.bits() & HEAP_MASK) {
         return true;
     }
     is_subtype_of_impl_heap(subtype, supertype, module, module)
@@ -228,6 +232,11 @@ mod tests {
     fn heap_subtyping_chain() {
         let module = module_with_chain();
         assert!(is_heap_subtype_of(indexed(1, &module), indexed(0, &module), &module));
+        assert!(is_heap_subtype_of(
+            indexed(0, &module).as_non_null(),
+            indexed(0, &module),
+            &module
+        ));
         let exact_super = indexed(0, &module).as_exact(Exactness::Exact);
         assert!(!is_heap_subtype_of(indexed(1, &module), exact_super, &module));
         assert!(!heap_types_unrelated(
@@ -307,6 +316,13 @@ mod tests {
             K_NO_SUPER_TYPE,
             false,
             SharedFlag::Unshared,
+        ));
+        super_module.isorecursive_canonical_type_ids[0] = CanonicalTypeIndex::from_index(43);
+        assert!(!is_subtype_of_in_modules(
+            indexed(0, &sub_module),
+            indexed(0, &super_module),
+            &sub_module,
+            &super_module
         ));
         super_module.isorecursive_canonical_type_ids[0] = CanonicalTypeIndex::from_index(42);
         assert!(is_subtype_of_in_modules(
