@@ -96,6 +96,16 @@ mod tests {
             ],
         );
         assert_eq!(format!("{signature}"), "i_in");
+        assert_eq!(
+            format!(
+                "{}",
+                FunctionSignature::build(
+                    &[ValueType::primitive(NumericKind::K_I32)],
+                    &[]
+                )
+            ),
+            "i_v"
+        );
         assert_eq!(format!("{}", FunctionSignature::build(&[], &[])), "v_v");
         assert_eq!(
             format!(
@@ -114,6 +124,9 @@ mod tests {
     fn js_compatibility() {
         assert!(is_js_compatible_signature(&canonical(
             CanonicalValueType::primitive(NumericKind::K_I32)
+        )));
+        assert!(is_js_compatible_signature(&canonical(
+            CanonicalValueType::from_raw_bit_field(GenericKind::K_ANY.raw())
         )));
         assert!(!is_js_compatible_signature(&canonical(
             CanonicalValueType::primitive(NumericKind::K_S128)

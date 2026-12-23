@@ -97,8 +97,8 @@ pub fn not_in_subtype_relation(type_of: StandardType) -> bool {
 
 /// Сжатый индекс типа (CondensedIndex/ComputeCondensedIndex эталона).
 ///
-/// Вход: StandardType. Выход: Some(индекс) только для типов отношения,
-/// иначе None (kNotRelatedSentinel эталона). Зависимости:
+/// Вход: StandardType. Выход: `Some(индекс)` только для типов отношения,
+/// иначе `None` (`kNotRelatedSentinel` эталона). Зависимости:
 /// [`not_in_subtype_relation`]; порядок FOREACH_GENERIC_TYPE.
 /// Побочных эффектов нет.
 pub fn condensed_index(type_of: StandardType) -> Option<u8> {

@@ -19,7 +19,8 @@ use super::wasm_subtyping_helpers::{
 ///
 /// Вход: сжатые индексы. Выход: StandardType общего предка или top.
 /// Зависимости: [`compute_is_subtype`], [`condensed_to_standard`],
-/// [`SUBTYPING_PAIRS`]. Побочных эффектов нет.
+/// [`SUBTYPING_PAIRS`]. Побочных эффектов нет; unwrap не паникует, так как
+/// оба конца каждой пары входят в отношение и имеют сжатый индекс.
 pub fn compute_common_ancestor(t1: u8, t2: u8) -> StandardType {
     if compute_is_subtype(t1, t2) {
         return condensed_to_standard(t2);
@@ -102,6 +103,10 @@ mod tests {
         );
         assert_eq!(
             common_ancestor_lookup(StandardType::K_STRING_VIEW_WTF8, StandardType::K_ANY),
+            StandardType::K_TOP
+        );
+        assert_eq!(
+            common_ancestor_lookup(StandardType::K_ANY, StandardType::K_STRING_VIEW_WTF8),
             StandardType::K_TOP
         );
     }
