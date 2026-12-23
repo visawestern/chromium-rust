@@ -11,19 +11,17 @@
 //! binary (эталон пишет сырые биты памяти).
 //! Безопасности: unsafe нет.
 
+use super::wasm_heap_type::heap_type_code_of;
 use super::wasm_init_expr::{InitExprOperator, WasmInitExpr};
 use super::wasm_init_expr_opcodes::{
     from_init_expr_operator, K_EXPR_ARRAY_NEW_FIXED, K_EXPR_END, K_EXPR_F32_CONST,
-    K_EXPR_F64_CONST, K_EXPR_GLOBAL_GET, K_EXPR_I32_CONST, K_EXPR_I64_CONST,
-    K_EXPR_REF_FUNC, K_EXPR_REF_NULL, K_EXPR_S128_CONST, K_EXPR_STRING_CONST,
+    K_EXPR_F64_CONST, K_EXPR_GLOBAL_GET, K_EXPR_I32_CONST, K_EXPR_I64_CONST, K_EXPR_REF_FUNC,
+    K_EXPR_REF_NULL, K_EXPR_S128_CONST, K_EXPR_STRING_CONST,
 };
 use super::wasm_leb_helper::{write_i32v, write_i64v, write_u32v};
-use super::wasm_value_type_encoding::encoding_needs_exact_of;
-use super::wasm_heap_type::heap_type_code_of;
+use super::wasm_opcodes::{K_GC_PREFIX, K_SIMD_PREFIX};
 use super::wasm_value_type::ValueType;
-
-/// Префикс GC-опкодов (kGCPrefix).
-const K_GC_PREFIX: u32 = 0xfb;
+use super::wasm_value_type_encoding::encoding_needs_exact_of;
 
 /// Пишет init-выражение без завершающего end
 /// (WriteInitializerExpressionWithoutEnd эталона).
@@ -51,7 +49,7 @@ pub fn write_initializer_expression_without_end(buffer: &mut Vec<u8>, init: &Was
             buffer.extend_from_slice(&init.immediate().f64_const().to_le_bytes());
         }
         InitExprOperator::S128Const => {
-            buffer.push((K_EXPR_S128_CONST >> 8) as u8);
+            buffer.push(K_SIMD_PREFIX);
             buffer.push(K_EXPR_S128_CONST as u8);
             buffer.extend_from_slice(&init.immediate().s128_const());
         }
@@ -92,23 +90,31 @@ pub fn write_initializer_expression_without_end(buffer: &mut Vec<u8>, init: &Was
                 write_initializer_expression_without_end(buffer, operand);
             }
             let opcode = from_init_expr_operator(init.kind());
-            assert_eq!(opcode >> 8, K_GC_PREFIX, "WriteInitializerExpression: GC-префикс");
+            assert_eq!(
+                opcode >> 8,
+                u32::from(K_GC_PREFIX),
+                "WriteInitializerExpression: GC-префикс"
+            );
             assert_eq!(opcode & 0x80, 0, "WriteInitializerExpression: младший байт");
-            buffer.push(K_GC_PREFIX as u8);
+            buffer.push(K_GC_PREFIX);
             buffer.push(opcode as u8);
             write_u32v(buffer, init.immediate().index());
         }
         InitExprOperator::ArrayNewFixed => {
             assert_eq!(
                 K_EXPR_ARRAY_NEW_FIXED >> 8,
-                K_GC_PREFIX,
+                u32::from(K_GC_PREFIX),
                 "ArrayNewFixed: GC-префикс"
             );
-            assert_eq!(K_EXPR_ARRAY_NEW_FIXED & 0x80, 0, "ArrayNewFixed: младший байт");
+            assert_eq!(
+                K_EXPR_ARRAY_NEW_FIXED & 0x80,
+                0,
+                "ArrayNewFixed: младший байт"
+            );
             for operand in init.operands() {
                 write_initializer_expression_without_end(buffer, operand);
             }
-            buffer.push(K_GC_PREFIX as u8);
+            buffer.push(K_GC_PREFIX);
             buffer.push(K_EXPR_ARRAY_NEW_FIXED as u8);
             write_u32v(buffer, init.immediate().index());
             write_u32v(buffer, init.operands().len() as u32);
@@ -118,13 +124,17 @@ pub fn write_initializer_expression_without_end(buffer: &mut Vec<u8>, init: &Was
         | InitExprOperator::ExternConvertAny => {
             write_initializer_expression_without_end(buffer, &init.operands()[0]);
             let opcode = from_init_expr_operator(init.kind());
-            assert_eq!(opcode >> 8, K_GC_PREFIX, "WriteInitializerExpression: GC-префикс");
+            assert_eq!(
+                opcode >> 8,
+                u32::from(K_GC_PREFIX),
+                "WriteInitializerExpression: GC-префикс"
+            );
             assert_eq!(opcode & 0x80, 0, "WriteInitializerExpression: младший байт");
-            buffer.push(K_GC_PREFIX as u8);
+            buffer.push(K_GC_PREFIX);
             buffer.push(opcode as u8);
         }
         InitExprOperator::StringConst => {
-            buffer.push(K_GC_PREFIX as u8);
+            buffer.push(K_GC_PREFIX);
             write_u32v(buffer, K_EXPR_STRING_CONST & 0xFF);
             write_u32v(buffer, init.immediate().index());
         }
@@ -146,9 +156,9 @@ pub fn write_initializer_expression(buffer: &mut Vec<u8>, init: &WasmInitExpr) {
 mod tests {
     use super::super::wasm_canonical_value_type::CanonicalValueType;
     use super::super::wasm_init_expr::{InitExprOperator, WasmInitExpr};
-    use super::super::wasm_init_expr_writer::*;
     use super::super::wasm_module_primitives::CanonicalTypeIndex;
     use super::super::wasm_value_type::{Exactness, GenericKind, RefTypeKind, SharedFlag};
+    use super::*;
 
     /// Числовые константы кодируются опкодом и immediate.
     #[test]
@@ -174,10 +184,7 @@ mod tests {
         assert_eq!(buffer, expected);
 
         let mut buffer = Vec::new();
-        write_initializer_expression_without_end(
-            &mut buffer,
-            &WasmInitExpr::s128_const([1; 16]),
-        );
+        write_initializer_expression_without_end(&mut buffer, &WasmInitExpr::s128_const([1; 16]));
         assert_eq!(buffer, [vec![0xfd, 0x0c], vec![1; 16]].concat());
     }
 

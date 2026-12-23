@@ -98,6 +98,24 @@ pub const fn source_position_max_inlining_id() -> i32 {
     (1 << 16) - 1
 }
 
+/// Неизвестная позиция (SourcePosition::Unknown эталона): raw 0.
+pub const fn source_position_unknown() -> i64 {
+    0
+}
+
+/// Является ли позиция JavaScript-позицией (SourcePosition::IsJavaScript
+/// эталона): не внешняя.
+pub fn source_position_is_javascript(raw: i64) -> bool {
+    !source_position_is_external(raw)
+}
+
+/// Новая JavaScript-позиция (SourcePosition::SourcePosition эталона):
+/// script_offset и inlining id при не-внешней позиции.
+pub fn source_position_new(script_offset: i32, inlining_id: i32) -> i64 {
+    let raw = source_position_with_script_offset(source_position_unknown(), script_offset);
+    source_position_with_inlining_id(raw, inlining_id)
+}
+
 /// Внешняя позиция из строки и file id (SourcePosition::External эталона).
 ///
 /// Вход: неотрицательные line (< 2^20) и file_id (< 2^10). Выход: сырое
@@ -359,6 +377,14 @@ mod tests {
         assert!(!source_position_is_inlined(external));
         assert!(source_position_is_inlined(with_inlining));
         assert!(!source_position_is_inlined(0));
+        assert_eq!(source_position_unknown(), 0);
+        assert!(source_position_is_javascript(0));
+        assert!(!source_position_is_javascript(external));
+        let created = source_position_new(100, 5);
+        assert_eq!(source_position_script_offset(created), 100);
+        assert_eq!(source_position_inlining_id(created), 5);
+        assert!(source_position_is_javascript(created));
+        assert!(source_position_is_known(created));
     }
 
     /// JSON внешней и JavaScript-позиции.
