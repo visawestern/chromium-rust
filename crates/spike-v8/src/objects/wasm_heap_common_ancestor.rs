@@ -5,6 +5,7 @@
 //! Выход: наименьший общий предок как heap-тип.
 //! Зависимости: [`super::wasm_common_ancestor`],
 //! [`super::wasm_heap_type_reader`], [`super::wasm_module`],
+//! [`super::wasm_module_primitives`],
 //! [`super::wasm_module_functions`], [`super::wasm_subtyping`],
 //! [`super::wasm_subtyping_helpers`], [`super::wasm_value_type`].
 //! Побочные эффекты: нет.
@@ -35,7 +36,7 @@ fn top_value() -> ValueType {
 /// эталона).
 ///
 /// Вход: два индексированных ValueType и модуль. Выход: общий индексированный
-/// предок либо generic top-кандидат. Зависимости: [`get_subtyping_depth`],
+/// предок либо generic-предок. Зависимости: [`get_subtyping_depth`],
 /// [`WasmModule::supertype`], [`equivalent_indices`],
 /// [`common_ancestor_lookup`], [`indexed_heap_type`].
 /// Побочных эффектов нет; паникует при нарушении DCHECK эталона.
@@ -204,6 +205,24 @@ mod tests {
         );
     }
 
+    /// Без общего индексированного предка возвращается generic-предок.
+    #[test]
+    fn common_ancestor_generic() {
+        let mut module = WasmModule::new();
+        for _ in 0..2 {
+            module.add_type_for_testing(TypeDefinition::function(
+                FunctionSignature::build(&[], &[]),
+                K_NO_SUPER_TYPE,
+                false,
+                SharedFlag::Unshared,
+            ));
+        }
+        module.isorecursive_canonical_type_ids[0] = CanonicalTypeIndex::from_index(10);
+        module.isorecursive_canonical_type_ids[1] = CanonicalTypeIndex::from_index(20);
+        let ancestor = common_ancestor(indexed(0, &module), indexed(1, &module), &module);
+        assert_eq!(ancestor.generic_kind(), GenericKind::K_FUNC);
+    }
+
     /// Абстрактный none-тип и индексированный struct: второй тип является
     /// общим предком.
     #[test]
@@ -217,5 +236,24 @@ mod tests {
         );
         let ancestor = common_ancestor_with_abstract(none, indexed(0, &module));
         assert_eq!(ancestor.payload(), 0);
+    }
+
+    /// Разный shared и generic-ветка для двух абстрактных типов.
+    #[test]
+    fn common_ancestor_with_abstract_generic() {
+        let func = super::super::wasm_heap_type::heap_type_from_code_of(
+            super::super::wasm_constants::K_FUNC_REF_CODE,
+            SharedFlag::Unshared,
+        );
+        let extern_shared = super::super::wasm_heap_type::heap_type_from_code_of(
+            super::super::wasm_constants::K_EXTERN_REF_CODE,
+            SharedFlag::Shared,
+        );
+        assert!(common_ancestor_with_abstract(func, extern_shared).is_top());
+        let extern_unshared = super::super::wasm_heap_type::heap_type_from_code_of(
+            super::super::wasm_constants::K_EXTERN_REF_CODE,
+            SharedFlag::Unshared,
+        );
+        assert!(common_ancestor_with_abstract(func, extern_unshared).is_top());
     }
 }

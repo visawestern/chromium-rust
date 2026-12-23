@@ -262,6 +262,7 @@ pub mod wasm_null_sentinel;
 pub mod wasm_subtyping;
 pub mod wasm_equivalent_types;
 pub mod wasm_heap_common_ancestor;
+pub mod wasm_type_union;
 pub mod wasm_local_decl_encoder;
 pub mod wasm_opcodes_signature;
 pub mod wasm_module_wire_bytes;
