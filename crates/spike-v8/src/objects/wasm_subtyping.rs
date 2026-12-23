@@ -136,8 +136,8 @@ pub fn is_subtype_of(subtype: ValueType, supertype: ValueType, module: &WasmModu
     is_subtype_of_impl_value(subtype, supertype, module, module)
 }
 
-/// Является ли value-тип подтипом другого с разными модулями
-/// (IsSubtypeOfImpl с sub_module/super_module эталона).
+/// Является ли value-тип подтипом другого с разными модулями (inline-обёртка
+/// IsSubtypeOf эталона над IsSubtypeOfImpl).
 ///
 /// Вход: два ValueType и модули подтипа и надтипа. Выход: признак подтипа;
 /// равные типы в одном модуле дают true сразу (индексы разных модулей
@@ -158,8 +158,9 @@ pub fn is_subtype_of_in_modules(
 /// Является ли heap-тип подтипом другого в одном модуле (IsHeapSubtypeOf
 /// эталона).
 ///
-/// Вход: два heap-типа и модуль. Выход: признак подтипа; равные типы дают
-/// true сразу. Зависимости: [`is_subtype_of_impl_heap`].
+/// Вход: два heap-типа и модуль. Выход: признак подтипа; heap-равные типы
+/// (без nullable и IsRef) дают true сразу. Зависимости:
+/// [`is_subtype_of_impl_heap`].
 /// Побочных эффектов нет.
 pub fn is_heap_subtype_of(subtype: ValueType, supertype: ValueType, module: &WasmModule) -> bool {
     if (subtype.bits() & HEAP_MASK) == (supertype.bits() & HEAP_MASK) {

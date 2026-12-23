@@ -11,8 +11,10 @@
 
 use super::wasm_standard_type::StandardType;
 use super::wasm_subtyping_helpers::{
-    compute_is_subtype, condensed_index, condensed_to_standard, SUBTYPING_PAIRS,
+    compute_is_subtype, condensed_index, condensed_to_standard, subtype_lookup, to_generic_kind,
+    upcast_to_standard_type, SUBTYPING_PAIRS,
 };
+use super::wasm_value_type::{GenericKind, Nullability, SharedFlag, ValueType};
 
 /// Наименьший общий предок в сжатом пространстве (ComputeCommonAncestor
 /// эталона).
@@ -66,6 +68,43 @@ pub fn common_ancestor_lookup(t1: StandardType, t2: StandardType) -> StandardTyp
     compute_common_ancestor(t1_condensed, t2_condensed)
 }
 
+/// Top-типы в порядке FOREACH_TOP_TYPE эталона.
+const TOP_TYPES: [StandardType; 6] = [
+    StandardType::K_FUNC,
+    StandardType::K_ANY,
+    StandardType::K_EXTERN,
+    StandardType::K_EXN,
+    StandardType::K_CONT,
+    StandardType::K_WAITQUEUE,
+];
+
+/// Наименьший top-тип, покрывающий тип (ToTopType эталона).
+///
+/// Вход: ValueType. Выход: первый top-кандидат, которому тип является
+/// подтипом, с сохранением shared; string view даёт top, иначе паника
+/// (UNREACHABLE эталона). Зависимости: [`upcast_to_standard_type`],
+/// [`subtype_lookup`], [`to_generic_kind`]. Побочных эффектов нет.
+pub fn to_top_type(type_of: ValueType) -> ValueType {
+    let standard = upcast_to_standard_type(type_of);
+    for candidate in TOP_TYPES {
+        if subtype_lookup(standard, candidate) {
+            return ValueType::generic(
+                to_generic_kind(candidate),
+                Nullability::Nullable,
+                type_of.is_shared(),
+            );
+        }
+    }
+    if type_of.is_string_view() {
+        return ValueType::generic(
+            GenericKind::K_TOP,
+            Nullability::Nullable,
+            SharedFlag::Unshared,
+        );
+    }
+    panic!("ToTopType: нет top-типа для типа");
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::wasm_common_ancestor::*;
@@ -108,6 +147,38 @@ mod tests {
         assert_eq!(
             common_ancestor_lookup(StandardType::K_ANY, StandardType::K_STRING_VIEW_WTF8),
             StandardType::K_TOP
+        );
+    }
+
+    /// Top-тип: первое покрывающее семейство, string view даёт top.
+    #[test]
+    fn top_types() {
+        use super::super::wasm_constants::{
+            K_EXTERN_REF_CODE, K_FUNC_REF_CODE, K_STRING_VIEW_WTF8_CODE, K_STRUCT_REF_CODE,
+        };
+        use super::super::wasm_heap_type::heap_type_from_code_of;
+        use super::super::wasm_value_type::{GenericKind, SharedFlag};
+
+        /// Абстрактная ссылка по коду.
+        fn reference(code: u8) -> ValueType {
+            heap_type_from_code_of(code, SharedFlag::Unshared)
+        }
+
+        assert_eq!(
+            to_top_type(reference(K_FUNC_REF_CODE)).generic_kind(),
+            GenericKind::K_FUNC
+        );
+        assert_eq!(
+            to_top_type(reference(K_STRUCT_REF_CODE)).generic_kind(),
+            GenericKind::K_ANY
+        );
+        assert_eq!(
+            to_top_type(reference(K_EXTERN_REF_CODE)).generic_kind(),
+            GenericKind::K_EXTERN
+        );
+        assert_eq!(
+            to_top_type(reference(K_STRING_VIEW_WTF8_CODE)).generic_kind(),
+            GenericKind::K_TOP
         );
     }
 }

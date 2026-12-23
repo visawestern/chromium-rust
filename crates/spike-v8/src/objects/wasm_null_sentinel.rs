@@ -11,6 +11,7 @@
 //! Безопасности: unsafe нет.
 
 use super::wasm_standard_type::StandardType;
+use super::wasm_subtyping::is_heap_subtype_of;
 use super::wasm_subtyping_helpers::{subtype_lookup, to_generic_kind, upcast_to_standard_type};
 use super::wasm_value_type::{Nullability, ValueType};
 
@@ -48,6 +49,21 @@ pub fn null_sentinel_impl(type_of: ValueType) -> ValueType {
         return type_of.as_nullable(Nullability::Nullable);
     }
     panic!("NullSentinelImpl: нет null-представителя для типа");
+}
+
+/// Null-представитель как ValueType (ToNullSentinel эталона).
+///
+/// Вход: ValueType и модуль. Выход: nullable null-представитель; DCHECK
+/// подтипности сохранён как assert. Зависимости: [`null_sentinel_impl`],
+/// [`is_heap_subtype_of`]. Побочных эффектов нет; паникует при нарушении
+/// подтипности (DCHECK эталона).
+pub fn to_null_sentinel(type_of: ValueType, module: &super::wasm_module::WasmModule) -> ValueType {
+    let null_heap = null_sentinel_impl(type_of);
+    assert!(
+        is_heap_subtype_of(null_heap, type_of, module),
+        "ToNullSentinel: null-представитель является подтипом"
+    );
+    null_heap.as_nullable(Nullability::Nullable)
 }
 
 /// Относятся ли два heap-типа к одному иерархическому семейству
@@ -107,6 +123,10 @@ mod tests {
         assert_eq!(null_sentinel_impl(view.as_non_null()), view);
         let shared_func = heap_type_from_code_of(K_FUNC_REF_CODE, SharedFlag::Shared);
         assert_eq!(null_sentinel_impl(shared_func).is_shared(), SharedFlag::Shared);
+        let module = super::super::wasm_module::WasmModule::new();
+        let nulled = to_null_sentinel(reference(K_FUNC_REF_CODE), &module);
+        assert_eq!(nulled.generic_kind(), GenericKind::K_NO_FUNC);
+        assert!(nulled.is_nullable());
     }
 
     /// Одно семейство определяется равенством null-представителей.
