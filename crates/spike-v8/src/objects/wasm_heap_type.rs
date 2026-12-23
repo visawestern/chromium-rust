@@ -54,7 +54,7 @@ pub fn heap_type_from_code_of(code: u8, shared: SharedFlag) -> ValueType {
             return ValueType::generic(*kind, Nullability::Nullable, shared);
         }
     }
-    ValueType::from_bits(GenericKind::K_BOTTOM.raw())
+    ValueType::generic(GenericKind::K_BOTTOM, Nullability::Nullable, SharedFlag::Unshared)
 }
 
 /// ValueTypeBase::value_type_code_generic эталона: код обобщённого вида;
@@ -91,7 +91,9 @@ pub fn heap_types_equal_of(a: ValueType, b: ValueType) -> bool {
 #[cfg(test)]
 mod tests {
     use super::super::wasm_heap_type::*;
-    use super::super::wasm_value_type::{GenericKind, Nullability, SharedFlag, ValueType};
+    use super::super::wasm_value_type::{
+        GenericKind, Nullability, SharedFlag, ValueType, K_IS_NULLABLE_MASK,
+    };
 
     /// Проверяет таблицу кодов и прямой поиск: каждый код даёт свой вид,
     /// неизвестный — bottom.
@@ -108,6 +110,7 @@ mod tests {
         let shared_bottom = heap_type_from_code_of(0x00, SharedFlag::Shared);
         assert_eq!(shared_bottom.generic_kind(), GenericKind::K_BOTTOM);
         assert_eq!(shared_bottom.is_shared(), SharedFlag::Unshared);
+        assert_ne!(shared_bottom.bits() & K_IS_NULLABLE_MASK, 0);
         let shared_func = heap_type_from_code_of(0x70, SharedFlag::Shared);
         assert_eq!(shared_func.generic_kind(), GenericKind::K_FUNC);
         assert_eq!(shared_func.is_shared(), SharedFlag::Shared);

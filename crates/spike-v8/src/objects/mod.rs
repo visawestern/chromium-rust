@@ -261,6 +261,7 @@ pub mod wasm_common_ancestor;
 pub mod wasm_null_sentinel;
 pub mod wasm_subtyping;
 pub mod wasm_valid_subtype;
+pub mod wasm_disjoint_allocation_pool;
 pub mod wasm_equivalent_types;
 pub mod wasm_heap_common_ancestor;
 pub mod wasm_type_union;

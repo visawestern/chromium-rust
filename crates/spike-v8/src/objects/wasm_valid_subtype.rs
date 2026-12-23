@@ -81,15 +81,22 @@ mod tests {
             Nullability::Nullable,
             SharedFlag::Unshared,
         );
-        let signatures = [
-            FunctionSignature::build(&[i32_type], &[i32_type]),
-            FunctionSignature::build(&[i32_type], &[top]),
-            FunctionSignature::build(&[i32_type], &[i64_type]),
-            FunctionSignature::build(&[top], &[i32_type]),
-            FunctionSignature::build(&[i64_type], &[i32_type]),
-            FunctionSignature::build(&[i32_type], &[]),
-        ];
-        for signature in signatures {
+        let base = FunctionSignature::build(&[i32_type], &[i32_type]);
+        let wider_param = FunctionSignature::build(&[i32_type], &[top]);
+        let narrower_param = FunctionSignature::build(&[i32_type], &[i64_type]);
+        let wider_return = FunctionSignature::build(&[top], &[i32_type]);
+        let narrower_return = FunctionSignature::build(&[i64_type], &[i32_type]);
+        let fewer_returns = FunctionSignature::build(&[], &[i32_type]);
+        let fewer_params = FunctionSignature::build(&[i32_type], &[]);
+        for signature in [
+            base,
+            wider_param,
+            narrower_param,
+            wider_return,
+            narrower_return,
+            fewer_returns,
+            fewer_params,
+        ] {
             module.add_type_for_testing(TypeDefinition::function(
                 signature,
                 K_NO_SUPER_TYPE,
@@ -99,11 +106,26 @@ mod tests {
         }
         let index = ModuleTypeIndex::from_index;
         assert!(valid_function_subtype_definition(index(0), index(0), &module));
+        // Контравариантность параметров: base-параметр <: wider-параметр.
         assert!(valid_function_subtype_definition(index(1), index(0), &module));
+        // Ковариантность возвратов: base-возврат <: wider-возврат.
         assert!(valid_function_subtype_definition(index(0), index(3), &module));
         assert!(!valid_function_subtype_definition(index(3), index(0), &module));
         assert!(!valid_function_subtype_definition(index(2), index(0), &module));
         assert!(!valid_function_subtype_definition(index(4), index(0), &module));
         assert!(!valid_function_subtype_definition(index(5), index(0), &module));
+        assert!(!valid_function_subtype_definition(index(6), index(0), &module));
+    }
+
+    /// Не функция в индексе нарушает DCHECK эталона.
+    #[test]
+    #[should_panic]
+    fn valid_function_subtype_non_function_panics() {
+        let mut module = WasmModule::new();
+        module.add_type_for_testing(TypeDefinition::struct_type(
+            ModuleTypeIndex::from_index(0),
+        ));
+        let index = ModuleTypeIndex::from_index(0);
+        let _ = valid_function_subtype_definition(index, index, &module);
     }
 }
