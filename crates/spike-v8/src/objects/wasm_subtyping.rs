@@ -3,10 +3,12 @@
 //!
 //! Вход: ValueType (включая heap-типы) и модули, в которых они определены.
 //! Выход: признак подтипа или несвязанности.
-//! Зависимости: [`super::wasm_module`], [`super::wasm_module_primitives`],
-//! [`super::wasm_subtyping_helpers`], [`super::wasm_value_type`].
+//! Зависимости: [`super::wasm_canonical_value_type`], [`super::wasm_module`],
+//! [`super::wasm_module_primitives`], [`super::wasm_subtyping_helpers`],
+//! [`super::wasm_value_type`].
 //! Побочные эффекты: нет.
-//! CanonicalValueType-перегрузка с TypeCanonicalizer остаётся слою канонизации.
+//! CanonicalValueType-перегрузка реализована здесь; TypeCanonicalizer::
+//! IsHeapSubtype остаётся слою канонизации.
 //! Безопасности: unsafe нет.
 
 use super::wasm_canonical_value_type::CanonicalValueType;
@@ -300,6 +302,26 @@ mod tests {
         }
     }
 
+    /// Шов, проверяющий порядок переданных канонических индексов.
+    struct OrderedCanonicalLookup {
+        result: bool,
+        expected_sub: CanonicalTypeIndex,
+        expected_sup: CanonicalTypeIndex,
+    }
+
+    impl CanonicalHeapSubtypeLookup for OrderedCanonicalLookup {
+        /// Сверяет индексы и возвращает фиксированный ответ.
+        fn is_heap_subtype(
+            &self,
+            subtype: CanonicalTypeIndex,
+            supertype: CanonicalTypeIndex,
+        ) -> bool {
+            assert_eq!(subtype, self.expected_sub);
+            assert_eq!(supertype, self.expected_sup);
+            self.result
+        }
+    }
+
     /// Каноническая перегрузка: ранние ветки, равный индекс и шов.
     #[test]
     fn canonical_subtyping() {
@@ -340,6 +362,22 @@ mod tests {
             CanonicalValueType::primitive(super::super::wasm_value_type::NumericKind::K_I64),
             &lookup
         ));
+        let bottom = CanonicalValueType::from_raw_bit_field(GenericKind::K_BOTTOM.raw());
+        assert!(is_subtype_of_canonical(
+            bottom,
+            CanonicalValueType::primitive(super::super::wasm_value_type::NumericKind::K_I32),
+            &lookup
+        ));
+        let shared = CanonicalValueType::ref_(
+            CanonicalTypeIndex::from_index(0),
+            SharedFlag::Shared,
+            RefTypeKind::Struct,
+        );
+        assert!(!is_subtype_of_canonical(
+            shared,
+            reference(0, false, false),
+            &lookup
+        ));
         assert!(!is_subtype_of_canonical(
             reference(0, true, false),
             reference(0, false, false),
@@ -352,25 +390,36 @@ mod tests {
         ));
         assert_eq!(lookup.calls.get(), 0);
 
-        let lookup = FixedCanonicalLookup {
+        let lookup = OrderedCanonicalLookup {
             result: true,
-            calls: std::cell::Cell::new(0),
+            expected_sub: CanonicalTypeIndex::from_index(1),
+            expected_sup: CanonicalTypeIndex::from_index(0),
         };
         assert!(is_subtype_of_canonical(
             reference(1, false, false),
             reference(0, false, false),
             &lookup
         ));
-        assert_eq!(lookup.calls.get(), 1);
-        let lookup = FixedCanonicalLookup {
+        let lookup = OrderedCanonicalLookup {
             result: false,
-            calls: std::cell::Cell::new(0),
+            expected_sub: CanonicalTypeIndex::from_index(1),
+            expected_sup: CanonicalTypeIndex::from_index(0),
         };
         assert!(!is_subtype_of_canonical(
             reference(1, false, false),
             reference(0, false, false),
             &lookup
         ));
+        let both_exact_lookup = FixedCanonicalLookup {
+            result: true,
+            calls: std::cell::Cell::new(0),
+        };
+        assert!(!is_subtype_of_canonical(
+            reference(1, false, true),
+            reference(0, false, true),
+            &both_exact_lookup
+        ));
+        assert_eq!(both_exact_lookup.calls.get(), 0);
         let lookup = FixedCanonicalLookup {
             result: true,
             calls: std::cell::Cell::new(0),

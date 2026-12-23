@@ -122,7 +122,10 @@ mod tests {
         assert_eq!(null_sentinel_impl(view), view);
         assert_eq!(null_sentinel_impl(view.as_non_null()), view);
         let shared_func = heap_type_from_code_of(K_FUNC_REF_CODE, SharedFlag::Shared);
-        assert_eq!(null_sentinel_impl(shared_func).is_shared(), SharedFlag::Shared);
+        assert_eq!(
+            null_sentinel_impl(shared_func).is_shared(),
+            SharedFlag::Shared
+        );
         let module = super::super::wasm_module::WasmModule::new();
         let nulled = to_null_sentinel(reference(K_FUNC_REF_CODE), &module);
         assert_eq!(nulled.generic_kind(), GenericKind::K_NO_FUNC);
