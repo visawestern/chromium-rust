@@ -61,12 +61,15 @@ pub fn get_inlining_position(inlining_positions: &[u8], inlining_id: usize) -> (
     let Some(start) = ELEMENT_SIZE.checked_mul(inlining_id) else {
         panic!("GetInliningPosition: смещение элемента без переполнения");
     };
+    let Some(end) = start.checked_add(ELEMENT_SIZE) else {
+        panic!("GetInliningPosition: конец элемента без переполнения");
+    };
     assert!(
         start <= inlining_positions.len(),
         "GetInliningPosition: начало в пределах"
     );
     assert!(
-        start + ELEMENT_SIZE <= inlining_positions.len(),
+        end <= inlining_positions.len(),
         "GetInliningPosition: элемент целиком"
     );
     let mut offset = start;
@@ -164,5 +167,12 @@ mod tests {
     #[should_panic]
     fn inlining_position_overflow_panics() {
         let _ = get_inlining_position(&[0u8; 4], usize::MAX);
+    }
+
+    /// Переполнение конца элемента паникует.
+    #[test]
+    #[should_panic]
+    fn inlining_position_end_overflow_panics() {
+        let _ = get_inlining_position(&[0u8; 4], usize::MAX / 13);
     }
 }
