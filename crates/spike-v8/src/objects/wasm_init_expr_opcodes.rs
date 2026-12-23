@@ -100,7 +100,7 @@ pub fn from_init_expr_operator(operator: InitExprOperator) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::super::wasm_init_expr::InitExprOperator;
-    use super::super::wasm_init_expr_opcodes::*;
+    use super::*;
 
     /// Каждый оператор даёт ожидаемый полный опкод.
     #[test]
@@ -135,5 +135,6 @@ mod tests {
         for (operator, code) in cases {
             assert_eq!(from_init_expr_operator(operator), code, "{operator:?}");
         }
+        assert_eq!(K_EXPR_END, 0x0b);
     }
 }
