@@ -27,7 +27,8 @@ const NONE_TYPES: [StandardType; 6] = [
 /// Null-представитель heap-типа (NullSentinelImpl эталона).
 ///
 /// Вход: ValueType. Выход: первый none-тип, являющийся подтипом родового вида
-/// типа, с сохранением shared; для string view возвращается сам тип.
+/// типа, с сохранением shared; для string view возвращается тот же вид с
+/// нормализованной nullable.
 /// Зависимости: [`upcast_to_standard_type`], [`subtype_lookup`],
 /// [`to_generic_kind`]. Побочных эффектов нет; паникует, если семейство не
 /// найдено (UNREACHABLE эталона).
@@ -74,7 +75,7 @@ mod tests {
     }
 
     /// Null-представитель выбирает ближайший none-тип, а string view
-    /// остаётся собой.
+    /// нормализуется к nullable.
     #[test]
     fn null_sentinels() {
         assert_eq!(

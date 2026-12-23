@@ -1,0 +1,274 @@
+//! Отношение подтипирования wasm-типов (`IsSubtypeOf`, `IsHeapSubtypeOf`,
+//! `HeapTypesUnrelated` в `wasm-subtyping.h/.cc`) эталона R0.
+//!
+//! Вход: ValueType (включая heap-типы) и модули, в которых они определены.
+//! Выход: признак подтипа или несвязанности.
+//! Зависимости: [`super::wasm_module`], [`super::wasm_module_primitives`],
+//! [`super::wasm_subtyping_helpers`], [`super::wasm_value_type`].
+//! Побочные эффекты: нет.
+//! CanonicalValueType-перегрузка с TypeCanonicalizer остаётся слою канонизации.
+//! Безопасности: unsafe нет.
+
+use super::wasm_module::WasmModule;
+use super::wasm_module_primitives::ModuleTypeIndex;
+use super::wasm_subtyping_helpers::{
+    is_generic_subtype_of_indexed_types, subtype_lookup, upcast_to_standard_type,
+};
+use super::wasm_value_type::{ValueType, K_IS_NULLABLE_MASK};
+
+/// Общая часть проверки для value/heap типов (IsSubtypeOf_CommonImpl
+/// эталона).
+///
+/// Вход: подтип и надтип (не числовые). Выход: Some(готовый ответ) или None,
+/// если нужна проверка индексов. Зависимости:
+/// [`is_generic_subtype_of_indexed_types`], [`subtype_lookup`],
+/// [`upcast_to_standard_type`]. Побочных эффектов нет.
+fn is_subtype_of_common_impl(subtype: ValueType, supertype: ValueType) -> Option<bool> {
+    assert!(
+        !subtype.is_numeric() && !supertype.is_numeric(),
+        "IsSubtypeOf: не числовые типы"
+    );
+    if subtype.is_bottom() {
+        return Some(true);
+    }
+    if subtype.is_shared() != supertype.is_shared() {
+        return Some(false);
+    }
+    if supertype.has_index() {
+        if subtype.has_index() {
+            if supertype.is_exact() && !subtype.is_exact() {
+                return Some(false);
+            }
+            return None;
+        }
+        if !is_generic_subtype_of_indexed_types(subtype) {
+            return Some(false);
+        }
+    }
+    Some(subtype_lookup(
+        upcast_to_standard_type(subtype),
+        upcast_to_standard_type(supertype),
+    ))
+}
+
+/// Реализация для heap-типов (IsSubtypeOfImpl для HeapType).
+///
+/// Вход: подтип, надтип и их модули. Выход: является ли подтип подтипом.
+/// Зависимости: [`is_subtype_of_common_impl`], [`WasmModule::canonical_type_id`],
+/// [`WasmModule::supertype`]. Побочных эффектов нет.
+fn is_subtype_of_impl_heap(
+    subtype: ValueType,
+    supertype: ValueType,
+    sub_module: &WasmModule,
+    super_module: &WasmModule,
+) -> bool {
+    assert!(
+        subtype != supertype || !std::ptr::eq(sub_module, super_module),
+        "IsSubtypeOfImpl: разные типы или модули"
+    );
+    if let Some(result) = is_subtype_of_common_impl(subtype, supertype) {
+        return result;
+    }
+    assert!(
+        subtype.has_index() && supertype.has_index(),
+        "IsSubtypeOfImpl: оба типа индексированы"
+    );
+    let mut sub_index = ModuleTypeIndex::from_index(subtype.payload());
+    let super_index = ModuleTypeIndex::from_index(supertype.payload());
+    let super_canon = super_module.canonical_type_id(super_index);
+    if supertype.is_exact() {
+        return sub_module.canonical_type_id(sub_index) == super_canon;
+    }
+    loop {
+        if sub_module.canonical_type_id(sub_index) == super_canon {
+            return true;
+        }
+        sub_index = sub_module.supertype(sub_index);
+        if !sub_index.valid() {
+            return false;
+        }
+    }
+}
+
+/// Реализация для value-типов (IsSubtypeOfImpl для ValueType).
+///
+/// Вход: подтип, надтип и их модули. Выход: является ли подтип подтипом.
+/// Зависимости: [`is_subtype_of_impl_heap`]. Побочных эффектов нет.
+fn is_subtype_of_impl_value(
+    subtype: ValueType,
+    supertype: ValueType,
+    sub_module: &WasmModule,
+    super_module: &WasmModule,
+) -> bool {
+    if supertype.is_top() {
+        return true;
+    }
+    if subtype.is_numeric() {
+        return subtype == supertype;
+    }
+    if supertype.is_numeric() {
+        return subtype.is_bottom();
+    }
+    if subtype.is_nullable() && !supertype.is_nullable() {
+        return false;
+    }
+    let same_heap = (subtype.bits() & !K_IS_NULLABLE_MASK)
+        == (supertype.bits() & !K_IS_NULLABLE_MASK);
+    if same_heap && std::ptr::eq(sub_module, super_module) {
+        return true;
+    }
+    is_subtype_of_impl_heap(subtype, supertype, sub_module, super_module)
+}
+
+/// Является ли value-тип подтипом другого в одном модуле (IsSubtypeOf
+/// эталона).
+///
+/// Вход: два ValueType и модуль. Выход: признак подтипа; равные типы дают
+/// true сразу. Зависимости: [`is_subtype_of_impl_value`].
+/// Побочных эффектов нет.
+pub fn is_subtype_of(subtype: ValueType, supertype: ValueType, module: &WasmModule) -> bool {
+    if subtype == supertype {
+        return true;
+    }
+    is_subtype_of_impl_value(subtype, supertype, module, module)
+}
+
+/// Является ли heap-тип подтипом другого в одном модуле (IsHeapSubtypeOf
+/// эталона).
+///
+/// Вход: два heap-типа и модуль. Выход: признак подтипа; равные типы дают
+/// true сразу. Зависимости: [`is_subtype_of_impl_heap`].
+/// Побочных эффектов нет.
+pub fn is_heap_subtype_of(subtype: ValueType, supertype: ValueType, module: &WasmModule) -> bool {
+    if subtype == supertype {
+        return true;
+    }
+    is_subtype_of_impl_heap(subtype, supertype, module, module)
+}
+
+/// Несвязаны ли два heap-типа (HeapTypesUnrelated эталона).
+///
+/// Вход: два heap-типа и модуль. Выход: true, если ни один не подтип другого.
+/// Зависимости: [`is_heap_subtype_of`]. Побочных эффектов нет.
+pub fn heap_types_unrelated(heap1: ValueType, heap2: ValueType, module: &WasmModule) -> bool {
+    !is_heap_subtype_of(heap1, heap2, module) && !is_heap_subtype_of(heap2, heap1, module)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::wasm_canonical_value_type::CanonicalValueType;
+    use super::super::wasm_feature_sets::all_enabled_features;
+    use super::super::wasm_function_signature::FunctionSignature;
+    use super::super::wasm_heap_type_reader::read_heap_type_of;
+    use super::super::wasm_module::WasmModule;
+    use super::super::wasm_module_primitives::{CanonicalTypeIndex, ModuleTypeIndex, K_NO_SUPER_TYPE};
+    use super::super::wasm_subtyping::*;
+    use super::super::wasm_type_definition::TypeDefinition;
+    use super::super::wasm_value_type::{
+        Exactness, GenericKind, Nullability, RefTypeKind, SharedFlag, ValueType,
+    };
+    use super::super::wasm_value_type_reader::ValueTypeReaderOptions;
+    use super::super::wasm_value_type_validation::populate;
+
+    /// Модуль с цепочкой типов 1 → 0 и разными каноническими id.
+    fn module_with_chain() -> WasmModule {
+        let mut module = WasmModule::new();
+        module.add_type_for_testing(TypeDefinition::function(
+            FunctionSignature::build(&[], &[]),
+            K_NO_SUPER_TYPE,
+            false,
+            SharedFlag::Unshared,
+        ));
+        module.add_type_for_testing(TypeDefinition::function(
+            FunctionSignature::build(&[], &[]),
+            ModuleTypeIndex::from_index(0),
+            false,
+            SharedFlag::Unshared,
+        ));
+        module.isorecursive_canonical_type_ids[0] = CanonicalTypeIndex::from_index(10);
+        module.isorecursive_canonical_type_ids[1] = CanonicalTypeIndex::from_index(11);
+        module
+    }
+
+    /// Индексированный heap-тип по индексу, дополненный модулем.
+    fn indexed(index: u32, module: &WasmModule) -> ValueType {
+        let mut detected = super::super::wasm_feature_sets::WasmDetectedFeatures::default();
+        let (mut type_of, _) = read_heap_type_of(
+            &[index as u8],
+            0,
+            all_enabled_features(),
+            &mut detected,
+            ValueTypeReaderOptions::default(),
+        )
+        .unwrap();
+        populate(&mut type_of, module);
+        type_of
+    }
+
+    /// Цепочка надтипов и exact-правило для heap-типов.
+    #[test]
+    fn heap_subtyping_chain() {
+        let module = module_with_chain();
+        assert!(is_heap_subtype_of(indexed(1, &module), indexed(0, &module), &module));
+        let exact_super = indexed(0, &module).as_exact(Exactness::Exact);
+        assert!(!is_heap_subtype_of(indexed(1, &module), exact_super, &module));
+        assert!(!heap_types_unrelated(
+            indexed(0, &module),
+            indexed(1, &module),
+            &module
+        ));
+    }
+
+    /// Generic none-тип может быть подтипом индексированного struct-типа.
+    #[test]
+    fn generic_subtype_of_indexed() {
+        let mut module = WasmModule::new();
+        module.add_type_for_testing(TypeDefinition::struct_type(ModuleTypeIndex::from_index(0)));
+        let none = ValueType::generic(
+            GenericKind::K_NONE,
+            Nullability::Nullable,
+            SharedFlag::Unshared,
+        );
+        assert!(is_heap_subtype_of(none, indexed(0, &module), &module));
+    }
+
+    /// Числовые типы, nullable-правило и bottom.
+    #[test]
+    fn value_subtyping() {
+        let module = WasmModule::new();
+        assert!(is_subtype_of(
+            ValueType::primitive(super::super::wasm_value_type::NumericKind::K_I32),
+            ValueType::primitive(super::super::wasm_value_type::NumericKind::K_I32),
+            &module
+        ));
+        assert!(!is_subtype_of(
+            ValueType::primitive(super::super::wasm_value_type::NumericKind::K_I32),
+            ValueType::primitive(super::super::wasm_value_type::NumericKind::K_I64),
+            &module
+        ));
+        let nullable_func = CanonicalValueType::ref_null(
+            CanonicalTypeIndex::from_index(0),
+            SharedFlag::Unshared,
+            RefTypeKind::Function,
+        )
+        .value_type();
+        let non_null_func = CanonicalValueType::ref_(
+            CanonicalTypeIndex::from_index(0),
+            SharedFlag::Unshared,
+            RefTypeKind::Function,
+        )
+        .value_type();
+        assert!(!is_subtype_of(nullable_func, non_null_func, &module));
+        assert!(is_subtype_of(non_null_func, nullable_func, &module));
+        let bottom = ValueType::generic(
+            GenericKind::K_BOTTOM,
+            Nullability::Nullable,
+            SharedFlag::Unshared,
+        );
+        assert!(is_subtype_of(
+            bottom,
+            ValueType::primitive(super::super::wasm_value_type::NumericKind::K_I32),
+            &module
+        ));
+    }
+}
