@@ -2,8 +2,10 @@
 //! `WasmCode::GetInliningPosition` (`source-position.h`,
 //! `wasm-code-manager.cc`) эталона R0.
 //!
-//! Вход: сырая позиция или закодированная таблица позиций и смещение кода.
-//! Выход: внешняя ли позиция, скриптовое смещение, смещение перед кодом.
+//! Вход: сырая позиция, закодированная таблица позиций и смещение кода либо
+//! байты inlining-позиций и id.
+//! Выход: внешняя ли позиция, скриптовое смещение, смещение перед кодом,
+//! декодированная inlining-позиция.
 //! Зависимости: [`super::source_position_table`].
 //! Побочные эффекты: нет.
 //! Поля SourcePosition: 1 бит external, 30 бит script_offset со сдвигом 1,
@@ -50,8 +52,9 @@ pub fn get_source_offset_before(source_positions: &[u8], code_offset: i32) -> i3
 ///
 /// Вход: байты inlining_positions и id. Выход: (int, bool, сырая
 /// SourcePosition). Зависимости: нет. Побочные эффекты: нет; паникует на
-/// обрезанном элементе. DCHECK начала эталона сохранён, вторая проверка
-/// добавлена для безопасного чтения элемента.
+/// обрезанном элементе и при переполнении смещения элемента. DCHECK начала
+/// эталона сохранён, вторая проверка добавлена для безопасного чтения, а
+/// checked_mul заменяет переполнение size_t.
 pub fn get_inlining_position(inlining_positions: &[u8], inlining_id: usize) -> (i32, bool, i64) {
     const ELEMENT_SIZE: usize =
         std::mem::size_of::<i32>() + std::mem::size_of::<bool>() + std::mem::size_of::<i64>();
@@ -67,7 +70,7 @@ pub fn get_inlining_position(inlining_positions: &[u8], inlining_id: usize) -> (
         "GetInliningPosition: элемент целиком"
     );
     let mut offset = start;
-    let first = i32::from_le_bytes(
+    let first = i32::from_ne_bytes(
         inlining_positions[offset..offset + 4]
             .try_into()
             .expect("GetInliningPosition: int"),
@@ -75,7 +78,7 @@ pub fn get_inlining_position(inlining_positions: &[u8], inlining_id: usize) -> (
     offset += 4;
     let second = inlining_positions[offset] != 0;
     offset += 1;
-    let raw = i64::from_le_bytes(
+    let raw = i64::from_ne_bytes(
         inlining_positions[offset..offset + 8]
             .try_into()
             .expect("GetInliningPosition: SourcePosition"),
@@ -132,12 +135,12 @@ mod tests {
     #[test]
     fn inlining_position() {
         let mut bytes = Vec::new();
-        bytes.extend((-7i32).to_le_bytes());
+        bytes.extend((-7i32).to_ne_bytes());
         bytes.push(1);
-        bytes.extend(150i64.to_le_bytes());
-        bytes.extend(9i32.to_le_bytes());
+        bytes.extend(150i64.to_ne_bytes());
+        bytes.extend(9i32.to_ne_bytes());
         bytes.push(0);
-        bytes.extend(0i64.to_le_bytes());
+        bytes.extend(0i64.to_ne_bytes());
         assert_eq!(get_inlining_position(&bytes, 0), (-7, true, 150));
         assert_eq!(get_inlining_position(&bytes, 1), (9, false, 0));
     }

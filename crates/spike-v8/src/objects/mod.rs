@@ -88,6 +88,7 @@ pub mod wasm_global_object;
 pub mod wasm_instance;
 pub mod wasm_disjoint_allocation_pool;
 pub mod wasm_code_space_layout;
+pub mod wasm_code_kind;
 pub mod wasm_tag;
 pub mod wasm_dispatch_table;
 pub mod wasm_function_data;

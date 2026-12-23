@@ -37,17 +37,26 @@ impl AddressRegion {
     }
 
     /// Содержит ли адрес (contains(Address) эталона).
+    ///
+    /// Вход: адрес. Выход: true внутри региона. Зависимости: поля региона.
+    /// Побочных эффектов нет.
     pub const fn contains_address(&self, address: usize) -> bool {
         address.wrapping_sub(self.begin) < self.size
     }
 
     /// Содержит ли диапазон (contains(Address, size) эталона).
+    ///
+    /// Вход: адрес и размер. Выход: true для диапазона внутри региона.
+    /// Зависимости: поля региона. Побочных эффектов нет.
     pub const fn contains_range(&self, address: usize, size: usize) -> bool {
         let offset = address.wrapping_sub(self.begin);
         offset < self.size && offset.wrapping_add(size) <= self.size
     }
 
     /// Содержит ли регион (contains(AddressRegion) эталона).
+    ///
+    /// Вход: регион. Выход: true для региона внутри. Зависимости:
+    /// [`contains_range`](Self::contains_range). Побочных эффектов нет.
     pub const fn contains_region(&self, region: AddressRegion) -> bool {
         self.contains_range(region.begin, region.size)
     }
@@ -115,18 +124,14 @@ impl DisjointAllocationPool {
         );
         if let Some(above_region) = above {
             if new_region.end() == above_region.begin {
-                let mut merged = AddressRegion::new(
-                    new_region.begin,
-                    new_region.size + above_region.size,
-                );
+                let mut merged =
+                    AddressRegion::new(new_region.begin, new_region.size + above_region.size);
                 assert_eq!(merged.end(), above_region.end());
                 let below = self.regions.range(..new_region).next_back().copied();
                 if let Some(below_region) = below {
                     if below_region.end() == new_region.begin {
-                        merged = AddressRegion::new(
-                            below_region.begin,
-                            below_region.size + merged.size,
-                        );
+                        merged =
+                            AddressRegion::new(below_region.begin, below_region.size + merged.size);
                         self.regions.remove(&below_region);
                     }
                 }
@@ -148,10 +153,8 @@ impl DisjointAllocationPool {
             );
         }
         if below_region.end() == new_region.begin {
-            let merged = AddressRegion::new(
-                below_region.begin,
-                below_region.size + new_region.size,
-            );
+            let merged =
+                AddressRegion::new(below_region.begin, below_region.size + new_region.size);
             assert_eq!(merged.end(), new_region.end());
             self.regions.remove(&below_region);
             self.regions.insert(merged);
@@ -179,11 +182,7 @@ impl DisjointAllocationPool {
     /// Вход: размер и ограничивающий регион. Выход: регион или пустой.
     /// Зависимости: [`AddressRegion::overlap`].
     /// Побочные эффекты: дробит или уменьшает найденный регион.
-    pub fn allocate_in_region(
-        &mut self,
-        size: usize,
-        region: AddressRegion,
-    ) -> AddressRegion {
+    pub fn allocate_in_region(&mut self, size: usize, region: AddressRegion) -> AddressRegion {
         let candidates: Vec<AddressRegion> = self.regions.iter().copied().collect();
         let position = candidates.partition_point(|candidate| candidate.begin < region.begin);
         let start = position.saturating_sub(1);
@@ -203,10 +202,8 @@ impl DisjointAllocationPool {
                 self.regions
                     .insert(AddressRegion::new(old.begin, old.size - size));
             } else {
-                self.regions.insert(AddressRegion::new(
-                    old.begin,
-                    allocated.begin - old.begin,
-                ));
+                self.regions
+                    .insert(AddressRegion::new(old.begin, allocated.begin - old.begin));
                 self.regions.insert(AddressRegion::new(
                     allocated.end(),
                     old.end() - allocated.end(),
@@ -234,6 +231,9 @@ mod tests {
         assert_eq!(region(10, 5).overlap(region(12, 10)), region(12, 3));
         assert_eq!(region(10, 5).overlap(region(20, 1)), region(20, 0));
         assert!(region(10, 0).is_empty());
+        assert!(!region(10, 0).contains_address(10));
+        assert!(!region(10, 0).contains_range(10, 0));
+        assert!(!region(10, 0).contains_region(region(10, 0)));
         let outer = region(10, 5);
         assert!(outer.contains_address(10));
         assert!(outer.contains_address(14));
@@ -250,7 +250,10 @@ mod tests {
     fn allocate_sequential() {
         let mut pool = DisjointAllocationPool::new(region(100, 100));
         assert_eq!(pool.allocate(50), region(100, 50));
-        assert_eq!(pool.regions().iter().copied().collect::<Vec<_>>(), vec![region(150, 50)]);
+        assert_eq!(
+            pool.regions().iter().copied().collect::<Vec<_>>(),
+            vec![region(150, 50)]
+        );
         assert_eq!(pool.allocate(60), AddressRegion::default());
         assert_eq!(pool.allocate(50), region(150, 50));
         assert!(pool.is_empty());
@@ -261,15 +264,24 @@ mod tests {
     #[test]
     fn allocate_in_region() {
         let mut pool = DisjointAllocationPool::new(region(100, 100));
-        assert_eq!(pool.allocate_in_region(20, region(120, 50)), region(120, 20));
+        assert_eq!(
+            pool.allocate_in_region(20, region(120, 50)),
+            region(120, 20)
+        );
         assert_eq!(
             pool.regions().iter().copied().collect::<Vec<_>>(),
             vec![region(100, 20), region(140, 60)]
         );
-        assert_eq!(pool.allocate_in_region(70, region(120, 50)), AddressRegion::default());
+        assert_eq!(
+            pool.allocate_in_region(70, region(120, 50)),
+            AddressRegion::default()
+        );
         // Выделение в конце региона усекает его с конца.
         let mut end_pool = DisjointAllocationPool::new(region(100, 100));
-        assert_eq!(end_pool.allocate_in_region(20, region(180, 50)), region(180, 20));
+        assert_eq!(
+            end_pool.allocate_in_region(20, region(180, 50)),
+            region(180, 20)
+        );
         assert_eq!(
             end_pool.regions().iter().copied().collect::<Vec<_>>(),
             vec![region(100, 80)]
