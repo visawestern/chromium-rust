@@ -1,9 +1,10 @@
 //! Вспомогательные чистые функции `wasm-subtyping.cc` эталона R0:
 //! эквивалентность индексов, приведение к StandardType, родовой вид,
-//! точность объединения и проверка generic-подтипа индексированных типов.
+//! пары подтипирования и сжатые индексы, отношение подтипирования, точность
+//! объединения и проверка generic-подтипа индексированных типов.
 //!
 //! Вход: модуль с каноническими индексами, StandardType или ValueType.
-//! Выход: булево значение, StandardType, GenericKind или Exactness.
+//! Выход: булево значение, StandardType, Option<u8>, GenericKind или Exactness.
 //! Зависимости: [`super::wasm_module`], [`super::wasm_module_primitives`],
 //! [`super::wasm_standard_type`],
 //! [`super::wasm_value_type`], [`super::wasm_value_type_encoding`].
@@ -98,7 +99,8 @@ pub fn not_in_subtype_relation(type_of: StandardType) -> bool {
 ///
 /// Вход: StandardType. Выход: Some(индекс) только для типов отношения,
 /// иначе None (kNotRelatedSentinel эталона). Зависимости:
-/// [`not_in_subtype_relation`], [`GENERIC_TYPES`]. Побочных эффектов нет.
+/// [`not_in_subtype_relation`]; порядок FOREACH_GENERIC_TYPE.
+/// Побочных эффектов нет.
 pub fn condensed_index(type_of: StandardType) -> Option<u8> {
     let mut next = 0u8;
     for candidate in GENERIC_TYPES {
@@ -116,8 +118,9 @@ pub fn condensed_index(type_of: StandardType) -> Option<u8> {
 /// Тип по сжатому индексу (CondensedToStandard эталона).
 ///
 /// Вход: сжатый индекс. Выход: StandardType. Зависимости:
-/// [`not_in_subtype_relation`], [`GENERIC_TYPES`]. Побочных эффектов нет;
-/// паникует на индексе вне пространства (UNREACHABLE эталона).
+/// [`not_in_subtype_relation`]; порядок FOREACH_GENERIC_TYPE.
+/// Побочных эффектов нет; паникует на индексе вне пространства
+/// (UNREACHABLE эталона).
 pub fn condensed_to_standard(condensed: u8) -> StandardType {
     let mut next = 0u8;
     for candidate in GENERIC_TYPES {
@@ -129,6 +132,53 @@ pub fn condensed_to_standard(condensed: u8) -> StandardType {
         }
     }
     panic!("CondensedToStandard: индекс вне пространства");
+}
+
+/// Транзитивно ли `sub` является подтипом `super` в сжатом пространстве
+/// (ComputeIsSubtype эталона).
+///
+/// Вход: сжатые индексы. Выход: true для равенства или цепочки пар
+/// [`SUBTYPING_PAIRS`]. Зависимости: [`SUBTYPING_PAIRS`],
+/// [`condensed_index`]. Побочных эффектов нет.
+pub fn compute_is_subtype(sub: u8, sup: u8) -> bool {
+    if sub == sup {
+        return true;
+    }
+    for (pair_sub, pair_sup) in SUBTYPING_PAIRS {
+        let raw_sub = condensed_index(*pair_sub).unwrap();
+        let raw_sup = condensed_index(*pair_sup).unwrap();
+        if sub == raw_sub {
+            if sup == raw_sup {
+                return true;
+            }
+            if compute_is_subtype(raw_sup, sup) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Является ли один StandardType подтипом другого (SubtypeLookup эталона).
+///
+/// Вход: тип и предполагаемый надтип. Выход: true для bottom, top-надтипа,
+/// равенства или отношения из [`compute_is_subtype`].
+/// Зависимости: [`condensed_index`], [`compute_is_subtype`].
+/// Побочных эффектов нет.
+pub fn subtype_lookup(sub: StandardType, sup: StandardType) -> bool {
+    if sub == StandardType::K_BOTTOM {
+        return true;
+    }
+    if sup == StandardType::K_TOP {
+        return true;
+    }
+    let Some(sub_condensed) = condensed_index(sub) else {
+        return sub == sup;
+    };
+    let Some(sup_condensed) = condensed_index(sup) else {
+        return false;
+    };
+    compute_is_subtype(sub_condensed, sup_condensed)
 }
 
 /// Родовой GenericKind для StandardType (ToGenericKind эталона).
@@ -353,6 +403,35 @@ mod tests {
         assert_eq!(indices, (0u8..18).collect::<Vec<_>>());
         assert_eq!(condensed_index(StandardType::K_VOID), None);
         assert_eq!(condensed_index(StandardType::K_I32), None);
+    }
+
+    /// Индекс вне сжатого пространства паникует (UNREACHABLE эталона).
+    #[test]
+    #[should_panic]
+    fn condensed_out_of_range_panics() {
+        let _ = condensed_to_standard(18);
+    }
+
+    /// Отношение подтипирования: прямые пары, транзитивность, bottom/top и
+    /// несвязанные типы.
+    #[test]
+    fn subtype_lookup_transitive() {
+        assert!(subtype_lookup(StandardType::K_BOTTOM, StandardType::K_FUNC));
+        assert!(subtype_lookup(StandardType::K_FUNC, StandardType::K_TOP));
+        assert!(subtype_lookup(StandardType::K_NONE, StandardType::K_ANY));
+        assert!(subtype_lookup(StandardType::K_NONE, StandardType::K_STRING));
+        assert!(subtype_lookup(StandardType::K_STRUCT, StandardType::K_EQ));
+        assert!(subtype_lookup(StandardType::K_NO_FUNC, StandardType::K_FUNC));
+        assert!(!subtype_lookup(StandardType::K_FUNC, StandardType::K_EXTERN));
+        assert!(!subtype_lookup(StandardType::K_EQ, StandardType::K_STRUCT));
+        assert!(subtype_lookup(
+            StandardType::K_STRING_VIEW_WTF8,
+            StandardType::K_STRING_VIEW_WTF8
+        ));
+        assert!(!subtype_lookup(
+            StandardType::K_STRING_VIEW_WTF8,
+            StandardType::K_ANY
+        ));
     }
 
     /// ToGenericKind: каждый родовой StandardType даёт свой GenericKind.
