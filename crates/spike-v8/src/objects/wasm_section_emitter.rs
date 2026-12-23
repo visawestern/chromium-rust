@@ -1,5 +1,6 @@
 //! `EmitSection`/`FixupSection` и вспомогательные `ZoneBuffer::reserve_u32v`/
-//! `patch_u32v`/`write_string` (`wasm-module-builder.cc/.h`) эталона R0.
+//! `patch_u32v`/`write_string` и запись секции данных
+//! (`wasm-module-builder.cc/.h`) эталона R0.
 //!
 //! Вход: код секции либо начало зарезервированного varint и значение.
 //! Выход: смещение зарезервированного varint или пропатченные байты.
@@ -8,7 +9,47 @@
 //! ZoneBuffer моделируется `Vec<u8>`/срезом; offset равен длине.
 //! Безопасности: unsafe нет.
 
+use super::wasm_constants::{K_DATA_SECTION_CODE, K_PASSIVE};
+use super::wasm_init_expr_opcodes::{K_EXPR_END, K_EXPR_I32_CONST};
 use super::wasm_leb_helper::{write_u32v, K_MAX_VAR_INT32_SIZE, K_PADDED_VAR_INT32_SIZE};
+
+/// Сегмент данных строителя модуля (вложенный WasmDataSegment эталона).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModuleBuilderDataSegment {
+    /// Байты сегмента.
+    pub data: Vec<u8>,
+    /// Адрес назначения активного сегмента.
+    pub dest: u32,
+    /// Копируется ли автоматически.
+    pub is_active: bool,
+}
+
+/// Пишет секцию данных (часть WasmModuleBuilder::WriteTo эталона).
+///
+/// Вход: буфер и сегменты. Выход: нет; пустой список ничего не пишет.
+/// Зависимости: [`emit_section`], [`fixup_section`], [`write_u32v`],
+/// [`ModuleBuilderDataSegment`]. Побочные эффекты: дописывает секцию.
+pub fn write_data_section(buffer: &mut Vec<u8>, segments: &[ModuleBuilderDataSegment]) {
+    if segments.is_empty() {
+        return;
+    }
+    let start = emit_section(K_DATA_SECTION_CODE as u8, buffer);
+    write_u32v(buffer, segments.len() as u32);
+    for segment in segments {
+        if segment.is_active {
+            // Линейный сегмент памяти и константное выражение адреса.
+            buffer.push(0);
+            buffer.push(K_EXPR_I32_CONST as u8);
+            write_u32v(buffer, segment.dest);
+            buffer.push(K_EXPR_END as u8);
+        } else {
+            buffer.push(K_PASSIVE);
+        }
+        write_u32v(buffer, segment.data.len() as u32);
+        buffer.extend_from_slice(&segment.data);
+    }
+    fixup_section(buffer, start);
+}
 
 /// Пишет строку с LEB-длиной (ZoneBuffer::write_string эталона).
 ///
@@ -108,6 +149,35 @@ mod tests {
         let mut empty = Vec::new();
         write_string(&mut empty, b"");
         assert_eq!(empty, vec![0]);
+    }
+
+    /// Секция данных: пустой список, активный и пассивный сегменты.
+    #[test]
+    fn writes_data_section() {
+        let mut empty = Vec::new();
+        write_data_section(&mut empty, &[]);
+        assert!(empty.is_empty());
+
+        let segments = [ModuleBuilderDataSegment {
+            data: vec![1, 2],
+            dest: 5,
+            is_active: true,
+        }];
+        let mut buffer = Vec::new();
+        write_data_section(&mut buffer, &segments);
+        assert_eq!(
+            buffer,
+            vec![11, 0x88, 0x80, 0x80, 0x80, 0, 1, 0, 0x41, 5, 0x0b, 2, 1, 2]
+        );
+
+        let passive = [ModuleBuilderDataSegment {
+            data: vec![3, 4],
+            dest: 0,
+            is_active: false,
+        }];
+        let mut buffer = Vec::new();
+        write_data_section(&mut buffer, &passive);
+        assert_eq!(buffer, vec![11, 0x85, 0x80, 0x80, 0x80, 0, 1, 1, 2, 3, 4]);
     }
 
     /// Длина строки больше u32::MAX паникует.
