@@ -1,14 +1,19 @@
-//! Оценка накладных расходов code space (`NumWasmFunctionsInFarJumpTable`,
-//! `OverheadPerCodeSpace` в `wasm-code-manager.cc`) эталона R0.
+//! Оценка накладных расходов и резервирования code space
+//! (`NumWasmFunctionsInFarJumpTable`, `OverheadPerCodeSpace`,
+//! `ReservationSizeForWasmCode`, `ReservationSizeForWrappers`,
+//! `SplitRangeByReservationsIfNeeded` в `wasm-code-manager.cc`) эталона R0.
 //!
-//! Вход: число объявленных функций, параметры раскладки и jump table.
-//! Выход: число функций в дальней таблице и размер накладных расходов.
+//! Вход: число объявленных функций, параметры раскладки, jump table, размеры
+//! и список принадлежащих code space регионов.
+//! Выход: число функций в дальней таблице, размер накладных расходов,
+//! резерв или список непересекающихся диапазонов.
 //! Зависимости: [`super::wasm_jump_table_layout`].
 //! Побочные эффекты: нет.
 //! Архитектурные константы и резерв Win64 передаются полями
 //! [`CodeSpaceLayout`]; RoundUp моделируется [`round_up`].
 //! Безопасности: unsafe нет.
 
+use super::wasm_disjoint_allocation_pool::AddressRegion;
 use super::wasm_jump_table_layout::JumpTableLayout;
 
 /// Параметры раскладки code space.
@@ -97,18 +102,12 @@ pub fn overhead_per_code_space(
     );
     overhead = overhead.wrapping_add(layout.win64_reserved_area);
     if layout.needs_far_jumps {
-        let far_functions = num_wasm_functions_in_far_jump_table(
-            num_declared_functions,
-            layout.needs_far_jumps,
-        ) as u32;
-        let far_size = jump_table.size_for_number_of_far_jump_slots(
-            layout.builtin_count,
-            far_functions,
-        );
-        overhead = overhead.wrapping_add(round_up(
-            far_size as usize,
-            layout.code_alignment,
-        ));
+        let far_functions =
+            num_wasm_functions_in_far_jump_table(num_declared_functions, layout.needs_far_jumps)
+                as u32;
+        let far_size =
+            jump_table.size_for_number_of_far_jump_slots(layout.builtin_count, far_functions);
+        overhead = overhead.wrapping_add(round_up(far_size as usize, layout.code_alignment));
     }
     overhead
 }
@@ -117,8 +116,9 @@ pub fn overhead_per_code_space(
 /// (ReservationSizeForWasmCode эталона).
 ///
 /// Вход: нужный размер, число объявленных функций, уже зарезервированное,
-/// раскладки и максимум code space. Выход: резерв не меньше нужного и не
-/// больше максимума. Зависимости: [`overhead_per_code_space`], [`round_up`].
+/// раскладки и максимум code space. Выход: резерв не больше максимума; он
+/// может быть меньше нужного размера, если тот превышает максимум (как в
+/// эталоне). Зависимости: [`overhead_per_code_space`], [`round_up`].
 /// Побочные эффекты: нет; паникует при минимуме больше максимума
 /// (FatalProcessOutOfMemory эталона).
 pub fn reservation_size_for_wasm_code(
@@ -161,8 +161,7 @@ pub fn reservation_size_for_wrappers(
     layout: CodeSpaceLayout,
     max_code_space_size: usize,
 ) -> usize {
-    let needed_size =
-        round_up(needed_size, layout.code_alignment) + layout.win64_reserved_area;
+    let needed_size = round_up(needed_size, layout.code_alignment) + layout.win64_reserved_area;
     let suggested_size = needed_size.max(total_reserved_so_far / 4);
     if needed_size > max_code_space_size {
         panic!("ReservationSizeForWrappers: превышен максимум code space");
@@ -170,9 +169,56 @@ pub fn reservation_size_for_wrappers(
     suggested_size.min(max_code_space_size)
 }
 
+/// Разбивает диапазон по принадлежащим code space регионам
+/// (SplitRangeByReservationsIfNeeded эталона).
+///
+/// Вход: диапазон, список регионов code space и флаг необходимости разбиения.
+/// Выход: диапазон целиком либо пересечения в обратном порядке.
+/// Зависимости: [`AddressRegion`]. Побочные эффекты: нет; паникует, если
+/// пересечения не покрывают диапазон (DCHECK эталона).
+pub fn split_range_by_reservations_if_needed(
+    range: AddressRegion,
+    owned_code_space: &[AddressRegion],
+    needs_split: bool,
+) -> Vec<AddressRegion> {
+    if !needs_split {
+        return vec![range];
+    }
+    let mut split_ranges = Vec::new();
+    let mut missing_begin = range.begin;
+    let mut missing_end = range.end();
+    for reserved in owned_code_space.iter().rev() {
+        let overlap_begin = missing_begin.max(reserved.begin);
+        let overlap_end = missing_end.min(reserved.end());
+        if overlap_begin >= overlap_end {
+            continue;
+        }
+        split_ranges.push(AddressRegion::new(
+            overlap_begin,
+            overlap_end - overlap_begin,
+        ));
+        if missing_begin == overlap_begin {
+            missing_begin = overlap_end;
+        }
+        if missing_end == overlap_end {
+            missing_end = overlap_begin;
+        }
+        if missing_begin >= missing_end {
+            break;
+        }
+    }
+    let total_split_size: usize = split_ranges.iter().map(|split| split.size).sum();
+    assert_eq!(
+        range.size, total_split_size,
+        "SplitRangeByReservationsIfNeeded: пересечения покрывают диапазон"
+    );
+    split_ranges
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::wasm_code_space_layout::*;
+    use super::super::wasm_disjoint_allocation_pool::AddressRegion;
     use super::super::wasm_jump_table_layout::JumpTableLayout;
 
     /// Jump table из тестов раунда 404.
@@ -228,6 +274,11 @@ mod tests {
             reservation_size_for_wasm_code(100, 3, 1000, layout, jump_table(), 1 << 20),
             250
         );
+        // Усечение максимумом без паники: 1000 нужного больше 500.
+        assert_eq!(
+            reservation_size_for_wasm_code(1000, 3, 0, layout, jump_table(), 500),
+            500
+        );
     }
 
     /// Превышение максимума при резервировании было паникой, а не тихим
@@ -244,7 +295,13 @@ mod tests {
     fn wrapper_reservation() {
         let layout = CodeSpaceLayout::new(8, false, 2, 0);
         assert_eq!(reservation_size_for_wrappers(100, 0, layout, 1 << 20), 104);
-        assert_eq!(reservation_size_for_wrappers(100, 1000, layout, 1 << 20), 250);
+        assert_eq!(
+            reservation_size_for_wrappers(100, 1000, layout, 1 << 20),
+            250
+        );
+        assert_eq!(reservation_size_for_wrappers(100, 10000, layout, 500), 500);
+        let win64 = CodeSpaceLayout::new(8, false, 2, 5);
+        assert_eq!(reservation_size_for_wrappers(100, 0, win64, 1 << 20), 109);
     }
 
     /// Превышение максимума для обёрток паникует.
@@ -253,6 +310,29 @@ mod tests {
     fn wrapper_reservation_limit_panics() {
         let layout = CodeSpaceLayout::new(8, false, 2, 0);
         let _ = reservation_size_for_wrappers(100, 0, layout, 100);
+    }
+
+    /// Разбиение диапазона: выключенный флаг и покрывающие регионы.
+    #[test]
+    fn split_range() {
+        let range = AddressRegion::new(100, 200);
+        assert_eq!(
+            split_range_by_reservations_if_needed(range, &[], false),
+            vec![range]
+        );
+        let owned = [
+            AddressRegion::new(100, 50),
+            AddressRegion::new(150, 100),
+            AddressRegion::new(250, 50),
+        ];
+        assert_eq!(
+            split_range_by_reservations_if_needed(range, &owned, true),
+            vec![
+                AddressRegion::new(250, 50),
+                AddressRegion::new(150, 100),
+                AddressRegion::new(100, 50),
+            ]
+        );
     }
 
     /// Накладные расходы: jump table, резерв Win64 и дальняя таблица.

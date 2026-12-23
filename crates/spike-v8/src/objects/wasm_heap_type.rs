@@ -9,14 +9,13 @@
 //! FOREACH_ABSTRACT_TYPE; равенство игнорирует биты ссылочности и nullable.
 //! Безопасности: unsafe нет.
 
-
 use super::wasm_constants::{
     K_ANY_REF_CODE, K_ARRAY_REF_CODE, K_CONT_REF_CODE, K_EQ_REF_CODE, K_EXN_REF_CODE,
-    K_EXTERN_REF_CODE, K_FIRST_HEAP_TYPE_CODE, K_LAST_HEAP_TYPE_CODE, K_FUNC_REF_CODE,
-    K_I31_REF_CODE, K_NO_CONT_CODE, K_NO_EXN_CODE,
-    K_NO_EXTERN_CODE, K_NO_FUNC_CODE, K_NO_WAITQUEUE_CODE, K_NONE_CODE, K_STRING_REF_CODE,
-    K_STRING_VIEW_ITER_CODE, K_STRING_VIEW_WTF16_CODE, K_STRING_VIEW_WTF8_CODE,
-    K_STRUCT_REF_CODE, K_VOID_CODE, K_WAITQUEUE_REF_CODE,
+    K_EXTERN_REF_CODE, K_FIRST_HEAP_TYPE_CODE, K_FUNC_REF_CODE, K_I31_REF_CODE,
+    K_LAST_HEAP_TYPE_CODE, K_NONE_CODE, K_NO_CONT_CODE, K_NO_EXN_CODE, K_NO_EXTERN_CODE,
+    K_NO_FUNC_CODE, K_NO_WAITQUEUE_CODE, K_STRING_REF_CODE, K_STRING_VIEW_ITER_CODE,
+    K_STRING_VIEW_WTF16_CODE, K_STRING_VIEW_WTF8_CODE, K_STRUCT_REF_CODE, K_VOID_CODE,
+    K_WAITQUEUE_REF_CODE,
 };
 use super::wasm_value_type::{
     GenericKind, Nullability, SharedFlag, ValueType, K_IS_NULLABLE_MASK, K_IS_REF_MASK,
@@ -139,10 +138,12 @@ mod tests {
             );
         }
         let void = ValueType::from_bits(GenericKind::K_VOID.raw());
-        assert_eq!(heap_type_code_of(void), (0xFFFF_FF80u32 | u32::from(0x40u8)) as i32);
-        let indexed = ValueType::from_bits(
-            super::super::wasm_value_type::K_TYPE_KIND_MASK | (5 << 8),
+        assert_eq!(
+            heap_type_code_of(void),
+            (0xFFFF_FF80u32 | u32::from(0x40u8)) as i32
         );
+        let indexed =
+            ValueType::from_bits(super::super::wasm_value_type::K_TYPE_KIND_MASK | (5 << 8));
         assert_eq!(heap_type_code_of(indexed), 5);
     }
 
@@ -158,10 +159,22 @@ mod tests {
     /// nullable.
     #[test]
     fn equality() {
-        let nullable = ValueType::generic(GenericKind::K_ANY, Nullability::Nullable, SharedFlag::Unshared);
-        let non_nullable = ValueType::generic(GenericKind::K_ANY, Nullability::NonNullable, SharedFlag::Unshared);
+        let nullable = ValueType::generic(
+            GenericKind::K_ANY,
+            Nullability::Nullable,
+            SharedFlag::Unshared,
+        );
+        let non_nullable = ValueType::generic(
+            GenericKind::K_ANY,
+            Nullability::NonNullable,
+            SharedFlag::Unshared,
+        );
         assert!(heap_types_equal_of(nullable, non_nullable));
-        let eq = ValueType::generic(GenericKind::K_EQ, Nullability::Nullable, SharedFlag::Unshared);
+        let eq = ValueType::generic(
+            GenericKind::K_EQ,
+            Nullability::Nullable,
+            SharedFlag::Unshared,
+        );
         assert!(!heap_types_equal_of(nullable, eq));
     }
 }
