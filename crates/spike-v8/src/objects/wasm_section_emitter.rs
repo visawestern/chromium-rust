@@ -4,13 +4,16 @@
 //!
 //! Вход: код секции, начало зарезервированного varint и значение, буфер и
 //! байты строки, сегменты данных.
-//! Выход: смещение зарезервированного varint или пропатченные байты.
-//! Зависимости: [`super::wasm_leb_helper`].
-//! Побочные эффекты: дописывает и меняет байты буфера.
+//! Выход: смещение зарезервированного varint, пропатченные байты или
+//! записанные секции данных/DataCount.
+//! Зависимости: [`super::wasm_constants`], [`super::wasm_init_expr_opcodes`],
+//! [`super::wasm_leb_helper`].
+//! Побочные эффекты: дописывает и меняет байты буфера; add_data_segment и
+//! add_passive_data_segment меняют список сегментов.
 //! ZoneBuffer моделируется `Vec<u8>`/срезом; offset равен длине.
 //! Безопасности: unsafe нет.
 
-use super::wasm_constants::{K_DATA_SECTION_CODE, K_PASSIVE};
+use super::wasm_constants::{K_DATA_COUNT_SECTION_CODE, K_DATA_SECTION_CODE, K_PASSIVE};
 use super::wasm_init_expr_opcodes::{K_EXPR_END, K_EXPR_I32_CONST};
 use super::wasm_leb_helper::{write_u32v, K_MAX_VAR_INT32_SIZE, K_PADDED_VAR_INT32_SIZE};
 
@@ -35,7 +38,7 @@ pub fn write_data_section(buffer: &mut Vec<u8>, segments: &[ModuleBuilderDataSeg
         return;
     }
     let start = emit_section(K_DATA_SECTION_CODE as u8, buffer);
-    write_u32v(buffer, segments.len() as u32);
+    write_u32v(buffer, length_as_u32(segments.len()));
     for segment in segments {
         if segment.is_active {
             // Линейный сегмент памяти и константное выражение адреса.
@@ -46,10 +49,24 @@ pub fn write_data_section(buffer: &mut Vec<u8>, segments: &[ModuleBuilderDataSeg
         } else {
             buffer.push(K_PASSIVE);
         }
-        write_u32v(buffer, segment.data.len() as u32);
+        write_u32v(buffer, length_as_u32(segment.data.len()));
         buffer.extend_from_slice(&segment.data);
     }
     fixup_section(buffer, start);
+}
+
+/// Пишет секцию DataCount при наличии пассивных сегментов (часть
+/// WasmModuleBuilder::WriteTo эталона).
+///
+/// Вход: буфер и сегменты. Выход: нет; без пассивных сегментов ничего не
+/// пишет. Зависимости: [`write_u32v`], [`length_as_u32`].
+/// Побочные эффекты: дописывает секцию.
+pub fn write_data_count_section(buffer: &mut Vec<u8>, segments: &[ModuleBuilderDataSegment]) {
+    if segments.iter().any(|segment| !segment.is_active) {
+        buffer.push(K_DATA_COUNT_SECTION_CODE as u8);
+        write_u32v(buffer, 1);
+        write_u32v(buffer, length_as_u32(segments.len()));
+    }
 }
 
 /// Добавляет активный сегмент данных (WasmModuleBuilder::AddDataSegment
@@ -89,16 +106,16 @@ pub fn add_passive_data_segment(segments: &mut Vec<ModuleBuilderDataSegment>, da
 /// Побочные эффекты: дописывает длину и байты; паникует при длине больше
 /// u32::MAX ([`string_length`]).
 pub fn write_string(buffer: &mut Vec<u8>, name: &[u8]) {
-    write_u32v(buffer, string_length(name.len()));
+    write_u32v(buffer, length_as_u32(name.len()));
     buffer.extend_from_slice(name);
 }
 
-/// Длина строки как u32 (DCHECK_EQ эталона).
+/// Длина как u32 (DCHECK_EQ эталона).
 ///
 /// Вход: длина в байтах. Выход: та же длина u32. Зависимости: нет.
 /// Побочных эффектов нет; паникует при длине больше u32::MAX.
-fn string_length(length: usize) -> u32 {
-    u32::try_from(length).expect("write_string: длина помещается в u32")
+fn length_as_u32(length: usize) -> u32 {
+    u32::try_from(length).expect("длина помещается в u32")
 }
 
 /// Резервирует место под padded u32v (ZoneBuffer::reserve_u32v).
@@ -184,6 +201,58 @@ mod tests {
         assert_eq!(empty, vec![0]);
     }
 
+    /// Мультибайтовые dest и длина данных кодируются LEB.
+    #[test]
+    fn writes_multibyte_data_segment() {
+        let segments = [ModuleBuilderDataSegment {
+            data: vec![0; 130],
+            dest: 300,
+            is_active: true,
+        }];
+        let mut buffer = Vec::new();
+        write_data_section(&mut buffer, &segments);
+        // Содержимое секции: count 1, active 0, i32.const, dest LEB2, end,
+        // длина данных LEB2, 130 байт = 138.
+        assert_eq!(buffer[0], 11);
+        assert_eq!(&buffer[1..6], &[0x8a, 0x81, 0x80, 0x80, 0x00]);
+        assert_eq!(buffer[6], 1);
+        assert_eq!(buffer[7], 0);
+        assert_eq!(buffer[8], 0x41);
+        assert_eq!(&buffer[9..11], &[0xac, 0x02]);
+        assert_eq!(buffer[11], 0x0b);
+        assert_eq!(&buffer[12..14], &[0x82, 0x01]);
+        assert_eq!(buffer.len(), 144);
+    }
+
+    /// DataCount пишется только при пассивном сегменте.
+    #[test]
+    fn writes_data_count_section() {
+        let active = [ModuleBuilderDataSegment {
+            data: vec![],
+            dest: 0,
+            is_active: true,
+        }];
+        let mut buffer = Vec::new();
+        write_data_count_section(&mut buffer, &active);
+        assert!(buffer.is_empty());
+
+        let passive = [
+            ModuleBuilderDataSegment {
+                data: vec![],
+                dest: 0,
+                is_active: true,
+            },
+            ModuleBuilderDataSegment {
+                data: vec![],
+                dest: 0,
+                is_active: false,
+            },
+        ];
+        let mut buffer = Vec::new();
+        write_data_count_section(&mut buffer, &passive);
+        assert_eq!(buffer, vec![12, 1, 2]);
+    }
+
     /// Секция данных: пустой список, активный и пассивный сегменты.
     #[test]
     fn writes_data_section() {
@@ -217,9 +286,9 @@ mod tests {
     /// где такой usize представим).
     #[test]
     #[cfg(target_pointer_width = "64")]
-    #[should_panic(expected = "write_string: длина помещается в u32")]
+    #[should_panic(expected = "длина помещается в u32")]
     fn string_length_overflow_panics() {
-        let _ = string_length(u32::MAX as usize + 1);
+        let _ = length_as_u32(u32::MAX as usize + 1);
     }
 
     /// Добавление активного и пассивного сегментов.

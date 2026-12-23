@@ -8,7 +8,6 @@
 //! Ошибки эталона пишутся в декодер; здесь исход-перечисление.
 //! Безопасности: unsafe нет.
 
-
 /// Исход проверки согласованности счётчиков.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MismatchedCountsOutcome {
