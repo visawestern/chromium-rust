@@ -1,0 +1,93 @@
+//! `SourcePosition::ScriptOffset` и `WasmCode::GetSourceOffsetBefore`
+//! (`source-position.h`, `wasm-code-manager.cc`) эталона R0.
+//!
+//! Вход: сырая позиция или закодированная таблица позиций и смещение кода.
+//! Выход: внешняя ли позиция, скриптовое смещение, смещение перед кодом.
+//! Зависимости: [`super::source_position_table`].
+//! Побочные эффекты: нет.
+//! Поля SourcePosition: 1 бит external, 30 бит script_offset со сдвигом 1,
+//! 16 бит inlining_id со сдвигом 31.
+//! Безопасности: unsafe нет.
+
+use super::source_position_table::get_source_position_before;
+
+/// Внешняя ли сырая позиция (SourcePosition::IsExternal эталона).
+///
+/// Вход: сырое значение. Выход: установлен ли младший бит.
+/// Зависимости: нет. Побочных эффектов нет.
+pub fn source_position_is_external(raw: i64) -> bool {
+    raw & 1 != 0
+}
+
+/// Скриптовое смещение из сырой позиции (SourcePosition::ScriptOffset
+/// эталона): 30-битное поле со сдвигом 1 минус один.
+///
+/// Вход: сырое значение. Выход: смещение скрипта.
+/// Зависимости: [`source_position_is_external`].
+/// Побочных эффектов нет; паникует для внешней позиции (DCHECK
+/// IsJavaScript эталона).
+pub fn source_position_script_offset(raw: i64) -> i32 {
+    assert!(
+        !source_position_is_external(raw),
+        "SourcePosition: ScriptOffset только для JavaScript"
+    );
+    (((raw as u64) >> 1) & ((1u64 << 30) - 1)) as i32 - 1
+}
+
+/// Скриптовое смещение перед смещением кода (WasmCode::GetSourceOffsetBefore
+/// эталона).
+///
+/// Вход: закодированная таблица и смещение кода. Выход: ScriptOffset
+/// последней подходящей позиции.
+/// Зависимости: [`get_source_position_before`],
+/// [`source_position_script_offset`]. Побочных эффектов нет.
+pub fn get_source_offset_before(source_positions: &[u8], code_offset: i32) -> i32 {
+    source_position_script_offset(get_source_position_before(source_positions, code_offset))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::source_position_offsets::*;
+    use super::super::source_position_table::{
+        FunctionEntryFilter, IterationFilter, PositionTableEntry,
+        SourcePositionTableBuilder, SourcePositionTableIterator,
+        K_FUNCTION_ENTRY_BYTECODE_OFFSET,
+    };
+
+    /// Внешняя позиция и ScriptOffset для JavaScript-позиции.
+    #[test]
+    fn script_offsets() {
+        assert!(source_position_is_external(201));
+        assert!(!source_position_is_external(150));
+        assert_eq!(source_position_script_offset(150), 74);
+        assert_eq!(source_position_script_offset(0), -1);
+    }
+
+    /// ScriptOffset внешней позиции нарушает DCHECK.
+    #[test]
+    #[should_panic]
+    fn script_offset_external_panics() {
+        let _ = source_position_script_offset(201);
+    }
+
+    /// GetSourceOffsetBefore берёт ScriptOffset последней подходящей записи.
+    #[test]
+    fn source_offset_before() {
+        let mut builder = SourcePositionTableBuilder::new();
+        builder.add_entry(PositionTableEntry {
+            source_position: 0,
+            code_offset: K_FUNCTION_ENTRY_BYTECODE_OFFSET,
+            is_statement: true,
+            is_breakable: true,
+        });
+        builder.add_position(5, 150, false, true);
+        let bytes = builder.to_bytes();
+        let iterator = SourcePositionTableIterator::new(
+            &bytes,
+            IterationFilter::JavaScriptOnly,
+            FunctionEntryFilter::SkipFunctionEntry,
+        );
+        assert!(!iterator.done());
+        assert_eq!(get_source_offset_before(&bytes, 6), 74);
+    }
+}

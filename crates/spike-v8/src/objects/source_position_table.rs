@@ -402,8 +402,8 @@ impl<'a> SourcePositionTableIterator<'a> {
 pub fn get_source_position_before(source_positions: &[u8], code_offset: i32) -> i64 {
     let mut iterator = SourcePositionTableIterator::new(
         source_positions,
-        IterationFilter::All,
-        FunctionEntryFilter::DontSkipFunctionEntry,
+        IterationFilter::JavaScriptOnly,
+        FunctionEntryFilter::SkipFunctionEntry,
     );
     let mut position = 0;
     while !iterator.done() && iterator.code_offset() < code_offset {
@@ -415,6 +415,7 @@ pub fn get_source_position_before(source_positions: &[u8], code_offset: i32) -> 
 
 #[cfg(test)]
 mod tests {
+    use super::super::source_position_offsets::get_source_offset_before;
     use super::super::source_position_table::*;
 
     /// Проверяет varint-кодирование и zig-zag round-trip.
@@ -542,17 +543,29 @@ mod tests {
         let _ = decode_uint(&bytes, &mut index);
     }
 
-    /// Позиция перед смещением: границы записей и отсутствие подходящих.
+    /// Позиция перед смещением: границы записей и отсутствие подходящих;
+    /// FunctionEntry и внешние позиции пропускаются.
     #[test]
     fn source_position_before_offset() {
         let mut builder = SourcePositionTableBuilder::new();
+        builder.add_entry(PositionTableEntry {
+            source_position: 0,
+            code_offset: K_FUNCTION_ENTRY_BYTECODE_OFFSET,
+            is_statement: true,
+            is_breakable: true,
+        });
         builder.add_position(0, 100, true, true);
         builder.add_position(5, 150, false, true);
+        builder.add_position(9, 201, false, false);
         let bytes = builder.to_bytes();
         assert_eq!(get_source_position_before(&bytes, -1), 0);
         assert_eq!(get_source_position_before(&bytes, 0), 0);
         assert_eq!(get_source_position_before(&bytes, 1), 100);
         assert_eq!(get_source_position_before(&bytes, 5), 100);
         assert_eq!(get_source_position_before(&bytes, 6), 150);
+        // Внешняя запись 9 отфильтрована.
+        assert_eq!(get_source_position_before(&bytes, 10), 150);
+        assert_eq!(get_source_offset_before(&bytes, 6), 74);
     }
+
 }
