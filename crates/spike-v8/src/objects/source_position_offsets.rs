@@ -41,6 +41,24 @@ pub fn source_position_script_offset(raw: i64) -> i32 {
     (((raw as u64) >> 1) & ((1u64 << 30) - 1)) as i32 - 1
 }
 
+/// Id инлайнинга из сырой позиции (SourcePosition::InliningId эталона):
+/// 16-битное поле со сдвигом 31 минус один.
+///
+/// Вход: сырое значение. Выход: id или −1.
+/// Зависимости: нет. Побочных эффектов нет.
+pub fn source_position_inlining_id(raw: i64) -> i32 {
+    (((raw as u64) >> 31) & 0xffff) as i32 - 1
+}
+
+/// Известна ли позиция (SourcePosition::IsKnown эталона): не равна
+/// Unknown() с raw 0.
+///
+/// Вход: сырое значение. Выход: raw != 0.
+/// Зависимости: нет. Побочных эффектов нет.
+pub fn source_position_is_known(raw: i64) -> bool {
+    raw != 0
+}
+
 /// Скриптовое смещение перед смещением кода (WasmCode::GetSourceOffsetBefore
 /// эталона).
 ///
@@ -106,6 +124,10 @@ mod tests {
         assert!(!source_position_is_external(150));
         assert_eq!(source_position_script_offset(150), 74);
         assert_eq!(source_position_script_offset(0), -1);
+        assert_eq!(source_position_inlining_id(0), -1);
+        assert_eq!(source_position_inlining_id((6u64 << 31) as i64), 5);
+        assert!(!source_position_is_known(0));
+        assert!(source_position_is_known(150));
     }
 
     /// ScriptOffset внешней позиции нарушает DCHECK.

@@ -24,7 +24,8 @@ pub fn reserve_u32v(buffer: &mut Vec<u8>) -> usize {
 /// Патчит padded u32v по смещению (ZoneBuffer::patch_u32v).
 ///
 /// Вход: буфер, смещение и значение. Выход: нет. Зависимости:
-/// [`K_PADDED_VAR_INT32_SIZE`]. Побочные эффекты: меняет 5 байт буфера.
+/// [`K_PADDED_VAR_INT32_SIZE`]. Побочные эффекты: меняет 5 байт буфера;
+/// паникует, если резерв выходит за границы буфера.
 pub fn patch_u32v(buffer: &mut [u8], offset: usize, mut value: u32) {
     assert!(
         offset + K_PADDED_VAR_INT32_SIZE <= buffer.len(),
@@ -56,7 +57,7 @@ pub fn emit_section(code: u8, buffer: &mut Vec<u8>) -> usize {
 ///
 /// Вход: буфер и смещение из [`emit_section`]. Выход: нет.
 /// Зависимости: [`patch_u32v`]. Побочные эффекты: меняет placeholder на
-/// длину содержимого после него.
+/// длину содержимого после него; паникует при смещении без пяти байт.
 pub fn fixup_section(buffer: &mut [u8], start: usize) {
     let value = (buffer.len() - start - K_PADDED_VAR_INT32_SIZE) as u32;
     patch_u32v(buffer, start, value);
@@ -64,7 +65,7 @@ pub fn fixup_section(buffer: &mut [u8], start: usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::wasm_section_emitter::*;
+    use super::*;
 
     /// Секция с двумя байтами содержимого патчится padded-длиной.
     #[test]
