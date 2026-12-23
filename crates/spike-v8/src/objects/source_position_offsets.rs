@@ -14,6 +14,10 @@
 
 use super::source_position_table::get_source_position_before;
 
+/// Размер элемента inlining-позиции: int + bool + SourcePosition.
+pub(crate) const INLINING_ELEMENT_SIZE: usize =
+    std::mem::size_of::<i32>() + std::mem::size_of::<bool>() + std::mem::size_of::<i64>();
+
 /// Внешняя ли сырая позиция (SourcePosition::IsExternal эталона).
 ///
 /// Вход: сырое значение. Выход: установлен ли младший бит.
@@ -54,14 +58,12 @@ pub fn get_source_offset_before(source_positions: &[u8], code_offset: i32) -> i3
 /// SourcePosition). Зависимости: нет. Побочные эффекты: нет; паникует на
 /// обрезанном элементе и при переполнении смещения элемента. DCHECK начала
 /// эталона сохранён, вторая проверка добавлена для безопасного чтения, а
-/// checked_mul заменяет переполнение size_t.
+/// checked_mul/checked_add заменяют переполнение size_t.
 pub fn get_inlining_position(inlining_positions: &[u8], inlining_id: usize) -> (i32, bool, i64) {
-    const ELEMENT_SIZE: usize =
-        std::mem::size_of::<i32>() + std::mem::size_of::<bool>() + std::mem::size_of::<i64>();
-    let Some(start) = ELEMENT_SIZE.checked_mul(inlining_id) else {
+    let Some(start) = INLINING_ELEMENT_SIZE.checked_mul(inlining_id) else {
         panic!("GetInliningPosition: смещение элемента без переполнения");
     };
-    let Some(end) = start.checked_add(ELEMENT_SIZE) else {
+    let Some(end) = start.checked_add(INLINING_ELEMENT_SIZE) else {
         panic!("GetInliningPosition: конец элемента без переполнения");
     };
     assert!(
@@ -173,6 +175,6 @@ mod tests {
     #[test]
     #[should_panic]
     fn inlining_position_end_overflow_panics() {
-        let _ = get_inlining_position(&[0u8; 4], usize::MAX / 13);
+        let _ = get_inlining_position(&[0u8; 4], usize::MAX / super::INLINING_ELEMENT_SIZE);
     }
 }
