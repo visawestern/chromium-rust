@@ -43,7 +43,8 @@ pub fn null_sentinel_impl(type_of: ValueType) -> ValueType {
         }
     }
     if type_of.is_string_view() {
-        return type_of;
+        // HeapType эталона не хранит nullability: нормализуем к nullable.
+        return type_of.as_nullable(Nullability::Nullable);
     }
     panic!("NullSentinelImpl: нет null-представителя для типа");
 }
@@ -102,6 +103,9 @@ mod tests {
         );
         let view = reference(K_STRING_VIEW_WTF8_CODE);
         assert_eq!(null_sentinel_impl(view), view);
+        assert_eq!(null_sentinel_impl(view.as_non_null()), view);
+        let shared_func = heap_type_from_code_of(K_FUNC_REF_CODE, SharedFlag::Shared);
+        assert_eq!(null_sentinel_impl(shared_func).is_shared(), SharedFlag::Shared);
     }
 
     /// Одно семейство определяется равенством null-представителей.
