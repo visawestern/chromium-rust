@@ -32,7 +32,8 @@ pub struct ModuleBuilderDataSegment {
 ///
 /// Вход: буфер и сегменты. Выход: нет; пустой список ничего не пишет.
 /// Зависимости: [`emit_section`], [`fixup_section`], [`write_u32v`],
-/// [`ModuleBuilderDataSegment`]. Побочные эффекты: дописывает секцию.
+/// [`ModuleBuilderDataSegment`]. Побочные эффекты: дописывает секцию;
+/// паникует, если число сегментов или длина данных не помещаются в u32.
 pub fn write_data_section(buffer: &mut Vec<u8>, segments: &[ModuleBuilderDataSegment]) {
     if segments.is_empty() {
         return;
@@ -59,8 +60,8 @@ pub fn write_data_section(buffer: &mut Vec<u8>, segments: &[ModuleBuilderDataSeg
 /// WasmModuleBuilder::WriteTo эталона).
 ///
 /// Вход: буфер и сегменты. Выход: нет; без пассивных сегментов ничего не
-/// пишет. Зависимости: [`write_u32v`], [`length_as_u32`].
-/// Побочные эффекты: дописывает секцию.
+/// пишет. Зависимости: [`write_u32v`]. Побочные эффекты: дописывает секцию;
+/// паникует, если число сегментов не помещается в u32.
 pub fn write_data_count_section(buffer: &mut Vec<u8>, segments: &[ModuleBuilderDataSegment]) {
     if segments.iter().any(|segment| !segment.is_active) {
         buffer.push(K_DATA_COUNT_SECTION_CODE as u8);
@@ -104,13 +105,14 @@ pub fn add_passive_data_segment(segments: &mut Vec<ModuleBuilderDataSegment>, da
 ///
 /// Вход: буфер и байты строки. Выход: нет. Зависимости: [`write_u32v`].
 /// Побочные эффекты: дописывает длину и байты; паникует при длине больше
-/// u32::MAX ([`string_length`]).
+/// u32::MAX.
 pub fn write_string(buffer: &mut Vec<u8>, name: &[u8]) {
     write_u32v(buffer, length_as_u32(name.len()));
     buffer.extend_from_slice(name);
 }
 
-/// Длина как u32 (DCHECK_EQ эталона).
+/// Длина как u32: проверяемое преобразование там, где эталон делает DCHECK
+/// или static_cast.
 ///
 /// Вход: длина в байтах. Выход: та же длина u32. Зависимости: нет.
 /// Побочных эффектов нет; паникует при длине больше u32::MAX.
@@ -287,7 +289,7 @@ mod tests {
     #[test]
     #[cfg(target_pointer_width = "64")]
     #[should_panic(expected = "длина помещается в u32")]
-    fn string_length_overflow_panics() {
+    fn length_overflow_panics() {
         let _ = length_as_u32(u32::MAX as usize + 1);
     }
 
