@@ -258,6 +258,7 @@ pub mod wasm_feedback_constants;
 pub mod wasm_jump_table_layout;
 pub mod wasm_subtyping_helpers;
 pub mod wasm_local_decl_encoder;
+pub mod wasm_opcodes_signature;
 pub mod wasm_module_wire_bytes;
 pub mod wasm_result;
 pub mod wasm_value_type_encoding;
