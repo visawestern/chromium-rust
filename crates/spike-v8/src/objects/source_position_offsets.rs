@@ -30,29 +30,7 @@ pub fn source_position_is_external(raw: i64) -> bool {
     raw & 1 != 0
 }
 
-/// JSON-представление позиции (SourcePosition::PrintJson эталона).
-///
-/// Вход: сырое значение. Выход: строка с line/fileId/inliningId для внешней
-/// или scriptOffset/inliningId для JavaScript. Зависимости:
-/// [`source_position_is_external`], [`source_position_external_line`],
-/// [`source_position_external_file_id`], [`source_position_inlining_id`],
-/// [`source_position_script_offset`]. Побочных эффектов нет.
-pub fn source_position_print_json(raw: i64) -> String {
-    if source_position_is_external(raw) {
-        format!(
-            "{{ \"line\" : {},   \"fileId\" : {},   \"inliningId\" : {}}}",
-            source_position_external_line(raw),
-            source_position_external_file_id(raw),
-            source_position_inlining_id(raw)
-        )
-    } else {
-        format!(
-            "{{ \"scriptOffset\" : {},   \"inliningId\" : {}}}",
-            source_position_script_offset(raw),
-            source_position_inlining_id(raw)
-        )
-    }
-}
+
 
 /// Встроена ли позиция (SourcePosition::isInlined эталона): не внешняя и
 /// inlining id не −1.
@@ -67,28 +45,7 @@ pub fn source_position_is_inlined(raw: i64) -> bool {
     source_position_inlining_id(raw) != -1
 }
 
-/// Печать позиции (operator<< для SourcePosition эталона) как строка.
-///
-/// Вход: сырое значение. Выход: «<inlined(id):…>» или «<not inlined:…>» с
-/// line/fileId либо scriptOffset. Зависимости: [`source_position_is_inlined`],
-/// [`source_position_is_external`], декодеры полей. Побочных эффектов нет.
-pub fn source_position_display(raw: i64) -> String {
-    let prefix = if source_position_is_inlined(raw) {
-        format!("<inlined({}):", source_position_inlining_id(raw))
-    } else {
-        String::from("<not inlined:")
-    };
-    if source_position_is_external(raw) {
-        format!(
-            "{}{}, {}>",
-            prefix,
-            source_position_external_line(raw),
-            source_position_external_file_id(raw)
-        )
-    } else {
-        format!("{}{}>", prefix, source_position_script_offset(raw))
-    }
-}
+
 
 /// Максимальный inlining id (SourcePosition::MaxInliningId эталона): предел
 /// 16-битного поля.
@@ -359,6 +316,7 @@ mod tests {
         FunctionEntryFilter, IterationFilter, PositionTableEntry, SourcePositionTableBuilder,
         SourcePositionTableIterator, K_FUNCTION_ENTRY_BYTECODE_OFFSET,
     };
+    use super::super::source_position_info::{source_position_display, source_position_print_json};
     use super::*;
 
     /// Внешняя позиция и ScriptOffset для JavaScript-позиции.

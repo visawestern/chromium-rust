@@ -8,6 +8,12 @@
 //! строки/колонки печатаются с +1, как в эталоне.
 //! Безопасности: unsafe нет.
 
+use super::source_position_offsets::{
+    source_position_external_file_id, source_position_external_line,
+    source_position_inlining_id, source_position_is_external, source_position_is_inlined,
+    source_position_script_offset,
+};
+
 /// Информация о позиции исходника (SourcePositionInfo эталона).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SourcePositionInfo<'a> {
@@ -48,6 +54,53 @@ pub fn source_position_info_stack_display(stack: &[SourcePositionInfo<'_>]) -> S
         first = false;
     }
     result
+}
+
+/// JSON-представление позиции (SourcePosition::PrintJson эталона).
+///
+/// Вход: сырое значение. Выход: строка с line/fileId/inliningId для внешней
+/// или scriptOffset/inliningId для JavaScript. Зависимости:
+/// [`source_position_is_external`], [`source_position_external_line`],
+/// [`source_position_external_file_id`], [`source_position_inlining_id`],
+/// [`source_position_script_offset`]. Побочных эффектов нет.
+pub fn source_position_print_json(raw: i64) -> String {
+    if source_position_is_external(raw) {
+        format!(
+            "{{ \"line\" : {},   \"fileId\" : {},   \"inliningId\" : {}}}",
+            source_position_external_line(raw),
+            source_position_external_file_id(raw),
+            source_position_inlining_id(raw)
+        )
+    } else {
+        format!(
+            "{{ \"scriptOffset\" : {},   \"inliningId\" : {}}}",
+            source_position_script_offset(raw),
+            source_position_inlining_id(raw)
+        )
+    }
+}
+
+/// Печать позиции (operator<< для SourcePosition эталона) как строка.
+///
+/// Вход: сырое значение. Выход: «<inlined(id):…>» или «<not inlined:…>» с
+/// line/fileId либо scriptOffset. Зависимости: [`source_position_is_inlined`],
+/// [`source_position_is_external`], декодеры полей. Побочных эффектов нет.
+pub fn source_position_display(raw: i64) -> String {
+    let prefix = if source_position_is_inlined(raw) {
+        format!("<inlined({}):", source_position_inlining_id(raw))
+    } else {
+        String::from("<not inlined:")
+    };
+    if source_position_is_external(raw) {
+        format!(
+            "{}{}, {}>",
+            prefix,
+            source_position_external_line(raw),
+            source_position_external_file_id(raw)
+        )
+    } else {
+        format!("{}{}>", prefix, source_position_script_offset(raw))
+    }
 }
 
 #[cfg(test)]

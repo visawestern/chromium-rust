@@ -8,7 +8,16 @@
 //! ZoneBuffer моделируется `Vec<u8>`/срезом; offset равен длине.
 //! Безопасности: unsafe нет.
 
-use super::wasm_leb_helper::{K_MAX_VAR_INT32_SIZE, K_PADDED_VAR_INT32_SIZE};
+use super::wasm_leb_helper::{write_u32v, K_MAX_VAR_INT32_SIZE, K_PADDED_VAR_INT32_SIZE};
+
+/// Пишет строку с LEB-длиной (ZoneBuffer::write_string эталона).
+///
+/// Вход: буфер и байты строки. Выход: нет. Зависимости: [`write_u32v`].
+/// Побочные эффекты: дописывает длину и байты.
+pub fn write_string(buffer: &mut Vec<u8>, name: &[u8]) {
+    write_u32v(buffer, name.len() as u32);
+    buffer.extend_from_slice(name);
+}
 
 /// Резервирует место под padded u32v (ZoneBuffer::reserve_u32v).
 ///
@@ -80,6 +89,17 @@ mod tests {
             buffer,
             vec![0x0a, 0x82, 0x80, 0x80, 0x80, 0x00, 0xAA, 0xBB]
         );
+    }
+
+    /// Строка пишется с LEB-длиной.
+    #[test]
+    fn writes_string() {
+        let mut buffer = Vec::new();
+        write_string(&mut buffer, b"name");
+        assert_eq!(buffer, b"\x04name");
+        let mut empty = Vec::new();
+        write_string(&mut empty, b"");
+        assert_eq!(empty, vec![0]);
     }
 
     /// Padded-кодирование крайнего значения.
