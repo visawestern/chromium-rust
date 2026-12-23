@@ -29,7 +29,7 @@ const HEAP_MASK: u32 = !(K_IS_NULLABLE_MASK | K_IS_REF_MASK);
 /// если нужна проверка индексов. Зависимости:
 /// [`is_generic_subtype_of_indexed_types`], [`subtype_lookup`],
 /// [`upcast_to_standard_type`]. Побочных эффектов нет.
-fn is_subtype_of_common_impl(subtype: ValueType, supertype: ValueType) -> Option<bool> {
+pub(crate) fn is_subtype_of_common_impl(subtype: ValueType, supertype: ValueType) -> Option<bool> {
     assert!(
         !subtype.is_numeric() && !supertype.is_numeric(),
         "IsSubtypeOf: не числовые типы"

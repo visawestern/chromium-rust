@@ -159,6 +159,16 @@ mod tests {
             reference(2, false, false),
             &module
         ));
+        assert!(!equivalent_types(
+            reference(0, false, false),
+            ValueType::primitive(NumericKind::K_I32),
+            &module
+        ));
+        assert!(!equivalent_types(
+            ValueType::primitive(NumericKind::K_I32),
+            reference(0, false, false),
+            &module
+        ));
     }
 
     /// Два модуля: сравнение по каноническим индексам, а не по битам.
@@ -182,6 +192,24 @@ mod tests {
         assert!(equivalent_types_in_modules(
             reference(0, false, false),
             reference(1, false, false),
+            &module1,
+            &module2
+        ));
+        assert!(equivalent_types_in_modules(
+            reference(0, false, false),
+            reference(0, false, false),
+            &module1,
+            &module1
+        ));
+        assert!(equivalent_types_in_modules(
+            ValueType::primitive(NumericKind::K_I32),
+            ValueType::primitive(NumericKind::K_I32),
+            &module1,
+            &module2
+        ));
+        assert!(!equivalent_types_in_modules(
+            ValueType::primitive(NumericKind::K_I32),
+            ValueType::primitive(NumericKind::K_I64),
             &module1,
             &module2
         ));

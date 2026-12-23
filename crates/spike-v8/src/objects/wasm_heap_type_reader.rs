@@ -49,7 +49,7 @@ fn read_i33_at(bytes: &[u8], position: usize) -> Result<(i64, u32), ValueTypeRea
 }
 
 /// Собирает индексированную ссылку из полей; выход — ValueType.
-fn indexed_heap_type(
+pub(crate) fn indexed_heap_type(
     type_index: u32,
     shared: SharedFlag,
     kind: RefTypeKind,
