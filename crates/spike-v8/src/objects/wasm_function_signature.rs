@@ -12,7 +12,6 @@
 //! владеет вектором.
 //! Безопасности: unsafe нет.
 
-
 use super::wasm_canonical_value_type::CanonicalValueType;
 use super::wasm_value_kind::{value_kind_of, ValueKind};
 use super::wasm_value_type::{NumericKind, ValueType};
@@ -184,7 +183,8 @@ pub fn equivalent_numeric_sig(
 /// Вход: сигнатура, заменяемый и новый типы, число замен на вхождение.
 /// Выход: та же сигнатура (копия), если вхождений нет, иначе новая с
 /// размноженными заменами. Зависимости: [`SignatureBuilderOf`].
-/// Побочных эффектов нет; паникует при нулевом числе замен.
+/// Побочных эффектов нет; паникует при нулевом числе замен, если вхождения
+/// есть.
 pub fn replace_type_in_sig(
     signature: &FunctionSignature,
     from: ValueType,
@@ -411,6 +411,15 @@ mod tests {
         let unchanged = replace_type_in_sig(&signature, anyref(), i32(), 2);
         assert_eq!(unchanged, signature);
         assert_eq!(get_i32_sig(&signature), replaced);
+    }
+
+    /// Нулевое число замен при наличии вхождений паникует.
+    #[test]
+    #[should_panic]
+    fn zero_replacements_panics() {
+        let i64_type = ValueType::primitive(NumericKind::K_I64);
+        let signature = FunctionSignature::build(&[i64_type], &[]);
+        let _ = replace_type_in_sig(&signature, i64_type, i32(), 0);
     }
 
     /// Более одного возврата нарушает DCHECK эталона.

@@ -32,6 +32,105 @@ pub fn equivalent_indices(
     module.canonical_type_id(index1) == module.canonical_type_id(index2)
 }
 
+/// Пары «подтип, надтип» из FOREACH_SUBTYPING эталона (порядок сохранён).
+pub const SUBTYPING_PAIRS: &[(StandardType, StandardType)] = &[
+    (StandardType::K_EQ, StandardType::K_ANY),
+    (StandardType::K_STRUCT, StandardType::K_EQ),
+    (StandardType::K_NONE, StandardType::K_STRUCT),
+    (StandardType::K_ARRAY, StandardType::K_EQ),
+    (StandardType::K_NONE, StandardType::K_ARRAY),
+    (StandardType::K_I31, StandardType::K_EQ),
+    (StandardType::K_NONE, StandardType::K_I31),
+    (StandardType::K_STRING, StandardType::K_ANY),
+    (StandardType::K_NONE, StandardType::K_STRING),
+    (StandardType::K_NO_FUNC, StandardType::K_FUNC),
+    (StandardType::K_EXTERN_STRING, StandardType::K_EXTERN),
+    (StandardType::K_NO_EXTERN, StandardType::K_EXTERN_STRING),
+    (StandardType::K_NO_EXN, StandardType::K_EXN),
+    (StandardType::K_NO_CONT, StandardType::K_CONT),
+    (StandardType::K_NO_WAITQUEUE, StandardType::K_WAITQUEUE),
+];
+
+/// Все родовые StandardType в порядке FOREACH_GENERIC_TYPE.
+const GENERIC_TYPES: [StandardType; 24] = [
+    StandardType::K_VOID,
+    StandardType::K_TOP,
+    StandardType::K_BOTTOM,
+    StandardType::K_EXTERN_STRING,
+    StandardType::K_NO_CONT,
+    StandardType::K_NO_EXN,
+    StandardType::K_NO_EXTERN,
+    StandardType::K_NO_FUNC,
+    StandardType::K_NO_WAITQUEUE,
+    StandardType::K_NONE,
+    StandardType::K_FUNC,
+    StandardType::K_ANY,
+    StandardType::K_EXTERN,
+    StandardType::K_EXN,
+    StandardType::K_CONT,
+    StandardType::K_WAITQUEUE,
+    StandardType::K_EQ,
+    StandardType::K_I31,
+    StandardType::K_STRUCT,
+    StandardType::K_ARRAY,
+    StandardType::K_STRING,
+    StandardType::K_STRING_VIEW_WTF8,
+    StandardType::K_STRING_VIEW_WTF16,
+    StandardType::K_STRING_VIEW_ITER,
+];
+
+/// Не участвует ли тип в отношении подтипирования (NotInSubtypeRelation
+/// эталона, инвертированный в bool).
+///
+/// Вход: StandardType. Выход: true, если тип не встречается ни одним концом
+/// пары [`SUBTYPING_PAIRS`]. Зависимости: [`SUBTYPING_PAIRS`].
+/// Побочных эффектов нет.
+pub fn not_in_subtype_relation(type_of: StandardType) -> bool {
+    for (sub, sup) in SUBTYPING_PAIRS {
+        if type_of == *sub || type_of == *sup {
+            return false;
+        }
+    }
+    true
+}
+
+/// Сжатый индекс типа (CondensedIndex/ComputeCondensedIndex эталона).
+///
+/// Вход: StandardType. Выход: Some(индекс) только для типов отношения,
+/// иначе None (kNotRelatedSentinel эталона). Зависимости:
+/// [`not_in_subtype_relation`], [`GENERIC_TYPES`]. Побочных эффектов нет.
+pub fn condensed_index(type_of: StandardType) -> Option<u8> {
+    let mut next = 0u8;
+    for candidate in GENERIC_TYPES {
+        let in_relation = !not_in_subtype_relation(candidate);
+        if candidate == type_of {
+            return if in_relation { Some(next) } else { None };
+        }
+        if in_relation {
+            next += 1;
+        }
+    }
+    None
+}
+
+/// Тип по сжатому индексу (CondensedToStandard эталона).
+///
+/// Вход: сжатый индекс. Выход: StandardType. Зависимости:
+/// [`not_in_subtype_relation`], [`GENERIC_TYPES`]. Побочных эффектов нет;
+/// паникует на индексе вне пространства (UNREACHABLE эталона).
+pub fn condensed_to_standard(condensed: u8) -> StandardType {
+    let mut next = 0u8;
+    for candidate in GENERIC_TYPES {
+        if !not_in_subtype_relation(candidate) {
+            if next == condensed {
+                return candidate;
+            }
+            next += 1;
+        }
+    }
+    panic!("CondensedToStandard: индекс вне пространства");
+}
+
 /// Родовой GenericKind для StandardType (ToGenericKind эталона).
 ///
 /// Вход: StandardType. Выход: GenericKind из таблицы kValueTypeLookupMap.
@@ -217,6 +316,43 @@ mod tests {
         )
         .value_type();
         let _ = upcast_to_standard_type(other);
+    }
+
+    /// Пары подтипирования заданы, а членство в отношении определяется по
+    /// любому концу пары.
+    #[test]
+    fn subtype_relation_membership() {
+        assert_eq!(SUBTYPING_PAIRS.len(), 15);
+        assert!(!not_in_subtype_relation(StandardType::K_EQ));
+        assert!(!not_in_subtype_relation(StandardType::K_ANY));
+        assert!(not_in_subtype_relation(StandardType::K_VOID));
+        assert!(not_in_subtype_relation(StandardType::K_STRING_VIEW_WTF8));
+        assert!(not_in_subtype_relation(StandardType::K_I32));
+    }
+
+    /// Сжатое пространство: все типы отношения получают уникальные индексы
+    /// 0..18 и переводятся обратно; прочие дают None.
+    #[test]
+    fn condensed_index_space() {
+        let mut types = Vec::new();
+        for (sub, sup) in SUBTYPING_PAIRS {
+            if !types.contains(sub) {
+                types.push(*sub);
+            }
+            if !types.contains(sup) {
+                types.push(*sup);
+            }
+        }
+        let mut indices = Vec::new();
+        for type_of in types {
+            let condensed = condensed_index(type_of).unwrap();
+            assert_eq!(condensed_to_standard(condensed), type_of);
+            indices.push(condensed);
+        }
+        indices.sort_unstable();
+        assert_eq!(indices, (0u8..18).collect::<Vec<_>>());
+        assert_eq!(condensed_index(StandardType::K_VOID), None);
+        assert_eq!(condensed_index(StandardType::K_I32), None);
     }
 
     /// ToGenericKind: каждый родовой StandardType даёт свой GenericKind.
