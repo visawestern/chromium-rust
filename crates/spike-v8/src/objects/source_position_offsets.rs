@@ -5,8 +5,9 @@
 //! Вход: сырая позиция, закодированная таблица позиций и смещение кода либо
 //! байты inlining-позиций и id.
 //! Выход: внешняя ли позиция, внешняя позиция и её line/file_id, скриптовое
-//! смещение, смещение перед кодом, id инлайнинга, известность позиции,
-//! декодированная inlining-позиция и обновлённые сырые значения.
+//! смещение, смещение перед кодом, id инлайнинга и его максимум, известность
+//! позиции, JSON-строка, декодированная inlining-позиция и обновлённые сырые
+//! значения.
 //! Зависимости: [`super::source_position_table`].
 //! Побочные эффекты: нет.
 //! Поля SourcePosition: 1 бит external; при external 20 бит line со сдвигом
@@ -26,6 +27,28 @@ pub(crate) const INLINING_ELEMENT_SIZE: usize =
 /// Зависимости: нет. Побочных эффектов нет.
 pub fn source_position_is_external(raw: i64) -> bool {
     raw & 1 != 0
+}
+
+/// JSON-представление позиции (SourcePosition::PrintJson эталона).
+///
+/// Вход: сырое значение. Выход: строка с line/fileId/inliningId для внешней
+/// или scriptOffset/inliningId для JavaScript. Зависимости: декодеры полей.
+/// Побочных эффектов нет.
+pub fn source_position_print_json(raw: i64) -> String {
+    if source_position_is_external(raw) {
+        format!(
+            "{{ \"line\" : {},   \"fileId\" : {},   \"inliningId\" : {}}}",
+            source_position_external_line(raw),
+            source_position_external_file_id(raw),
+            source_position_inlining_id(raw)
+        )
+    } else {
+        format!(
+            "{{ \"scriptOffset\" : {},   \"inliningId\" : {}}}",
+            source_position_script_offset(raw),
+            source_position_inlining_id(raw)
+        )
+    }
 }
 
 /// Максимальный inlining id (SourcePosition::MaxInliningId эталона): предел
@@ -121,7 +144,7 @@ pub fn source_position_with_script_offset(raw: i64, script_offset: i32) -> i64 {
 ///
 /// Вход: сырое значение и id не меньше −1. Выход: новое сырое.
 /// Зависимости: [`update_bits`]. Побочных эффектов нет; паникует при id
-/// меньше −1.
+/// меньше −1 или выходе за 16-битное поле.
 pub fn source_position_with_inlining_id(raw: i64, inlining_id: i32) -> i64 {
     assert!(
         inlining_id >= -1,
@@ -295,6 +318,14 @@ mod tests {
         assert_eq!(source_position_with_script_offset(0, -1), 0);
         assert_eq!(source_position_with_inlining_id(0, -1), 0);
         assert_eq!(source_position_max_inlining_id(), (1 << 16) - 1);
+        assert_eq!(
+            source_position_print_json(external),
+            "{ \"line\" : 123,   \"fileId\" : 7,   \"inliningId\" : -1}"
+        );
+        assert_eq!(
+            source_position_print_json(javascript),
+            "{ \"scriptOffset\" : 100,   \"inliningId\" : 5}"
+        );
     }
 
     /// ScriptOffset внешней позиции нарушает DCHECK.
