@@ -61,7 +61,7 @@ pub fn to_null_sentinel(type_of: ValueType, module: &super::wasm_module::WasmMod
     let null_heap = null_sentinel_impl(type_of);
     assert!(
         is_heap_subtype_of(null_heap, type_of, module),
-        "ToNullSentinel: null-представитель является подтипом"
+        "ToNullSentinel: null-представитель должен быть подтипом"
     );
     null_heap.as_nullable(Nullability::Nullable)
 }
@@ -127,6 +127,11 @@ mod tests {
         let nulled = to_null_sentinel(reference(K_FUNC_REF_CODE), &module);
         assert_eq!(nulled.generic_kind(), GenericKind::K_NO_FUNC);
         assert!(nulled.is_nullable());
+        let shared_func = heap_type_from_code_of(K_FUNC_REF_CODE, SharedFlag::Shared);
+        assert_eq!(
+            to_null_sentinel(shared_func, &module).is_shared(),
+            SharedFlag::Shared
+        );
     }
 
     /// Одно семейство определяется равенством null-представителей.

@@ -9,8 +9,9 @@
 //! CanonicalValueType-перегрузка с TypeCanonicalizer остаётся слою канонизации.
 //! Безопасности: unsafe нет.
 
+use super::wasm_canonical_value_type::CanonicalValueType;
 use super::wasm_module::WasmModule;
-use super::wasm_module_primitives::ModuleTypeIndex;
+use super::wasm_module_primitives::{CanonicalTypeIndex, ModuleTypeIndex};
 use super::wasm_subtyping_helpers::{
     is_generic_subtype_of_indexed_types, subtype_lookup, upcast_to_standard_type,
 };
@@ -155,6 +156,59 @@ pub fn is_subtype_of_in_modules(
     is_subtype_of_impl_value(subtype, supertype, sub_module, super_module)
 }
 
+/// Шов к `TypeCanonicalizer::IsHeapSubtype` эталона: реализация живёт в
+/// слое канонизации типов.
+pub trait CanonicalHeapSubtypeLookup {
+    /// Является ли канонический heap-тип подтипом другого.
+    fn is_heap_subtype(&self, subtype: CanonicalTypeIndex, supertype: CanonicalTypeIndex) -> bool;
+}
+
+/// Является ли канонический value-тип подтипом другого (IsSubtypeOfImpl для
+/// CanonicalValueType эталона).
+///
+/// Вход: два CanonicalValueType и шов канонизатора. Выход: признак подтипа;
+/// равные типы дают true сразу. Зависимости: [`is_subtype_of_common_impl`],
+/// [`CanonicalHeapSubtypeLookup`]. Побочных эффектов нет.
+pub fn is_subtype_of_canonical(
+    subtype: CanonicalValueType,
+    supertype: CanonicalValueType,
+    canonicalizer: &impl CanonicalHeapSubtypeLookup,
+) -> bool {
+    if subtype == supertype {
+        return true;
+    }
+    let subtype_value = subtype.value_type();
+    let supertype_value = supertype.value_type();
+    if supertype_value.is_top() {
+        return true;
+    }
+    if subtype_value.is_numeric() {
+        return false;
+    }
+    if supertype_value.is_numeric() {
+        return subtype_value.is_bottom();
+    }
+    if subtype_value.is_nullable() && !supertype_value.is_nullable() {
+        return false;
+    }
+    if let Some(result) = is_subtype_of_common_impl(subtype_value, supertype_value) {
+        return result;
+    }
+    assert!(
+        subtype_value.has_index() && supertype_value.has_index(),
+        "IsSubtypeOfImpl: оба канонических типа индексированы"
+    );
+    let sub_index = subtype.ref_index();
+    let super_index = supertype.ref_index();
+    if sub_index == super_index {
+        return true;
+    }
+    if supertype_value.is_exact() {
+        return false;
+    }
+    canonicalizer.is_heap_subtype(sub_index, super_index)
+}
+
 /// Является ли heap-тип подтипом другого в одном модуле (IsHeapSubtypeOf
 /// эталона).
 ///
@@ -226,6 +280,107 @@ mod tests {
         .unwrap();
         populate(&mut type_of, module);
         type_of
+    }
+
+    /// Шов канонизатора с фиксированным ответом и счётчиком вызовов.
+    struct FixedCanonicalLookup {
+        result: bool,
+        calls: std::cell::Cell<u32>,
+    }
+
+    impl CanonicalHeapSubtypeLookup for FixedCanonicalLookup {
+        /// Считает вызов и возвращает фиксированный ответ.
+        fn is_heap_subtype(
+            &self,
+            _subtype: CanonicalTypeIndex,
+            _supertype: CanonicalTypeIndex,
+        ) -> bool {
+            self.calls.set(self.calls.get() + 1);
+            self.result
+        }
+    }
+
+    /// Каноническая перегрузка: ранние ветки, равный индекс и шов.
+    #[test]
+    fn canonical_subtyping() {
+        let reference = |index: u32, nullable: bool, exact: bool| {
+            let type_of = if nullable {
+                CanonicalValueType::ref_null(
+                    CanonicalTypeIndex::from_index(index),
+                    SharedFlag::Unshared,
+                    RefTypeKind::Struct,
+                )
+            } else {
+                CanonicalValueType::ref_(
+                    CanonicalTypeIndex::from_index(index),
+                    SharedFlag::Unshared,
+                    RefTypeKind::Struct,
+                )
+            };
+            if exact {
+                type_of.as_exact(Exactness::Exact)
+            } else {
+                type_of
+            }
+        };
+        let lookup = FixedCanonicalLookup {
+            result: true,
+            calls: std::cell::Cell::new(0),
+        };
+        let same = reference(0, true, false);
+        assert!(is_subtype_of_canonical(same, same, &lookup));
+        assert_eq!(lookup.calls.get(), 0);
+        assert!(is_subtype_of_canonical(
+            CanonicalValueType::primitive(super::super::wasm_value_type::NumericKind::K_I32),
+            CanonicalValueType::from_raw_bit_field(GenericKind::K_TOP.raw()),
+            &lookup
+        ));
+        assert!(!is_subtype_of_canonical(
+            CanonicalValueType::primitive(super::super::wasm_value_type::NumericKind::K_I32),
+            CanonicalValueType::primitive(super::super::wasm_value_type::NumericKind::K_I64),
+            &lookup
+        ));
+        assert!(!is_subtype_of_canonical(
+            reference(0, true, false),
+            reference(0, false, false),
+            &lookup
+        ));
+        assert!(is_subtype_of_canonical(
+            reference(0, false, false),
+            reference(0, true, false),
+            &lookup
+        ));
+        assert_eq!(lookup.calls.get(), 0);
+
+        let lookup = FixedCanonicalLookup {
+            result: true,
+            calls: std::cell::Cell::new(0),
+        };
+        assert!(is_subtype_of_canonical(
+            reference(1, false, false),
+            reference(0, false, false),
+            &lookup
+        ));
+        assert_eq!(lookup.calls.get(), 1);
+        let lookup = FixedCanonicalLookup {
+            result: false,
+            calls: std::cell::Cell::new(0),
+        };
+        assert!(!is_subtype_of_canonical(
+            reference(1, false, false),
+            reference(0, false, false),
+            &lookup
+        ));
+        let lookup = FixedCanonicalLookup {
+            result: true,
+            calls: std::cell::Cell::new(0),
+        };
+        assert!(!is_subtype_of_canonical(
+            reference(1, false, false),
+            reference(0, false, true),
+            &lookup
+        ));
+        assert_eq!(lookup.calls.get(), 0);
     }
 
     /// Цепочка надтипов и exact-правило для heap-типов.

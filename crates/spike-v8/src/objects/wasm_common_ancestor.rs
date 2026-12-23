@@ -1,8 +1,8 @@
-//! Общий предок wasm-типов (`CommonAncestorLookup`/`ComputeCommonAncestor` в
-//! `wasm-subtyping.cc`) эталона R0.
+//! Общий предок и top-тип wasm-типов (`CommonAncestorLookup`,
+//! `ComputeCommonAncestor`, `ToTopType` в `wasm-subtyping.cc`) эталона R0.
 //!
-//! Вход: два StandardType или сжатых индекса.
-//! Выход: наименьший общий предок либо top.
+//! Вход: два StandardType или сжатых индекса; ValueType для ToTopType.
+//! Выход: наименьший общий предок, top-тип либо top.
 //! Зависимости: [`super::wasm_standard_type`],
 //! [`super::wasm_subtyping_helpers`].
 //! Побочные эффекты: нет.
@@ -81,7 +81,8 @@ const TOP_TYPES: [StandardType; 6] = [
 /// Наименьший top-тип, покрывающий тип (ToTopType эталона).
 ///
 /// Вход: ValueType. Выход: первый top-кандидат, которому тип является
-/// подтипом, с сохранением shared; string view даёт top, иначе паника
+/// подтипом, с сохранением shared; string view даёт top (shared
+/// отбрасывается, как в эталоне), иначе паника
 /// (UNREACHABLE эталона). Зависимости: [`upcast_to_standard_type`],
 /// [`subtype_lookup`], [`to_generic_kind`]. Побочных эффектов нет.
 pub fn to_top_type(type_of: ValueType) -> ValueType {
@@ -154,7 +155,8 @@ mod tests {
     #[test]
     fn top_types() {
         use super::super::wasm_constants::{
-            K_EXTERN_REF_CODE, K_FUNC_REF_CODE, K_STRING_VIEW_WTF8_CODE, K_STRUCT_REF_CODE,
+            K_CONT_REF_CODE, K_EXN_REF_CODE, K_EXTERN_REF_CODE, K_FUNC_REF_CODE,
+            K_STRING_VIEW_WTF8_CODE, K_STRUCT_REF_CODE, K_WAITQUEUE_REF_CODE,
         };
         use super::super::wasm_heap_type::heap_type_from_code_of;
         use super::super::wasm_value_type::{GenericKind, SharedFlag};
@@ -177,8 +179,24 @@ mod tests {
             GenericKind::K_EXTERN
         );
         assert_eq!(
+            to_top_type(reference(K_EXN_REF_CODE)).generic_kind(),
+            GenericKind::K_EXN
+        );
+        assert_eq!(
+            to_top_type(reference(K_CONT_REF_CODE)).generic_kind(),
+            GenericKind::K_CONT
+        );
+        assert_eq!(
+            to_top_type(reference(K_WAITQUEUE_REF_CODE)).generic_kind(),
+            GenericKind::K_WAITQUEUE
+        );
+        assert_eq!(
             to_top_type(reference(K_STRING_VIEW_WTF8_CODE)).generic_kind(),
             GenericKind::K_TOP
         );
+        let shared_func = heap_type_from_code_of(K_FUNC_REF_CODE, SharedFlag::Shared);
+        let top = to_top_type(shared_func);
+        assert_eq!(top.generic_kind(), GenericKind::K_FUNC);
+        assert_eq!(top.is_shared(), SharedFlag::Shared);
     }
 }
