@@ -12,6 +12,7 @@
 
 use super::wasm_constants::{
     K_ANY_REF_CODE, K_ARRAY_REF_CODE, K_CONT_REF_CODE, K_EQ_REF_CODE, K_EXN_REF_CODE,
+    K_FIRST_HEAP_TYPE_CODE, K_LAST_HEAP_TYPE_CODE,
     K_EXTERN_REF_CODE, K_FUNC_REF_CODE, K_I31_REF_CODE, K_NO_CONT_CODE, K_NO_EXN_CODE,
     K_NO_EXTERN_CODE, K_NO_FUNC_CODE, K_NO_WAITQUEUE_CODE, K_NONE_CODE, K_STRING_REF_CODE,
     K_STRING_VIEW_ITER_CODE, K_STRING_VIEW_WTF16_CODE, K_STRING_VIEW_WTF8_CODE,
@@ -54,7 +55,12 @@ pub fn heap_type_from_code_of(code: u8, shared: SharedFlag) -> ValueType {
             return ValueType::generic(*kind, Nullability::Nullable, shared);
         }
     }
-    ValueType::generic(GenericKind::K_BOTTOM, Nullability::Nullable, SharedFlag::Unshared)
+    let shared = if (K_FIRST_HEAP_TYPE_CODE..=K_LAST_HEAP_TYPE_CODE).contains(&code) {
+        shared
+    } else {
+        SharedFlag::Unshared
+    };
+    ValueType::generic(GenericKind::K_BOTTOM, Nullability::Nullable, shared)
 }
 
 /// ValueTypeBase::value_type_code_generic эталона: код обобщённого вида;
@@ -111,6 +117,10 @@ mod tests {
         assert_eq!(shared_bottom.generic_kind(), GenericKind::K_BOTTOM);
         assert_eq!(shared_bottom.is_shared(), SharedFlag::Unshared);
         assert_ne!(shared_bottom.bits() & K_IS_NULLABLE_MASK, 0);
+        // Код в диапазоне heap-типов, но не из таблицы: shared сохраняется.
+        let unknown_in_range = heap_type_from_code_of(0x5d, SharedFlag::Shared);
+        assert_eq!(unknown_in_range.generic_kind(), GenericKind::K_BOTTOM);
+        assert_eq!(unknown_in_range.is_shared(), SharedFlag::Shared);
         let shared_func = heap_type_from_code_of(0x70, SharedFlag::Shared);
         assert_eq!(shared_func.generic_kind(), GenericKind::K_FUNC);
         assert_eq!(shared_func.is_shared(), SharedFlag::Shared);

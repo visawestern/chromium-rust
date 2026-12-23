@@ -242,6 +242,13 @@ mod tests {
             vec![region(100, 20), region(140, 60)]
         );
         assert_eq!(pool.allocate_in_region(70, region(120, 50)), AddressRegion::default());
+        // Выделение в конце региона усекает его с конца.
+        let mut end_pool = DisjointAllocationPool::new(region(100, 100));
+        assert_eq!(end_pool.allocate_in_region(20, region(180, 50)), region(180, 20));
+        assert_eq!(
+            end_pool.regions().iter().copied().collect::<Vec<_>>(),
+            vec![region(100, 80)]
+        );
     }
 
     /// Слияние с соседом сверху, снизу, с обоими и без соседей.
