@@ -6,8 +6,9 @@
 //! байты inlining-позиций и id.
 //! Выход: внешняя ли позиция, внешняя позиция и её line/file_id, скриптовое
 //! смещение, смещение перед кодом, id инлайнинга и его максимум, известность
-//! позиции, встроенность позиции, строки JSON и печати, декодированная
-//! inlining-позиция и обновлённые сырые значения.
+//! позиции, встроенность позиции, строки JSON и печати, неизвестная позиция,
+//! JavaScript-признак, собранная позиция, декодированная inlining-позиция и
+//! обновлённые сырые значения.
 //! Зависимости: [`super::source_position_table`].
 //! Побочные эффекты: нет.
 //! Поля SourcePosition: 1 бит external; при external 20 бит line со сдвигом
@@ -99,21 +100,39 @@ pub const fn source_position_max_inlining_id() -> i32 {
 }
 
 /// Неизвестная позиция (SourcePosition::Unknown эталона): raw 0.
+///
+/// Вход: нет. Выход: 0. Зависимости: нет. Побочных эффектов нет.
 pub const fn source_position_unknown() -> i64 {
     0
 }
 
 /// Является ли позиция JavaScript-позицией (SourcePosition::IsJavaScript
 /// эталона): не внешняя.
+///
+/// Вход: сырое значение. Выход: !is_external. Зависимости:
+/// [`source_position_is_external`]. Побочных эффектов нет.
 pub fn source_position_is_javascript(raw: i64) -> bool {
     !source_position_is_external(raw)
 }
 
 /// Новая JavaScript-позиция (SourcePosition::SourcePosition эталона):
 /// script_offset и inlining id при не-внешней позиции.
+///
+/// Вход: script_offset не меньше −1 и inlining_id не меньше −1. Выход: сырое
+/// значение. Зависимости: [`source_position_with_script_offset`],
+/// [`source_position_with_inlining_id`]. Побочных эффектов нет; паникует при
+/// значениях ниже −1 или выходе за поля (CHECK эталона).
 pub fn source_position_new(script_offset: i32, inlining_id: i32) -> i64 {
     let raw = source_position_with_script_offset(source_position_unknown(), script_offset);
     source_position_with_inlining_id(raw, inlining_id)
+}
+
+/// Позиция с новым external-битом (SourcePosition::SetIsExternal эталона).
+///
+/// Вход: сырое значение и флаг. Выход: новое сырое с сохранением остальных
+/// битов. Зависимости: [`update_bits`]. Побочных эффектов нет.
+pub fn source_position_with_is_external(raw: i64, external: bool) -> i64 {
+    update_bits(raw, 1, 0, u64::from(external))
 }
 
 /// Внешняя позиция из строки и file id (SourcePosition::External эталона).
@@ -385,6 +404,13 @@ mod tests {
         assert_eq!(source_position_inlining_id(created), 5);
         assert!(source_position_is_javascript(created));
         assert!(source_position_is_known(created));
+        assert_eq!(source_position_unknown(), source_position_new(-1, -1));
+        let external = source_position_external(5, 6);
+        let javascript = source_position_with_is_external(external, false);
+        assert!(!source_position_is_external(javascript));
+        let restored = source_position_with_is_external(javascript, true);
+        assert_eq!(source_position_external_line(restored), 5);
+        assert_eq!(source_position_external_file_id(restored), 6);
     }
 
     /// JSON внешней и JavaScript-позиции.
@@ -559,5 +585,12 @@ mod tests {
     #[should_panic]
     fn set_inlining_id_upper_bound_panics() {
         let _ = source_position_with_inlining_id(0, 1 << 16);
+    }
+
+    /// Конструктор позиции с script_offset ниже −1 паникует.
+    #[test]
+    #[should_panic]
+    fn new_position_below_min_panics() {
+        let _ = source_position_new(-2, 0);
     }
 }
