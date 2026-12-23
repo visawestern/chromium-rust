@@ -4,7 +4,8 @@
 //! Вход: буфер тела функции, опкод и immediate.
 //! Выход: байты в буфере.
 //! Зависимости: [`super::wasm_leb_helper`], [`super::wasm_opcodes`],
-//! [`super::wasm_init_expr_opcodes`], [`super::wasm_module_builder_types`].
+//! [`super::wasm_init_expr`], [`super::wasm_init_expr_opcodes`],
+//! [`super::wasm_init_expr_writer`], [`super::wasm_module_builder_types`].
 //! Побочные эффекты: дописывает байты в буфер.
 //! ZoneBuffer моделируется `Vec<u8>`.
 //! Безопасности: unsafe нет.
@@ -14,7 +15,7 @@ use super::wasm_init_expr_opcodes::{
 };
 use super::wasm_leb_helper::{write_i32v, write_i64v, write_u32v, write_u64v};
 use super::wasm_module_builder_types::{write_heap_type, write_value_type};
-use super::wasm_opcodes::K_SIMD_PREFIX;
+use super::wasm_opcodes::{K_EXPR_LOCAL_GET, K_EXPR_LOCAL_SET, K_EXPR_LOCAL_TEE, K_SIMD_PREFIX};
 use super::wasm_value_type::ValueType;
 
 /// Пишет один байт (EmitByte эталона).
@@ -110,6 +111,30 @@ pub fn emit_with_i32v(body: &mut Vec<u8>, opcode: u8, immediate: i32) {
 pub fn emit_with_u32v(body: &mut Vec<u8>, opcode: u8, immediate: u32) {
     body.push(opcode);
     write_u32v(body, immediate);
+}
+
+/// Пишет local.get (EmitGetLocal эталона).
+///
+/// Вход: буфер и индекс локального. Выход: нет. Побочные эффекты:
+/// дописывает опкод и LEB.
+pub fn emit_get_local(body: &mut Vec<u8>, local_index: u32) {
+    emit_with_u32v(body, K_EXPR_LOCAL_GET, local_index);
+}
+
+/// Пишет local.set (EmitSetLocal эталона).
+///
+/// Вход: буфер и индекс локального. Выход: нет. Побочные эффекты:
+/// дописывает опкод и LEB.
+pub fn emit_set_local(body: &mut Vec<u8>, local_index: u32) {
+    emit_with_u32v(body, K_EXPR_LOCAL_SET, local_index);
+}
+
+/// Пишет local.tee (EmitTeeLocal эталона).
+///
+/// Вход: буфер и индекс локального. Выход: нет. Побочные эффекты:
+/// дописывает опкод и LEB.
+pub fn emit_tee_local(body: &mut Vec<u8>, local_index: u32) {
+    emit_with_u32v(body, K_EXPR_LOCAL_TEE, local_index);
 }
 
 /// Пишет heap-тип (EmitHeapType эталона).
@@ -236,7 +261,9 @@ mod tests {
 
         let mut body = Vec::new();
         emit_u64v(&mut body, u64::MAX);
-        assert_eq!(body.len(), 10);
+        let mut expected = vec![0xFF; 9];
+        expected.push(0x01);
+        assert_eq!(body, expected);
 
         let mut body = Vec::new();
         emit_heap_type(
@@ -292,6 +319,16 @@ mod tests {
         let mut body = Vec::new();
         emit_value_type(&mut body, ValueType::primitive(NumericKind::K_I32));
         assert_eq!(body, vec![0x7f]);
+    }
+
+    /// local.get/set/tee кодируются опкодом и LEB-индексом.
+    #[test]
+    fn emits_local_accessors() {
+        let mut body = Vec::new();
+        emit_get_local(&mut body, 1);
+        emit_set_local(&mut body, 2);
+        emit_tee_local(&mut body, 3);
+        assert_eq!(body, vec![0x20, 1, 0x21, 2, 0x22, 3]);
     }
 
     /// Код, init-выражение и усечение тела.
