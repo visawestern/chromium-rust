@@ -4,7 +4,7 @@
 //! объединения и проверка generic-подтипа индексированных типов.
 //!
 //! Вход: модуль с каноническими индексами, StandardType или ValueType.
-//! Выход: булево значение, StandardType, Option<u8>, GenericKind или Exactness.
+//! Выход: булево значение, StandardType, `Option<u8>`, GenericKind или Exactness.
 //! Зависимости: [`super::wasm_module`], [`super::wasm_module_primitives`],
 //! [`super::wasm_standard_type`],
 //! [`super::wasm_value_type`], [`super::wasm_value_type_encoding`].
