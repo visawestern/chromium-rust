@@ -28,6 +28,15 @@ pub fn source_position_is_external(raw: i64) -> bool {
     raw & 1 != 0
 }
 
+/// Максимальный inlining id (SourcePosition::MaxInliningId эталона): предел
+/// 16-битного поля.
+///
+/// Вход: нет. Выход: максимум поля. Зависимости: нет.
+/// Побочных эффектов нет.
+pub const fn source_position_max_inlining_id() -> i32 {
+    (1 << 16) - 1
+}
+
 /// Внешняя позиция из строки и file id (SourcePosition::External эталона).
 ///
 /// Вход: неотрицательные line (< 2^20) и file_id (< 2^10). Выход: сырое
@@ -74,17 +83,23 @@ pub fn source_position_external_file_id(raw: i64) -> i32 {
 /// Обновляет битовое поле (BitField64::update эталона).
 ///
 /// Вход: сырое значение, маска, сдвиг и новое значение. Выход: новое сырое.
-/// Зависимости: нет. Побочных эффектов нет.
+/// Зависимости: нет. Побочных эффектов нет; паникует, если значение не
+/// помещается в поле (CHECK BitField64::encode эталона).
 fn update_bits(raw: i64, mask: u64, shift: u32, value: u64) -> i64 {
-    ((raw as u64 & !mask) | ((value << shift) & mask)) as i64
+    assert!(
+        value <= mask >> shift,
+        "BitField: значение помещается в поле"
+    );
+    ((raw as u64 & !mask) | (value << shift)) as i64
 }
 
 /// Позиция с новым script_offset (SourcePosition::SetScriptOffset эталона).
 ///
-/// Вход: сырое значение и неотрицательный script_offset. Выход: новое сырое
+/// Вход: сырое значение и script_offset не меньше −1. Выход: новое сырое
 /// с сохранением external/inlining полей. Зависимости:
 /// [`source_position_is_external`], [`update_bits`]. Побочных эффектов нет;
-/// паникует для внешней позиции (DCHECK IsJavaScript эталона).
+/// паникует для внешней позиции (DCHECK IsJavaScript эталона), при
+/// script_offset < −1 и выходе за 30-битное поле.
 pub fn source_position_with_script_offset(raw: i64, script_offset: i32) -> i64 {
     assert!(
         !source_position_is_external(raw),
@@ -94,7 +109,12 @@ pub fn source_position_with_script_offset(raw: i64, script_offset: i32) -> i64 {
         script_offset >= -1,
         "SourcePosition: script_offset не меньше kNoSourcePosition"
     );
-    update_bits(raw, ((1u64 << 30) - 1) << 1, 1, (script_offset as u64) + 1)
+    update_bits(
+        raw,
+        ((1u64 << 30) - 1) << 1,
+        1,
+        (script_offset as i64 + 1) as u64,
+    )
 }
 
 /// Позиция с новым inlining id (SourcePosition::SetInliningId эталона).
@@ -107,7 +127,12 @@ pub fn source_position_with_inlining_id(raw: i64, inlining_id: i32) -> i64 {
         inlining_id >= -1,
         "SourcePosition: inlining_id не меньше kNotInlined"
     );
-    update_bits(raw, ((1u64 << 16) - 1) << 31, 31, (inlining_id as u64) + 1)
+    update_bits(
+        raw,
+        ((1u64 << 16) - 1) << 31,
+        31,
+        (inlining_id as i64 + 1) as u64,
+    )
 }
 
 /// Внешняя позиция с новой строкой (SourcePosition::SetExternalLine
@@ -267,6 +292,9 @@ mod tests {
         let javascript = source_position_with_script_offset(with_inlining, 100);
         assert_eq!(source_position_script_offset(javascript), 100);
         assert_eq!(source_position_inlining_id(javascript), 5);
+        assert_eq!(source_position_with_script_offset(0, -1), 0);
+        assert_eq!(source_position_with_inlining_id(0, -1), 0);
+        assert_eq!(source_position_max_inlining_id(), (1 << 16) - 1);
     }
 
     /// ScriptOffset внешней позиции нарушает DCHECK.
@@ -358,5 +386,47 @@ mod tests {
     #[should_panic]
     fn set_external_line_out_of_range_panics() {
         let _ = source_position_with_external_line(source_position_external(1, 1), 1 << 20);
+    }
+
+    /// InliningId ниже −1 паникует.
+    #[test]
+    #[should_panic]
+    fn set_inlining_id_below_min_panics() {
+        let _ = source_position_with_inlining_id(0, -2);
+    }
+
+    /// ExternalFileId для не-внешней позиции нарушает DCHECK.
+    #[test]
+    #[should_panic]
+    fn set_external_file_id_javascript_panics() {
+        let _ = source_position_with_external_file_id(0, 1);
+    }
+
+    /// ExternalFileId вне 10-битного поля паникует.
+    #[test]
+    #[should_panic]
+    fn set_external_file_id_out_of_range_panics() {
+        let _ = source_position_with_external_file_id(source_position_external(1, 1), 1 << 10);
+    }
+
+    /// Отрицательная строка внешней позиции паникует.
+    #[test]
+    #[should_panic]
+    fn set_external_line_negative_panics() {
+        let _ = source_position_with_external_line(source_position_external(1, 1), -1);
+    }
+
+    /// ScriptOffset на верхней границе поля паникует (CHECK эталона).
+    #[test]
+    #[should_panic]
+    fn set_script_offset_upper_bound_panics() {
+        let _ = source_position_with_script_offset(0, (1 << 30) - 1);
+    }
+
+    /// InliningId на верхней границе поля паникует (CHECK эталона).
+    #[test]
+    #[should_panic]
+    fn set_inlining_id_upper_bound_panics() {
+        let _ = source_position_with_inlining_id(0, 1 << 16);
     }
 }
