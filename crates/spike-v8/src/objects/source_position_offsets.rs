@@ -6,9 +6,9 @@
 //! байты inlining-позиций и id.
 //! Выход: внешняя ли позиция, внешняя позиция и её line/file_id, скриптовое
 //! смещение, смещение перед кодом, id инлайнинга и его максимум, известность
-//! позиции, встроенность позиции, строки JSON и печати, неизвестная позиция,
-//! JavaScript-признак, собранная позиция, декодированная inlining-позиция и
-//! обновлённые сырые значения.
+//! позиции, встроенность позиции, неизвестная позиция, JavaScript-признак,
+//! собранная позиция, декодированная inlining-позиция и обновлённые сырые
+//! значения.
 //! Зависимости: [`super::source_position_table`].
 //! Побочные эффекты: нет.
 //! Поля SourcePosition: 1 бит external; при external 20 бит line со сдвигом
@@ -30,8 +30,6 @@ pub fn source_position_is_external(raw: i64) -> bool {
     raw & 1 != 0
 }
 
-
-
 /// Встроена ли позиция (SourcePosition::isInlined эталона): не внешняя и
 /// inlining id не −1.
 ///
@@ -44,8 +42,6 @@ pub fn source_position_is_inlined(raw: i64) -> bool {
     }
     source_position_inlining_id(raw) != -1
 }
-
-
 
 /// Максимальный inlining id (SourcePosition::MaxInliningId эталона): предел
 /// 16-битного поля.
@@ -312,11 +308,11 @@ pub fn get_inlining_position(inlining_positions: &[u8], inlining_id: usize) -> (
 
 #[cfg(test)]
 mod tests {
+    use super::super::source_position_info::{source_position_display, source_position_print_json};
     use super::super::source_position_table::{
         FunctionEntryFilter, IterationFilter, PositionTableEntry, SourcePositionTableBuilder,
         SourcePositionTableIterator, K_FUNCTION_ENTRY_BYTECODE_OFFSET,
     };
-    use super::super::source_position_info::{source_position_display, source_position_print_json};
     use super::*;
 
     /// Внешняя позиция и ScriptOffset для JavaScript-позиции.
