@@ -2,7 +2,8 @@
 //! `patch_u32v`/`write_string` и запись секции данных
 //! (`wasm-module-builder.cc/.h`) эталона R0.
 //!
-//! Вход: код секции либо начало зарезервированного varint и значение.
+//! Вход: код секции, начало зарезервированного varint и значение, буфер и
+//! байты строки, сегменты данных.
 //! Выход: смещение зарезервированного varint или пропатченные байты.
 //! Зависимости: [`super::wasm_leb_helper`].
 //! Побочные эффекты: дописывает и меняет байты буфера.
@@ -51,10 +52,42 @@ pub fn write_data_section(buffer: &mut Vec<u8>, segments: &[ModuleBuilderDataSeg
     fixup_section(buffer, start);
 }
 
+/// Добавляет активный сегмент данных (WasmModuleBuilder::AddDataSegment
+/// эталона).
+///
+/// Вход: список сегментов, данные и адрес. Выход: нет. Зависимости:
+/// [`ModuleBuilderDataSegment`]. Побочные эффекты: добавляет сегмент.
+pub fn add_data_segment(
+    segments: &mut Vec<ModuleBuilderDataSegment>,
+    data: &[u8],
+    dest: u32,
+) {
+    segments.push(ModuleBuilderDataSegment {
+        data: data.to_vec(),
+        dest,
+        is_active: true,
+    });
+}
+
+/// Добавляет пассивный сегмент данных
+/// (WasmModuleBuilder::AddPassiveDataSegment эталона).
+///
+/// Вход: список сегментов и данные. Выход: нет. Зависимости:
+/// [`ModuleBuilderDataSegment`]. Побочные эффекты: добавляет сегмент с
+/// dest 0 и is_active false.
+pub fn add_passive_data_segment(segments: &mut Vec<ModuleBuilderDataSegment>, data: &[u8]) {
+    segments.push(ModuleBuilderDataSegment {
+        data: data.to_vec(),
+        dest: 0,
+        is_active: false,
+    });
+}
+
 /// Пишет строку с LEB-длиной (ZoneBuffer::write_string эталона).
 ///
 /// Вход: буфер и байты строки. Выход: нет. Зависимости: [`write_u32v`].
-/// Побочные эффекты: дописывает длину и байты.
+/// Побочные эффекты: дописывает длину и байты; паникует при длине больше
+/// u32::MAX ([`string_length`]).
 pub fn write_string(buffer: &mut Vec<u8>, name: &[u8]) {
     write_u32v(buffer, string_length(name.len()));
     buffer.extend_from_slice(name);
@@ -180,11 +213,36 @@ mod tests {
         assert_eq!(buffer, vec![11, 0x85, 0x80, 0x80, 0x80, 0, 1, 1, 2, 3, 4]);
     }
 
-    /// Длина строки больше u32::MAX паникует.
+    /// Длина строки больше u32::MAX паникует (только 64-битные платформы,
+    /// где такой usize представим).
     #[test]
-    #[should_panic]
+    #[cfg(target_pointer_width = "64")]
+    #[should_panic(expected = "write_string: длина помещается в u32")]
     fn string_length_overflow_panics() {
         let _ = string_length(u32::MAX as usize + 1);
+    }
+
+    /// Добавление активного и пассивного сегментов.
+    #[test]
+    fn adds_data_segments() {
+        let mut segments = Vec::new();
+        add_data_segment(&mut segments, &[1, 2], 5);
+        add_passive_data_segment(&mut segments, &[3]);
+        assert_eq!(
+            segments,
+            vec![
+                ModuleBuilderDataSegment {
+                    data: vec![1, 2],
+                    dest: 5,
+                    is_active: true,
+                },
+                ModuleBuilderDataSegment {
+                    data: vec![3],
+                    dest: 0,
+                    is_active: false,
+                },
+            ]
+        );
     }
 
     /// Padded-кодирование крайнего значения.
