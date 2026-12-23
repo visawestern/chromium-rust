@@ -52,7 +52,7 @@ pub fn source_position_info_stack_display(stack: &[SourcePositionInfo<'_>]) -> S
 
 #[cfg(test)]
 mod tests {
-    use super::super::source_position_info::*;
+    use super::*;
 
     /// Одна позиция: известное и неизвестное имя, индексы +1.
     #[test]

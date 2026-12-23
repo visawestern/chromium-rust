@@ -253,6 +253,7 @@ pub mod wasm_adaptive_map;
 pub mod wasm_value;
 pub mod wasm_heap_type;
 pub mod wasm_init_expr;
+pub mod wasm_init_expr_opcodes;
 pub mod wasm_module_helpers;
 pub mod wasm_type_definition;
 pub mod wasm_module_utils;
