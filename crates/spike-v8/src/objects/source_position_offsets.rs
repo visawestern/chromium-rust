@@ -5,7 +5,7 @@
 //! Вход: сырая позиция, закодированная таблица позиций и смещение кода либо
 //! байты inlining-позиций и id.
 //! Выход: внешняя ли позиция, скриптовое смещение, смещение перед кодом,
-//! декодированная inlining-позиция.
+//! id инлайнинга, известность позиции, декодированная inlining-позиция.
 //! Зависимости: [`super::source_position_table`].
 //! Побочные эффекты: нет.
 //! Поля SourcePosition: 1 бит external, 30 бит script_offset со сдвигом 1,
@@ -24,6 +24,46 @@ pub(crate) const INLINING_ELEMENT_SIZE: usize =
 /// Зависимости: нет. Побочных эффектов нет.
 pub fn source_position_is_external(raw: i64) -> bool {
     raw & 1 != 0
+}
+
+/// Внешняя позиция из строки и file id (SourcePosition::External эталона).
+///
+/// Вход: неотрицательные line (< 2^20) и file_id (< 2^10). Выход: сырое
+/// значение с external-битом и inlining id −1.
+/// Зависимости: нет. Побочных эффектов нет; паникует при выходе за поле.
+pub fn source_position_external(line: i32, file_id: i32) -> i64 {
+    assert!((0..(1 << 20)).contains(&line), "SourcePosition: line в поле");
+    assert!(
+        (0..(1 << 10)).contains(&file_id),
+        "SourcePosition: file_id в поле"
+    );
+    (1u64 | ((line as u64) << 1) | ((file_id as u64) << 21)) as i64
+}
+
+/// Строка внешней позиции (SourcePosition::ExternalLine эталона).
+///
+/// Вход: сырое значение. Выход: 20-битная строка.
+/// Зависимости: [`source_position_is_external`]. Побочных эффектов нет;
+/// паникует для не-внешней позиции (DCHECK эталона).
+pub fn source_position_external_line(raw: i64) -> i32 {
+    assert!(
+        source_position_is_external(raw),
+        "SourcePosition: ExternalLine только для внешней"
+    );
+    (((raw as u64) >> 1) & ((1 << 20) - 1)) as i32
+}
+
+/// File id внешней позиции (SourcePosition::ExternalFileId эталона).
+///
+/// Вход: сырое значение. Выход: 10-битный file id.
+/// Зависимости: [`source_position_is_external`]. Побочных эффектов нет;
+/// паникует для не-внешней позиции (DCHECK эталона).
+pub fn source_position_external_file_id(raw: i64) -> i32 {
+    assert!(
+        source_position_is_external(raw),
+        "SourcePosition: ExternalFileId только для внешней"
+    );
+    (((raw as u64) >> 21) & ((1 << 10) - 1)) as i32
 }
 
 /// Скриптовое смещение из сырой позиции (SourcePosition::ScriptOffset
@@ -111,7 +151,7 @@ pub fn get_inlining_position(inlining_positions: &[u8], inlining_id: usize) -> (
 
 #[cfg(test)]
 mod tests {
-    use super::super::source_position_offsets::*;
+    use super::*;
     use super::super::source_position_table::{
         FunctionEntryFilter, IterationFilter, PositionTableEntry, SourcePositionTableBuilder,
         SourcePositionTableIterator, K_FUNCTION_ENTRY_BYTECODE_OFFSET,
@@ -128,6 +168,11 @@ mod tests {
         assert_eq!(source_position_inlining_id((6u64 << 31) as i64), 5);
         assert!(!source_position_is_known(0));
         assert!(source_position_is_known(150));
+        let external = source_position_external(123, 7);
+        assert!(source_position_is_external(external));
+        assert_eq!(source_position_external_line(external), 123);
+        assert_eq!(source_position_external_file_id(external), 7);
+        assert_eq!(source_position_inlining_id(external), -1);
     }
 
     /// ScriptOffset внешней позиции нарушает DCHECK.
