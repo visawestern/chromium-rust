@@ -163,6 +163,37 @@ pub fn emit_f64_const(body: &mut Vec<u8>, value: f64) {
     body.extend_from_slice(&value.to_le_bytes());
 }
 
+/// Дописывает готовый код (EmitCode эталона).
+///
+/// Вход: буфер и байты кода. Выход: нет. Побочные эффекты: дописывает байты.
+pub fn emit_code(body: &mut Vec<u8>, code: &[u8]) {
+    body.extend_from_slice(code);
+}
+
+/// Пишет init-выражение с end (EmitFromInitializerExpression эталона).
+///
+/// Вход: буфер и выражение. Выход: нет. Зависимости:
+/// [`super::wasm_init_expr_writer::write_initializer_expression`].
+/// Побочные эффекты: дописывает байты.
+pub fn emit_from_initializer_expression(
+    body: &mut Vec<u8>,
+    init: &super::wasm_init_expr::WasmInitExpr,
+) {
+    super::wasm_init_expr_writer::write_initializer_expression(body, init);
+}
+
+/// Усекает код после позиции (DeleteCodeAfter эталона).
+///
+/// Вход: буфер и позиция. Выход: нет. Побочные эффекты: обрезает буфер;
+/// паникует, если позиция больше длины (DCHECK эталона).
+pub fn delete_code_after(body: &mut Vec<u8>, position: usize) {
+    assert!(
+        position <= body.len(),
+        "DeleteCodeAfter: позиция в пределах"
+    );
+    body.truncate(position);
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::wasm_function_builder_emit::*;
@@ -190,6 +221,33 @@ mod tests {
         let mut body = Vec::new();
         emit_with_u32v(&mut body, 0x23, 300);
         assert_eq!(body, vec![0x23, 0xac, 0x02]);
+
+        let mut body = Vec::new();
+        emit_byte(&mut body, 0xAA);
+        assert_eq!(body, vec![0xAA]);
+
+        let mut body = Vec::new();
+        emit_i32v(&mut body, -1);
+        assert_eq!(body, vec![0x7F]);
+
+        let mut body = Vec::new();
+        emit_u32v(&mut body, 300);
+        assert_eq!(body, vec![0xAC, 0x02]);
+
+        let mut body = Vec::new();
+        emit_u64v(&mut body, u64::MAX);
+        assert_eq!(body.len(), 10);
+
+        let mut body = Vec::new();
+        emit_heap_type(
+            &mut body,
+            ValueType::generic(
+                super::super::wasm_value_type::GenericKind::K_FUNC,
+                super::super::wasm_value_type::Nullability::Nullable,
+                super::super::wasm_value_type::SharedFlag::Unshared,
+            ),
+        );
+        assert_eq!(body, vec![0x70]);
     }
 
     /// Префиксные опкоды GC/двухбайтовые и SIMD-большие.
@@ -234,6 +292,37 @@ mod tests {
         let mut body = Vec::new();
         emit_value_type(&mut body, ValueType::primitive(NumericKind::K_I32));
         assert_eq!(body, vec![0x7f]);
+    }
+
+    /// Код, init-выражение и усечение тела.
+    #[test]
+    fn emits_code_and_initializer() {
+        let mut body = Vec::new();
+        emit_code(&mut body, &[1, 2]);
+        assert_eq!(body, vec![1, 2]);
+        emit_from_initializer_expression(
+            &mut body,
+            &super::super::wasm_init_expr::WasmInitExpr::i32_const(1),
+        );
+        assert_eq!(body, vec![1, 2, 0x41, 1, 0x0b]);
+        delete_code_after(&mut body, 3);
+        assert_eq!(body, vec![1, 2, 0x41]);
+    }
+
+    /// Усечение за пределами тела нарушает DCHECK.
+    #[test]
+    #[should_panic]
+    fn delete_code_after_panics() {
+        let mut body = vec![1];
+        delete_code_after(&mut body, 2);
+    }
+
+    /// Неверный SIMD-префикс большого опкода нарушает DCHECK.
+    #[test]
+    #[should_panic]
+    fn simd_prefix_panics() {
+        let mut body = Vec::new();
+        emit_with_prefix(&mut body, 0xfe123);
     }
 
     /// Однобайтовый Emit отклоняет большой опкод.
