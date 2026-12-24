@@ -13,11 +13,12 @@
 pub const K_GC_PREFIX: u8 = 0xfb;
 
 /// local.get.
-pub const K_EXPR_LOCAL_GET: u8 = 0x20;
+pub const K_EXPR_LOCAL_GET: u32 = 0x20;
 /// local.set.
-pub const K_EXPR_LOCAL_SET: u8 = 0x21;
+pub const K_EXPR_LOCAL_SET: u32 = 0x21;
 /// local.tee.
-pub const K_EXPR_LOCAL_TEE: u8 = 0x22;
+pub const K_EXPR_LOCAL_TEE: u32 = 0x22;
+
 /// Префикс numeric-операций.
 pub const K_NUMERIC_PREFIX: u8 = 0xfc;
 /// Префикс SIMD-операций.

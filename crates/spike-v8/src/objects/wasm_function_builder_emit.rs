@@ -5,7 +5,8 @@
 //! Выход: байты в буфере.
 //! Зависимости: [`super::wasm_leb_helper`], [`super::wasm_opcodes`],
 //! [`super::wasm_init_expr`], [`super::wasm_init_expr_opcodes`],
-//! [`super::wasm_init_expr_writer`], [`super::wasm_module_builder_types`].
+//! [`super::wasm_init_expr_writer`], [`super::wasm_module_builder_types`],
+//! [`super::wasm_value_type`].
 //! Побочные эффекты: дописывает байты в буфер.
 //! ZoneBuffer моделируется `Vec<u8>`.
 //! Безопасности: unsafe нет.
@@ -115,26 +116,29 @@ pub fn emit_with_u32v(body: &mut Vec<u8>, opcode: u8, immediate: u32) {
 
 /// Пишет local.get (EmitGetLocal эталона).
 ///
-/// Вход: буфер и индекс локального. Выход: нет. Побочные эффекты:
+/// Вход: буфер и индекс локального. Выход: нет. Зависимости:
+/// [`emit_with_u32v`], [`K_EXPR_LOCAL_GET`]. Побочные эффекты:
 /// дописывает опкод и LEB.
 pub fn emit_get_local(body: &mut Vec<u8>, local_index: u32) {
-    emit_with_u32v(body, K_EXPR_LOCAL_GET, local_index);
+    emit_with_u32v(body, K_EXPR_LOCAL_GET as u8, local_index);
 }
 
 /// Пишет local.set (EmitSetLocal эталона).
 ///
-/// Вход: буфер и индекс локального. Выход: нет. Побочные эффекты:
+/// Вход: буфер и индекс локального. Выход: нет. Зависимости:
+/// [`emit_with_u32v`], [`K_EXPR_LOCAL_SET`]. Побочные эффекты:
 /// дописывает опкод и LEB.
 pub fn emit_set_local(body: &mut Vec<u8>, local_index: u32) {
-    emit_with_u32v(body, K_EXPR_LOCAL_SET, local_index);
+    emit_with_u32v(body, K_EXPR_LOCAL_SET as u8, local_index);
 }
 
 /// Пишет local.tee (EmitTeeLocal эталона).
 ///
-/// Вход: буфер и индекс локального. Выход: нет. Побочные эффекты:
+/// Вход: буфер и индекс локального. Выход: нет. Зависимости:
+/// [`emit_with_u32v`], [`K_EXPR_LOCAL_TEE`]. Побочные эффекты:
 /// дописывает опкод и LEB.
 pub fn emit_tee_local(body: &mut Vec<u8>, local_index: u32) {
-    emit_with_u32v(body, K_EXPR_LOCAL_TEE, local_index);
+    emit_with_u32v(body, K_EXPR_LOCAL_TEE as u8, local_index);
 }
 
 /// Пишет heap-тип (EmitHeapType эталона).
